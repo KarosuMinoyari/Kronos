@@ -1,0 +1,29 @@
+# Gradle
+.gradle/
+build/
+**/build/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Lokale Einstellungen (SDK-Pfad, Schlüssel)
+local.properties
+*.jks
+*.keystore
+
+# Build-Ausgaben
+*.apk
+*.aab
+*.ap_
+*.dex
+output-metadata.json
+
+# Logs und System
+*.log
+.DS_Store
+Thumbs.db
