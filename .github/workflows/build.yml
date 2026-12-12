@@ -18,8 +18,9 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Android SDK einrichten
-        uses: android-actions/setup-android@v3
+      - name: Android-Lizenzen akzeptieren
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Gradle einrichten (feste Version, kein Wrapper im Repo)
         uses: gradle/actions/setup-gradle@v4
