@@ -22,21 +22,42 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import de.oscar.tagesplan.data.DefaultPlan
+import de.oscar.tagesplan.logic.formatClock
+import de.oscar.tagesplan.logic.formatRemaining
+import de.oscar.tagesplan.logic.planStatusAt
 import de.oscar.tagesplan.ui.theme.TagesplanTheme
+import kotlinx.coroutines.delay
+import java.time.LocalTime
 
-// Feste Beispielwerte – noch keine Logik.
-private const val CURRENT_TITLE = "Lernen"
-private const val NEXT_TITLE = "Mensa"
-private const val REMAINING_MINUTES = 42
-private const val TOTAL_MINUTES = 90
-
+/**
+ * @param active nur solange true, wird die Uhrzeit aktualisiert – einmal pro Minute,
+ * genau zum Minutenwechsel. Beim Wechsel auf true wird sofort neu berechnet.
+ */
 @Composable
-fun StartScreen() {
+fun StartScreen(active: Boolean = true) {
+    var now by remember { mutableStateOf(LocalTime.now()) }
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        while (true) {
+            val t = LocalTime.now()
+            now = t
+            val msIntoMinute = t.second * 1_000L + t.nano / 1_000_000L
+            delay(60_000L - msIntoMinute)
+        }
+    }
+    val status = remember(now) { planStatusAt(now, DefaultPlan) }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -49,10 +70,11 @@ fun StartScreen() {
             verticalArrangement = Arrangement.Center,
         ) {
             NowCard(
-                current = CURRENT_TITLE,
-                remainingMinutes = REMAINING_MINUTES,
-                next = NEXT_TITLE,
-                remainingFraction = REMAINING_MINUTES.toFloat() / TOTAL_MINUTES,
+                current = status.current.title,
+                remaining = formatRemaining(status.remaining),
+                next = status.next.title,
+                nextStart = formatClock(status.next.start),
+                remainingFraction = 1f - status.progress,
             )
         }
     }
@@ -61,8 +83,9 @@ fun StartScreen() {
 @Composable
 private fun NowCard(
     current: String,
-    remainingMinutes: Int,
+    remaining: String,
     next: String,
+    nextStart: String,
     remainingFraction: Float,
 ) {
     Card(
@@ -99,13 +122,13 @@ private fun NowCard(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "noch $remainingMinutes Min",
+                    text = "noch $remaining",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Spacer(Modifier.height(40.dp))
                 Text(
-                    text = "Danach: $next",
+                    text = "Danach: $next um $nextStart",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -1,0 +1,159 @@
+package de.oscar.tagesplan.logic
+
+import de.oscar.tagesplan.data.DefaultPlan
+import de.oscar.tagesplan.data.PlanBlock
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.Duration
+import java.time.LocalTime
+
+class PlanStatusTest {
+
+    private fun at(hour: Int, minute: Int, second: Int = 0): PlanStatus =
+        planStatusAt(LocalTime.of(hour, minute, second), DefaultPlan)
+
+    private fun assertStatus(
+        status: PlanStatus,
+        current: String,
+        remaining: Duration,
+        progress: Float,
+        next: String,
+        nextStart: LocalTime,
+    ) {
+        assertEquals(current, status.current.title)
+        assertEquals(remaining, status.remaining)
+        assertEquals(progress, status.progress, 0.0001f)
+        assertEquals(next, status.next.title)
+        assertEquals(nextStart, status.next.start)
+    }
+
+    // --- Geforderte Zeitpunkte ---
+
+    @Test
+    fun at0530_aufstehen() = assertStatus(
+        at(5, 30), "Aufstehen und Licht an", Duration.ofMinutes(30), 0.5f,
+        "Daily Rewards", LocalTime.of(6, 0),
+    )
+
+    @Test
+    fun at0610_dailyRewards() = assertStatus(
+        at(6, 10), "Daily Rewards", Duration.ofMinutes(5), 10f / 15f,
+        "Lernen", LocalTime.of(6, 15),
+    )
+
+    @Test
+    fun at1340_nap() = assertStatus(
+        at(13, 40), "Nap", Duration.ofMinutes(10), 0.5f,
+        "Lernen", LocalTime.of(13, 50),
+    )
+
+    @Test
+    fun at2145_handyWeg() = assertStatus(
+        at(21, 45), "Handy weg", Duration.ofMinutes(15), 0.5f,
+        "Schlafen", LocalTime.of(22, 0),
+    )
+
+    @Test
+    fun at2330_schlafenVorMitternacht() = assertStatus(
+        at(23, 30), "Schlafen", Duration.ofMinutes(330), 90f / 420f,
+        "Aufstehen und Licht an", LocalTime.of(5, 0),
+    )
+
+    @Test
+    fun at0200_schlafenNachMitternacht() = assertStatus(
+        at(2, 0), "Schlafen", Duration.ofMinutes(180), 240f / 420f,
+        "Aufstehen und Licht an", LocalTime.of(5, 0),
+    )
+
+    // --- Grenzen ---
+
+    @Test
+    fun at2200_schlafenBeginnt() = assertStatus(
+        at(22, 0), "Schlafen", Duration.ofMinutes(420), 0f,
+        "Aufstehen und Licht an", LocalTime.of(5, 0),
+    )
+
+    @Test
+    fun at215959_handyWegLetzteSekunde() = assertStatus(
+        at(21, 59, 59), "Handy weg", Duration.ofSeconds(1), 1799f / 1800f,
+        "Schlafen", LocalTime.of(22, 0),
+    )
+
+    @Test
+    fun at0500_aufstehenBeginnt() = assertStatus(
+        at(5, 0), "Aufstehen und Licht an", Duration.ofMinutes(60), 0f,
+        "Daily Rewards", LocalTime.of(6, 0),
+    )
+
+    @Test
+    fun at045959_schlafenLetzteSekunde() = assertStatus(
+        at(4, 59, 59), "Schlafen", Duration.ofSeconds(1), 25199f / 25200f,
+        "Aufstehen und Licht an", LocalTime.of(5, 0),
+    )
+
+    @Test
+    fun atMitternacht_schlafenLaeuftWeiter() = assertStatus(
+        at(0, 0), "Schlafen", Duration.ofMinutes(300), 120f / 420f,
+        "Aufstehen und Licht an", LocalTime.of(5, 0),
+    )
+
+    @Test
+    fun at0900_uniBisMensa() = assertStatus(
+        at(9, 0), "Uni", Duration.ofMinutes(240), 0f,
+        "Mensa", LocalTime.of(13, 0),
+    )
+
+    // --- Weitere Fälle ---
+
+    @Test
+    fun unsortierterPlanWirdSortiert() {
+        val plan = listOf(
+            PlanBlock("B", LocalTime.of(12, 0)),
+            PlanBlock("A", LocalTime.of(8, 0)),
+        )
+        val status = planStatusAt(LocalTime.of(7, 0), plan)
+        assertEquals("B", status.current.title)
+        assertEquals(Duration.ofHours(1), status.remaining)
+        assertEquals("A", status.next.title)
+    }
+
+    @Test
+    fun einzelnerBlockDauert24Stunden() {
+        val plan = listOf(PlanBlock("Alles", LocalTime.of(6, 0)))
+        val status = planStatusAt(LocalTime.of(18, 0), plan)
+        assertEquals("Alles", status.current.title)
+        assertEquals(Duration.ofHours(12), status.remaining)
+        assertEquals(0.5f, status.progress, 0.0001f)
+        assertEquals("Alles", status.next.title)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun leererPlanIstUngueltig() {
+        planStatusAt(LocalTime.NOON, emptyList())
+    }
+
+    // --- Formatierung ---
+
+    @Test
+    fun formatRemaining_unterEinerStunde() {
+        assertEquals("1 Min", formatRemaining(Duration.ofSeconds(1)))
+        assertEquals("30 Min", formatRemaining(Duration.ofMinutes(30)))
+        assertEquals("30 Min", formatRemaining(Duration.ofSeconds(29 * 60 + 1)))
+        assertEquals("59 Min", formatRemaining(Duration.ofMinutes(59)))
+    }
+
+    @Test
+    fun formatRemaining_abEinerStunde() {
+        assertEquals("1 Std 0 Min", formatRemaining(Duration.ofSeconds(59 * 60 + 1)))
+        assertEquals("1 Std 0 Min", formatRemaining(Duration.ofMinutes(60)))
+        assertEquals("1 Std 1 Min", formatRemaining(Duration.ofMinutes(61)))
+        assertEquals("5 Std 30 Min", formatRemaining(Duration.ofMinutes(330)))
+        assertEquals("7 Std 0 Min", formatRemaining(Duration.ofMinutes(420)))
+    }
+
+    @Test
+    fun formatClock_zweistellig() {
+        assertEquals("05:00", formatClock(LocalTime.of(5, 0)))
+        assertEquals("13:50", formatClock(LocalTime.of(13, 50)))
+    }
+}
