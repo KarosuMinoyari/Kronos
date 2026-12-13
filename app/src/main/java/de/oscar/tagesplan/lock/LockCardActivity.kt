@@ -66,6 +66,9 @@ import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.planStatusAt
 import de.oscar.tagesplan.logic.swipeTarget
 import de.oscar.tagesplan.ui.DrainingBar
+import de.oscar.tagesplan.ui.SwapBox
+import de.oscar.tagesplan.ui.rememberBlockSwap
+import de.oscar.tagesplan.logic.freshSwitch
 import de.oscar.tagesplan.ui.Label
 import de.oscar.tagesplan.ui.countdown
 import de.oscar.tagesplan.ui.rememberNow
@@ -147,7 +150,9 @@ internal fun LockCard(
     footer: @Composable () -> Unit = { Label("←  Zur Seite wischen  →") },
 ) {
     val status = planStatusAt(now.toLocalTime(), plan)
-    val block = status.current
+    // Blockwechsel: Name gleitet über, Sanduhr füllt sich neu (Farbe ist hier die feste Rahmenfarbe).
+    val swap = rememberBlockSwap(status.current, motion && freshSwitch(status.current.start, now.toLocalTime()), fps)
+    val block = swap.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val flingVelocity = with(density) { 400.dp.toPx() } // px/s: schon ein kurzer, schneller Wisch schließt
@@ -196,7 +201,7 @@ internal fun LockCard(
                 .cardFrame(frameId, paint, motion, fps, rebuildKey = block.start),
         ) {
             // Sanduhr am linken Rand über die ganze Höhe: Restzeit in Blockfarbe, läuft von oben nach unten ab.
-            DrainingBar(1f - status.progress, paint.accent, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight(), paint.vertical)
+            DrainingBar((1f - status.progress) * swap.progress, paint.accent, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight(), paint.vertical)
             Column(Modifier.fillMaxSize().padding(start = 22.dp, end = 28.dp, top = 20.dp, bottom = 24.dp)) {
                 Text(formatClock(now.toLocalTime()), style = Type.Countdown.copy(fontSize = 76.sp), color = Ink.Primary)
                 Label(now.format(DATE_FORMAT), color = Ink.Secondary)
@@ -209,7 +214,7 @@ internal fun LockCard(
                     Label("Jetzt · seit ${formatClock(block.start)}")
                 }
                 Spacer(Modifier.height(18.dp))
-                ActivityTitle(block.title)
+                SwapBox(swap) { b -> ActivityTitle(b.title) }
                 Spacer(Modifier.height(28.dp))
                 Label("Restzeit")
                 Spacer(Modifier.height(6.dp))

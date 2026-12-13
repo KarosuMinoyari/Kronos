@@ -66,6 +66,10 @@ import de.oscar.tagesplan.data.Quest
 import de.oscar.tagesplan.data.TodoItem
 import de.oscar.tagesplan.logic.FX_ROW_MS
 import de.oscar.tagesplan.logic.FX_TAP_LOCK_MS
+import de.oscar.tagesplan.logic.FX_REVERSE_MS
+import de.oscar.tagesplan.logic.easeInOut
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import de.oscar.tagesplan.logic.QuestSort
 import de.oscar.tagesplan.logic.TapGate
 import de.oscar.tagesplan.logic.TodoSort
@@ -266,6 +270,7 @@ private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@
     var elapsed by remember { mutableLongStateOf(0L) }
     var coinGone by remember { mutableStateOf(false) }
     var reserved by remember { mutableIntStateOf(0) }
+    var reverse by remember { mutableStateOf<Float?>(null) }
     val at = remember { arrayOfNulls<LayoutCoordinates>(2) } // Zeile, Punktezahl
 
     LaunchedEffect(startedAt) {
@@ -304,6 +309,21 @@ private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@
                 reserved = quest.points
                 elapsed = 0
                 startedAt = SystemClock.uptimeMillis()
+            } else if (fx != null && fx.motion && !crediting) {
+                // Abwählen: ruhiger Rückwärts-Übergang, dunkles Grün zieht sich nach links zurück. Keine Münzen.
+                scope.launch {
+                    try {
+                        val t0 = SystemClock.uptimeMillis()
+                        ticker(fx.fps) { now ->
+                            val r = ((now - t0) / FX_REVERSE_MS.toFloat()).coerceAtMost(1f)
+                            reverse = r
+                            r < 1f
+                        }
+                    } finally {
+                        reverse = null
+                        gate.close(quest.id)
+                    }
+                }
             } else {
                 scope.launch { delay(FX_TAP_LOCK_MS); gate.close(quest.id) }
             }
@@ -316,6 +336,10 @@ private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@
             .onGloballyPositioned { at[0] = it }
             .drawWithContent {
                 drawContent()
+                reverse?.let { r ->
+                    val e = easeInOut(r)
+                    drawRect(BarColors[2], size = Size(size.width * (1f - e), size.height), alpha = 0.55f * (1f - e))
+                }
                 if (!running) return@drawWithContent
                 val alpha = barAlpha(elapsed)
                 val tip = size.height * 0.35f
@@ -334,8 +358,15 @@ private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@
             grip?.invoke()
             val box = Modifier.size(18.dp)
             val shape = RoundedCornerShape(3.dp)
+            // Erledigt: grünes Kästchen mit Haken, Zeile bleibt an ihrem Platz (abgedunkelt, durchgestrichen).
             Box(
-                if (done) box.background(BlockColors.Green, shape) else box.border(1.5.dp, Ink.Tertiary, shape),
+                (if (done) box.background(BlockColors.Green, shape) else box.border(1.5.dp, Ink.Tertiary, shape)).drawWithContent {
+                    if (done) {
+                        val w = size.width
+                        val check = Path().apply { moveTo(w * 0.22f, w * 0.52f); lineTo(w * 0.42f, w * 0.72f); lineTo(w * 0.78f, w * 0.30f) }
+                        drawPath(check, Ink.Background, style = Stroke(width = w * 0.14f))
+                    }
+                },
             )
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {

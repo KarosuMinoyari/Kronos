@@ -36,6 +36,7 @@ import de.oscar.tagesplan.logic.shownBalance
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
@@ -47,7 +48,39 @@ import kotlin.math.sin
 internal class CoinFx(private val scope: CoroutineScope) {
     var motion by mutableStateOf(true)
     var fps by mutableIntStateOf(30)
-    var actual by mutableIntStateOf(0)
+    private var actualValue by mutableIntStateOf(0)
+    private var known = false
+    private var countJob: Job? = null
+
+    /** Echtes Guthaben. Sinkt es (Abwählen, Kauf) und Bewegung ist an, zählt die Anzeige zurück statt zu springen. */
+    var actual: Int
+        get() = actualValue
+        set(v) {
+            if (v == actualValue && known) return
+            val before = display
+            val falling = known && v < actualValue
+            actualValue = v
+            known = true
+            if (falling && motion) countDown(before, shownBalance(v, inFlight))
+        }
+
+    private fun countDown(from: Int, to: Int) {
+        countJob?.cancel()
+        val target = Triple(from, to, 0f)
+        counting = target
+        countJob = scope.launch {
+            try {
+                val t0 = SystemClock.uptimeMillis()
+                ticker(fps) { now ->
+                    val f = ((now - t0) / FX_COUNT_MS.toFloat()).coerceAtMost(1f)
+                    counting = Triple(from, to, f)
+                    f < 1f
+                }
+            } finally {
+                if (counting?.let { it.first == from && it.second == to } == true) counting = null
+            }
+        }
+    }
     var root: LayoutCoordinates? = null
     var target: LayoutCoordinates? = null
 

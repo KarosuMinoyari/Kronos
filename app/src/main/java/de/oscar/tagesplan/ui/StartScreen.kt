@@ -1,5 +1,7 @@
 package de.oscar.tagesplan.ui
 
+import androidx.compose.ui.graphics.lerp
+import de.oscar.tagesplan.logic.freshSwitch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
@@ -74,36 +76,44 @@ fun StartScreen(
     cookHint: String? = null,
 ) {
     val status = planStatusAt(now, plan)
-    val block = status.current
+    // Blockwechsel: Farbe, Sanduhr (füllt sich neu), Name und Hinweis gehen weich über, nur beim echten Wechsel.
+    val swap = rememberBlockSwap(status.current, animate && freshSwitch(status.current.start, now), fps)
+    val block = swap.current
+    val p = swap.progress
+    val color = swap.previous?.let { lerp(it.color, block.color, p) } ?: block.color
 
-    Row(Modifier.fillMaxSize().backdrop(backgroundId, block.color, animate, fps)) {
+    Row(Modifier.fillMaxSize().backdrop(backgroundId, color, animate, fps)) {
         // Sanduhr am linken Rand über die ganze Höhe.
-        DrainingBar(1f - status.progress, block.color, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight())
+        DrainingBar((1f - status.progress) * p, color, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight())
 
         Column(Modifier.fillMaxSize().padding(start = 22.dp, end = 28.dp, top = 24.dp, bottom = 24.dp)) {
             // Oberer Teil rollt, falls ein langer Name viel Platz braucht; „Danach“ und Tagesband bleiben unten stehen.
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(6.dp).background(block.color, CircleShape))
+                    Box(Modifier.size(6.dp).background(color, CircleShape))
                     Spacer(Modifier.width(10.dp))
                     Label("Jetzt · seit ${formatClock(block.start)}")
                     Spacer(Modifier.weight(1f))
                     Text(formatClock(now), style = Type.Clock, color = Ink.Secondary)
                 }
                 Spacer(Modifier.height(24.dp))
-                ActivityTitle(block.title)
-                block.hint?.let {
-                    Spacer(Modifier.height(12.dp))
-                    Text(it, style = Type.Hint, color = Ink.Secondary)
-                }
-                cookHint?.takeIf { isCookBlock(block) }?.let {
-                    Spacer(Modifier.height(6.dp))
-                    Text(it, style = Type.Hint, color = block.color)
+                SwapBox(swap) { b ->
+                    Column {
+                        ActivityTitle(b.title)
+                        b.hint?.let {
+                            Spacer(Modifier.height(12.dp))
+                            Text(it, style = Type.Hint, color = Ink.Secondary)
+                        }
+                        cookHint?.takeIf { isCookBlock(b) }?.let {
+                            Spacer(Modifier.height(6.dp))
+                            Text(it, style = Type.Hint, color = b.color)
+                        }
+                    }
                 }
                 Spacer(Modifier.height(28.dp))
                 Label("Restzeit")
                 Spacer(Modifier.height(6.dp))
-                Text(countdown(status.remaining), style = Type.Countdown, color = block.color)
+                Text(countdown(status.remaining), style = Type.Countdown, color = color)
 
                 val confirm = blocksToConfirm(plan, now)
                 if (confirm.isNotEmpty()) {
