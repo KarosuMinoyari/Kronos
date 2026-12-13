@@ -30,8 +30,14 @@ class PlanStatusTest {
     // --- Geforderte Zeitpunkte ---
 
     @Test
-    fun at0530_aufstehen() = assertStatus(
-        at(5, 30), "Aufstehen und Licht an", Duration.ofMinutes(30), 0.5f,
+    fun at0530_nochSchlafen() = assertStatus(
+        at(5, 30), "Schlafen", Duration.ofMinutes(15), 450f / 465f,
+        "Aufstehen und Licht an", LocalTime.of(5, 45),
+    )
+
+    @Test
+    fun at0550_aufstehen() = assertStatus(
+        at(5, 50), "Aufstehen und Licht an", Duration.ofMinutes(10), 5f / 15f,
         "Daily Rewards", LocalTime.of(6, 0),
     )
 
@@ -55,22 +61,22 @@ class PlanStatusTest {
 
     @Test
     fun at2330_schlafenVorMitternacht() = assertStatus(
-        at(23, 30), "Schlafen", Duration.ofMinutes(330), 90f / 420f,
-        "Aufstehen und Licht an", LocalTime.of(5, 0),
+        at(23, 30), "Schlafen", Duration.ofMinutes(375), 90f / 465f,
+        "Aufstehen und Licht an", LocalTime.of(5, 45),
     )
 
     @Test
     fun at0200_schlafenNachMitternacht() = assertStatus(
-        at(2, 0), "Schlafen", Duration.ofMinutes(180), 240f / 420f,
-        "Aufstehen und Licht an", LocalTime.of(5, 0),
+        at(2, 0), "Schlafen", Duration.ofMinutes(225), 240f / 465f,
+        "Aufstehen und Licht an", LocalTime.of(5, 45),
     )
 
     // --- Grenzen ---
 
     @Test
     fun at2200_schlafenBeginnt() = assertStatus(
-        at(22, 0), "Schlafen", Duration.ofMinutes(420), 0f,
-        "Aufstehen und Licht an", LocalTime.of(5, 0),
+        at(22, 0), "Schlafen", Duration.ofMinutes(465), 0f,
+        "Aufstehen und Licht an", LocalTime.of(5, 45),
     )
 
     @Test
@@ -80,21 +86,21 @@ class PlanStatusTest {
     )
 
     @Test
-    fun at0500_aufstehenBeginnt() = assertStatus(
-        at(5, 0), "Aufstehen und Licht an", Duration.ofMinutes(60), 0f,
+    fun at0545_aufstehenBeginnt() = assertStatus(
+        at(5, 45), "Aufstehen und Licht an", Duration.ofMinutes(15), 0f,
         "Daily Rewards", LocalTime.of(6, 0),
     )
 
     @Test
-    fun at045959_schlafenLetzteSekunde() = assertStatus(
-        at(4, 59, 59), "Schlafen", Duration.ofSeconds(1), 25199f / 25200f,
-        "Aufstehen und Licht an", LocalTime.of(5, 0),
+    fun at054459_schlafenLetzteSekunde() = assertStatus(
+        at(5, 44, 59), "Schlafen", Duration.ofSeconds(1), 27899f / 27900f,
+        "Aufstehen und Licht an", LocalTime.of(5, 45),
     )
 
     @Test
     fun atMitternacht_schlafenLaeuftWeiter() = assertStatus(
-        at(0, 0), "Schlafen", Duration.ofMinutes(300), 120f / 420f,
-        "Aufstehen und Licht an", LocalTime.of(5, 0),
+        at(0, 0), "Schlafen", Duration.ofMinutes(345), 120f / 465f,
+        "Aufstehen und Licht an", LocalTime.of(5, 45),
     )
 
     @Test
@@ -141,9 +147,9 @@ class PlanStatusTest {
         assertEquals(0, segments.first().startSec)
         assertEquals(24 * 3600, segments.last().endSec)
         segments.zipWithNext().forEach { (a, b) -> assertEquals(a.endSec, b.startSec) }
-        // Vor 05:00 und ab 22:00 läuft Schlafen.
+        // Vor 05:45 und ab 22:00 läuft Schlafen.
         assertEquals("Schlafen", segments.first().block.title)
-        assertEquals(5 * 3600, segments.first().endSec)
+        assertEquals(5 * 3600 + 45 * 60, segments.first().endSec)
         assertEquals("Schlafen", segments.last().block.title)
     }
 
