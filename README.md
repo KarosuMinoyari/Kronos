@@ -1,14 +1,11 @@
-# Tagesplan
+# Kronos
 
-Minimalistische Android-App (Kotlin, Jetpack Compose, Material 3), die zeigt, was gerade dran ist und was danach kommt. Läuft komplett lokal – keine Internet-Berechtigung, keine Konten, keine Kosten.
+Minimalistische Android-App (Kotlin, Jetpack Compose) für den Tagesplan: zeigt, was gerade dran ist, wie lange noch und was danach kommt. Läuft lokal auf dem Handy – keine KI, keine Konten, keine Kosten. Internet nur für die Update-Suche auf Knopfdruck.
 
-## APK über GitHub bauen
+## APK
 
-Bei jedem Push (jeder Branch) baut GitHub Actions (`.github/workflows/build.yml`) die Debug-APK; auf `main` zusätzlich als Release „latest“:
+- Neueste APK: <https://github.com/KarosuMinoyari/Kronos/releases/latest/download/kronos-debug.apk> (privates Repo: nur mit Zugang).
+- Jeder Push auf `main` erzeugt ein Release `v<Version>` mit `kronos-<Version>.apk` (Workflow **Kronos Build**, `.github/workflows/build.yml`). Jeder Push auf einen anderen Branch liefert unter **Actions → Artifacts** die Datei **kronos-debug** (ZIP mit der APK).
+- In der App: Optionen → Update sucht nach neuen Versionen und installiert sie (braucht einen nur lesenden GitHub-Token).
 
-1. Änderungen pushen.
-2. Im Repository auf **Actions** → Lauf **Build Debug-APK** öffnen.
-3. Unten unter **Artifacts** die Datei **tagesplan-debug** herunterladen (ZIP mit der APK).
-4. APK aufs Handy kopieren und installieren („Unbekannte Apps installieren“ für den Dateimanager erlauben).
-
-Im Repository liegt kein Gradle-Wrapper; der Workflow nutzt eine fest eingestellte Gradle-Version über `gradle/actions/setup-gradle`. Lokal kann man in Android Studio bauen oder den Wrapper einmal mit `gradle wrapper` erzeugen.
+Die Version steht in `version.properties`. Im Repository liegt kein Gradle-Wrapper; der Workflow nutzt eine feste Gradle-Version. Lokal bauen: `gradle assembleDebug testDebugUnitTest`.

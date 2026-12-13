@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Tagesplan"
+rootProject.name = "Kronos"
 include(":app")
