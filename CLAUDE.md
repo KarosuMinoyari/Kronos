@@ -38,6 +38,7 @@
 - `logic/PlanStatus.kt`: aktueller/nächster Block, Restzeit, Fortschritt, Tagessegmente, Formatierung, Minutentakt.
 - `logic/PlanCodec.kt`: Plan als Text speichern/laden, Prüfung (`validatePlan`), Uhrzeit-Eingabe (`parseClock`).
 - `logic/QuestState.kt`: Punkte, Abhaken/Rücknahme, Tageswechsel.
+- `logic/SwipeDismiss.kt`: Entscheidung beim Loslassen der Sperrbildschirm-Karte (hinaus links/rechts oder zurück).
 - `lock/LockCardService.kt`: Vordergrunddienst (Benachrichtigung, öffnet Karte bei Bildschirm aus) und `BootReceiver`.
 - `lock/LockCardActivity.kt`: Karte über dem Sperrbildschirm (wegwischbar).
 - Tests: `app/src/test/.../logic/`. Schriften: `app/src/main/res/font/`.
@@ -54,7 +55,7 @@
   - Schalter für die Sperrbildschirm-Karte, Status der Erlaubnisse („Über anderen Apps anzeigen“, Benachrichtigungen) mit Sprung in die Systemeinstellungen, Xiaomi-Hinweis.
   - Tagesplan bearbeiten: Block antippen → Startzeit, Name, Hinweis, Farbe ändern, löschen; Block hinzufügen; „Standard wiederherstellen“ (zweimal tippen). Ungültiges wird abgewiesen (leerer Name, doppelte Startzeit, letzter Block).
   - Punktestand zurücksetzen (zweimal tippen).
-- Sperrbildschirm-Karte: Uhrzeit groß oben links, Karte mit Jetzt (seit), Restzeit, Danach mit Uhrzeit, Sanduhr-Leiste am linken Kartenrand in Blockfarbe. Zur Seite wischen oder Entsperren schließt. Vordergrunddienst mit ruhiger Benachrichtigung (Block, Restzeit, Danach) öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs), startet nach Neustart wieder, übernimmt Planänderungen sofort.
+- Sperrbildschirm-Karte: Vollbild (auch hinter Status-/Navigationsleiste und Kamera-Aussparung), Uhrzeit groß oben links mit Datum, Jetzt (seit), Blockname groß, Restzeit, Danach mit Uhrzeit, Sanduhr-Leiste über die ganze Höhe am linken Rand. Wischen: die ganze Fläche folgt dem Finger, schließt ab 20 % der Breite oder bei schnellem Wisch (≥ 400 dp/s), sonst federt sie zurück; schneller Wisch zurück zur Mitte bricht ab (Logik in `logic/SwipeDismiss.kt`, getestet). Mittleres 200-dp-Band ist von der Zurück-Geste ausgenommen. Entsperren schließt ebenfalls. Vordergrunddienst mit ruhiger Benachrichtigung (Block, Restzeit, Danach) öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs), startet nach Neustart wieder, übernimmt Planänderungen sofort.
   - Braucht „Über anderen Apps anzeigen“ (sonst nur Benachrichtigung) und auf Android 13+ Benachrichtigungen. Xiaomi/HyperOS zusätzlich manuell: „Auf Sperrbildschirm anzeigen“, „Pop-up-Fenster im Hintergrund öffnen“, Autostart, Akku „Keine Einschränkungen“.
 - Plan über Mitternacht, Unit-Tests für Plan-Logik, Speicherformat und Quests.
 - APK-Build über GitHub Actions, pro Push auf `main` ein eigenes, fortlaufend nummeriertes Release mit `kronos-debug.apk`, feste Debug-Signatur.
@@ -68,6 +69,6 @@
 **Offene Punkte:**
 - Kalender zeigt nur Blöcke, noch keine Termine (es gibt noch kein Termin-Modell).
 - Extra-Quests sind fest im Code (`data/Quests.kt`).
-- Noch nicht auf einem echten Handy geprüft: neues Design, Plan-Editor (Tastatur), Layout bei kleinen Bildschirmen, Sperrbildschirm-Karte (vor allem auf Xiaomi).
+- Noch nicht auf einem echten Handy geprüft: neues Design, Plan-Editor (Tastatur), Layout bei kleinen Bildschirmen, Sperrbildschirm-Karte (vor allem auf Xiaomi; neues Vollbild und Wischgefühl).
 - Grenzen der Karte: Android erlaubt keine echte Sperrbildschirm-Erweiterung; die Karte ist eine eigene Activity über dem Sperrbildschirm. Bei sehr starkem Akku-Sparen kann der Hersteller den Dienst beenden.
 - Wechsel auf den festen Schlüssel: die zuvor installierte Version (alter, zufälliger CI-Schlüssel) muss einmal deinstalliert werden; danach gehen Updates drüber.
