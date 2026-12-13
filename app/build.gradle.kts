@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -5,6 +6,13 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Version nur in version.properties pflegen; versionCode = MAJOR*10000 + MINOR*100 + PATCH steigt mit jeder Version.
+val appVersion: String = Properties()
+    .apply { rootProject.file("version.properties").inputStream().use { load(it) } }
+    .getProperty("version")
+val versionParts = appVersion.split(".").map(String::toInt)
+check(versionParts.size == 3 && versionParts.all { it in 0..99 }) { "version.properties: MAJOR.MINOR.PATCH, je 0–99" }
 
 android {
     namespace = "de.oscar.tagesplan"
@@ -14,8 +22,8 @@ android {
         applicationId = "de.oscar.tagesplan"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
+        versionName = appVersion
     }
 
     // Fester Debug-Schlüssel im Repo (kein Geheimnis): jede APK, lokal oder aus GitHub Actions,

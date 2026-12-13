@@ -105,6 +105,11 @@ fun SettingsScreen(
             confirmText = "Wirklich auf 0 setzen? Nochmal tippen.",
             onConfirm = onResetPoints,
         )
+        Spacer(Modifier.height(44.dp))
+
+        val context = LocalContext.current
+        val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+        Label("Kronos $version")
     }
 }
 
