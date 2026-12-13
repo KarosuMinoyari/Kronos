@@ -132,6 +132,29 @@ class PlanStatusTest {
         planStatusAt(LocalTime.NOON, emptyList())
     }
 
+    // --- Tagesleiste ---
+
+    @Test
+    fun daySegments_deckenDenTagLueckenlosAb() {
+        val segments = daySegments(DefaultPlan)
+        assertEquals(12, segments.size)
+        assertEquals(0, segments.first().startSec)
+        assertEquals(24 * 3600, segments.last().endSec)
+        segments.zipWithNext().forEach { (a, b) -> assertEquals(a.endSec, b.startSec) }
+        // Vor 05:00 und ab 22:00 läuft Schlafen.
+        assertEquals("Schlafen", segments.first().block.title)
+        assertEquals(5 * 3600, segments.first().endSec)
+        assertEquals("Schlafen", segments.last().block.title)
+    }
+
+    @Test
+    fun daySegments_planAbMitternachtOhneVorspann() {
+        val plan = listOf(PlanBlock("A", LocalTime.MIDNIGHT), PlanBlock("B", LocalTime.NOON))
+        val segments = daySegments(plan)
+        assertEquals(listOf("A", "B"), segments.map { it.block.title })
+        assertEquals(12 * 3600, segments[0].endSec)
+    }
+
     // --- Formatierung ---
 
     @Test

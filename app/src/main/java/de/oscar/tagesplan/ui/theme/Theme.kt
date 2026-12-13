@@ -1,47 +1,69 @@
 package de.oscar.tagesplan.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import de.oscar.tagesplan.R
 
-// Eine einzige Akzentfarbe, sonst nur ruhige Neutraltöne.
-private val AccentLight = Color(0xFF2E7D6F)
-private val AccentDark = Color(0xFF7CC9B8)
+/** Ruhige, leicht warme Neutraltöne auf fast schwarzem, kühlem Grund. */
+object Ink {
+    val Background = Color(0xFF0D0E10)
+    val Primary = Color(0xFFEDE9E2)    // Titel
+    val Secondary = Color(0xFF9A958E)  // Zeiten, Hinweise
+    val Tertiary = Color(0xFF5C5955)   // Beschriftungen
+    val Hairline = Color(0xFF1F2024)   // Linien, leere Leisten
+}
 
-private val LightColors = lightColorScheme(
-    primary = AccentLight,
-    onPrimary = Color.White,
-    background = Color(0xFFFAFAF8),
-    onBackground = Color(0xFF1A1C1B),
-    surface = Color(0xFFFAFAF8),
-    onSurface = Color(0xFF1A1C1B),
-    surfaceVariant = Color(0xFFF0F1EF),
-    onSurfaceVariant = Color(0xFF5F6361),
-    outlineVariant = Color(0xFFDDE0DE),
+// Instrument Serif: schmale, ausdrucksstarke Display-Serif für den großen Blocknamen.
+private val Serif = FontFamily(
+    Font(R.font.instrument_serif, FontWeight.Normal),
+    Font(R.font.instrument_serif_italic, FontWeight.Normal, FontStyle.Italic),
 )
 
-private val DarkColors = darkColorScheme(
-    primary = AccentDark,
-    onPrimary = Color(0xFF0B1F1B),
-    background = Color(0xFF121413),
-    onBackground = Color(0xFFE3E5E3),
-    surface = Color(0xFF121413),
-    onSurface = Color(0xFFE3E5E3),
-    surfaceVariant = Color(0xFF1D201F),
-    onSurfaceVariant = Color(0xFFA5AAA8),
-    outlineVariant = Color(0xFF333836),
+// Space Grotesk (variable): technische Grotesk für Zahlen und Beschriftungen.
+@OptIn(ExperimentalTextApi::class)
+private fun grotesk(weight: Int) = Font(
+    R.font.space_grotesk,
+    FontWeight(weight),
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
 )
 
+private val Grotesk = FontFamily(grotesk(300), grotesk(400), grotesk(500))
+
+/** Feste Schrifthierarchie des Startbildschirms. */
+object Type {
+    val Title = TextStyle(fontFamily = Serif, fontSize = 92.sp, lineHeight = 0.98.em, letterSpacing = (-0.01).em)
+    val Hint = TextStyle(fontFamily = Serif, fontStyle = FontStyle.Italic, fontSize = 22.sp, lineHeight = 1.25.em)
+    val NextTitle = TextStyle(fontFamily = Serif, fontSize = 34.sp, lineHeight = 1.05.em)
+
+    /** Zahlen mit festen Ziffernbreiten, damit nichts springt. */
+    val Countdown = TextStyle(fontFamily = Grotesk, fontWeight = FontWeight(300), fontSize = 64.sp, fontFeatureSettings = "tnum", letterSpacing = (-0.02).em)
+    val Clock = TextStyle(fontFamily = Grotesk, fontWeight = FontWeight.Normal, fontSize = 15.sp, fontFeatureSettings = "tnum")
+    val Label = TextStyle(fontFamily = Grotesk, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.22.em)
+    val Unit = TextStyle(fontFamily = Grotesk, fontWeight = FontWeight.Normal, fontSize = 17.sp)
+}
+
+/** Die App ist bewusst immer dunkel. */
 @Composable
-fun TagesplanTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit,
-) {
+fun TagesplanTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = darkColorScheme(
+            background = Ink.Background,
+            surface = Ink.Background,
+            onBackground = Ink.Primary,
+            onSurface = Ink.Primary,
+            primary = Ink.Primary,
+        ),
         content = content,
     )
 }

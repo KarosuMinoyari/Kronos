@@ -4,9 +4,9 @@ Minimalistische Android-App (Kotlin, Jetpack Compose, Material 3), die zeigt, wa
 
 ## APK über GitHub bauen
 
-Bei jedem Push auf `main` baut GitHub Actions (`.github/workflows/build.yml`) die Debug-APK:
+Bei jedem Push (jeder Branch) baut GitHub Actions (`.github/workflows/build.yml`) die Debug-APK; auf `main` zusätzlich als Release „latest“:
 
-1. Änderungen auf `main` pushen.
+1. Änderungen pushen.
 2. Im Repository auf **Actions** → Lauf **Build Debug-APK** öffnen.
 3. Unten unter **Artifacts** die Datei **tagesplan-debug** herunterladen (ZIP mit der APK).
 4. APK aufs Handy kopieren und installieren („Unbekannte Apps installieren“ für den Dateimanager erlauben).

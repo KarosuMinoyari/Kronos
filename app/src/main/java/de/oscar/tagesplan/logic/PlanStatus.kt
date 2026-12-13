@@ -58,12 +58,32 @@ fun planStatusAt(now: LocalTime, plan: List<PlanBlock>): PlanStatus {
     )
 }
 
+/** Ein Stück des Tages von 00:00 bis 24:00, in Sekunden seit Mitternacht. */
+data class DaySegment(val block: PlanBlock, val startSec: Int, val endSec: Int)
+
+/**
+ * Teilt den Tag 00:00 bis 24:00 lückenlos in Segmente auf. Der Teil vor dem
+ * ersten Block gehört zum letzten Block (er läuft über Mitternacht).
+ */
+fun daySegments(plan: List<PlanBlock>): List<DaySegment> {
+    require(plan.isNotEmpty()) { "Der Plan braucht mindestens einen Block." }
+    val blocks = plan.sortedBy { it.start }
+    val starts = blocks.map { it.start.toSecondOfDay() }
+    val head = if (starts.first() > 0) listOf(DaySegment(blocks.last(), 0, starts.first())) else emptyList()
+    return head + blocks.mapIndexed { i, block ->
+        DaySegment(block, starts[i], starts.getOrElse(i + 1) { SECONDS_PER_DAY })
+    }
+}
+
+/** Restzeit in Minuten, aufgerundet (wie [formatRemaining]). */
+fun remainingMinutes(remaining: Duration): Long = ((remaining.seconds + 59) / 60).coerceAtLeast(0)
+
 /**
  * Restzeit als Text, auf volle Minuten aufgerundet:
  * unter einer Stunde "X Min", sonst "X Std Y Min".
  */
 fun formatRemaining(remaining: Duration): String {
-    val minutes = ((remaining.seconds + 59) / 60).coerceAtLeast(0)
+    val minutes = remainingMinutes(remaining)
     return if (minutes < 60) {
         "$minutes Min"
     } else {

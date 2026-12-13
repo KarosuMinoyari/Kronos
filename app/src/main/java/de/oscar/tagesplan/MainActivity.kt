@@ -12,25 +12,26 @@ import de.oscar.tagesplan.ui.theme.TagesplanTheme
 
 class MainActivity : ComponentActivity() {
     // Nur während die App sichtbar ist, läuft die Minuten-Aktualisierung.
-    private var visible by mutableStateOf(false)
+    // Nicht "visible" nennen: kollidiert mit Activity.setVisible() (Build-Fehler).
+    private var shown by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             TagesplanTheme {
-                StartScreen(active = visible)
+                StartScreen(active = shown)
             }
         }
     }
 
     override fun onStart() {
         super.onStart()
-        visible = true
+        shown = true
     }
 
     override fun onStop() {
-        visible = false
+        shown = false
         super.onStop()
     }
 }
