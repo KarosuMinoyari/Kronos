@@ -1,7 +1,12 @@
 package de.oscar.tagesplan.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,187 +20,316 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
-import de.oscar.tagesplan.data.BreakfastId
-import de.oscar.tagesplan.data.DefaultTodos
-import de.oscar.tagesplan.data.ExtraQuests
-import de.oscar.tagesplan.data.MAX_TODO_POINTS
-import de.oscar.tagesplan.data.TodoItem
-import de.oscar.tagesplan.logic.formatClock
-import de.oscar.tagesplan.logic.newTodoId
-import de.oscar.tagesplan.logic.parseClock
-import de.oscar.tagesplan.logic.todoQuest
-import androidx.compose.foundation.clickable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import de.oscar.tagesplan.logic.moveTodo
+import de.oscar.tagesplan.data.BreakfastId
+import de.oscar.tagesplan.data.ExtraQuests
+import de.oscar.tagesplan.data.MAX_TODO_POINTS
 import de.oscar.tagesplan.data.Quest
+import de.oscar.tagesplan.data.TodoItem
+import de.oscar.tagesplan.logic.FX_ROW_MS
+import de.oscar.tagesplan.logic.FX_TAP_LOCK_MS
+import de.oscar.tagesplan.logic.QuestSort
+import de.oscar.tagesplan.logic.TapGate
+import de.oscar.tagesplan.logic.TodoSort
+import de.oscar.tagesplan.logic.barAlpha
+import de.oscar.tagesplan.logic.barProgress
+import de.oscar.tagesplan.logic.barTip
+import de.oscar.tagesplan.logic.formatClock
+import de.oscar.tagesplan.logic.moveTodo
+import de.oscar.tagesplan.logic.newTodoId
+import de.oscar.tagesplan.logic.parseClock
+import de.oscar.tagesplan.logic.sortQuests
+import de.oscar.tagesplan.logic.sortTodos
+import de.oscar.tagesplan.logic.todoQuest
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
- * Quests: Punktestand, Morgen-Wertung des Weckers, tägliche To-do-Liste (bearbeitbar) und freiwillige Extra-Quests.
- * [onTodosChange] bekommt die ganze geänderte Liste.
+ * Quests: Morgen-Wertung des Weckers und freiwillige Extra-Quests (sortierbar). Das Guthaben steht oben in der Kopfzeile.
+ * Die tägliche To-do-Liste liegt seit 1.15.0 in der Küche ([todoSection]).
  */
 @Composable
 fun QuestsScreen(
-    points: Int,
     doneToday: Set<String>,
+    settledDone: Set<String>,
     onToggle: (Quest) -> Unit,
-    todos: List<TodoItem> = DefaultTodos,
-    onToggleTodo: (TodoItem) -> Unit = {},
-    onTodosChange: (List<TodoItem>) -> Unit = {},
+    sort: QuestSort,
+    onSort: (QuestSort) -> Unit,
     morningSummary: String? = null,
 ) {
-    var editing by remember { mutableStateOf(false) }
-    var edited by remember { mutableStateOf<TodoItem?>(null) }
-    // Ziehen am Griff: Vorschau-Reihenfolge und Versatz des gezogenen Eintrags; gespeichert wird beim Loslassen.
-    var draft by remember { mutableStateOf<List<TodoItem>?>(null) }
-    var dragId by remember { mutableStateOf<String?>(null) }
-    var dragDy by remember { mutableFloatStateOf(0f) }
-    val haptic = LocalHapticFeedback.current
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 32.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 32.dp)) {
         item {
-            PointsHeader(points, "Kein Muss. Nur Bonus.")
+            Text("Kein Muss. Nur Bonus.", style = Type.Hint, color = Ink.Tertiary)
             morningSummary?.let {
                 Spacer(Modifier.height(28.dp))
                 Label("Heute Morgen")
                 Spacer(Modifier.height(8.dp))
                 it.lines().forEach { line -> Text(line, style = Type.RowHint, color = Ink.Secondary) }
             }
-            Spacer(Modifier.height(40.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Label("To-do · täglich")
-                Spacer(Modifier.weight(1f))
-                Label("heute ${todos.count { todoQuest(it).id in doneToday }}/${todos.size}")
-                Spacer(Modifier.width(18.dp))
-                Text(
-                    if (editing) "FERTIG" else "BEARBEITEN",
-                    style = Type.Label,
-                    color = Ink.Secondary,
-                    modifier = Modifier.clickable(role = Role.Button) { editing = !editing; edited = null }.padding(vertical = 8.dp),
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
+            SectionHeader("Extra-Quests", "heute ${ExtraQuests.count { it.id in doneToday }}/${ExtraQuests.size}")
+            SortChips(QuestSort.entries, sort, { it.label }, onSort)
         }
-        items(draft ?: todos, key = { "todo:" + it.id }) { item ->
-            val dragging = dragId == item.id
-            var rowHeight by remember { mutableIntStateOf(0) }
-            val grip = @Composable {
-                DragGrip(
-                    onStart = { dragId = item.id; draft = todos; dragDy = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
-                    onDrag = { dy ->
-                        val list = draft
-                        if (list != null) {
-                            dragDy += dy
-                            val i = list.indexOfFirst { it.id == dragId }
-                            val half = rowHeight / 2f
-                            // Über die halbe Zeilenhöhe hinaus: Platz mit dem Nachbarn tauschen, Versatz zurückrechnen.
-                            if (dragDy > half && i < list.lastIndex) { draft = moveTodo(list, i, i + 1); dragDy -= rowHeight; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-                            else if (dragDy < -half && i > 0) { draft = moveTodo(list, i, i - 1); dragDy += rowHeight; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-                        }
-                    },
-                    onEnd = {
-                        draft?.takeIf { it != todos }?.let(onTodosChange)
-                        draft = null; dragId = null; dragDy = 0f
-                    },
-                )
-            }
-            Box(
-                Modifier
-                    .zIndex(if (dragging) 1f else 0f)
-                    .onSizeChanged { rowHeight = it.height }
-                    .graphicsLayer { translationY = if (dragging) dragDy else 0f }
-                    .background(if (dragging) Ink.Surface else Color.Transparent),
-            ) {
-                when {
-                    edited?.id == item.id -> TodoEditor(
-                        initial = item,
-                        canDelete = item.id != BreakfastId,
-                        onSave = { changed -> onTodosChange(todos.map { if (it.id == changed.id) changed else it }); edited = null },
-                        onDelete = { onTodosChange(todos.filter { it.id != item.id }); edited = null },
-                        onCancel = { edited = null },
-                    )
-                    editing -> TodoEditRow(item, grip) { edited = item }
-                    else -> QuestRow(todoQuest(item).copy(hint = todoHint(item)), done = todoQuest(item).id in doneToday, onToggle = { onToggleTodo(item) }, grip = grip)
-                }
-            }
-        }
-        if (editing) item {
-            val isNew = edited != null && todos.none { it.id == edited!!.id }
-            if (isNew) {
-                TodoEditor(edited!!, canDelete = false, onSave = { onTodosChange(todos + it); edited = null }, onDelete = {}, onCancel = { edited = null })
-            } else {
-                Spacer(Modifier.height(14.dp))
-                TextAction("+ Eintrag hinzufügen", BlockColors.Green) { edited = TodoItem(newTodoId(todos), "", null, 0) }
-            }
-        }
-        item {
-            Spacer(Modifier.height(40.dp))
-            Row {
-                Label("Extra-Quests")
-                Spacer(Modifier.weight(1f))
-                Label("heute ${ExtraQuests.count { it.id in doneToday }}/${ExtraQuests.size}")
-            }
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
-        }
-        items(ExtraQuests, key = { it.id }) { quest ->
+        // Sortiert nach dem „gesetzten“ Stand: eine gerade abgehakte Quest springt erst nach ihrer Animation.
+        items(sortQuests(ExtraQuests, sort, settledDone), key = { it.id }) { quest ->
             QuestRow(quest, done = quest.id in doneToday, onToggle = { onToggle(quest) })
         }
     }
 }
 
-/** Punktestand groß in Mono, darunter ein kurzer Satz. Auch im Shop. */
+/**
+ * Erledigt-Stand, der Änderungen erst nach der Abhak-Animation übernimmt. Zum Sortieren, damit Zeilen nicht
+ * unter dem Finger wegspringen.
+ */
 @Composable
-internal fun PointsHeader(points: Int, note: String) {
-    Label("Punkte")
-    Spacer(Modifier.height(8.dp))
-    Text(
-        buildAnnotatedString {
-            append("$points")
-            withStyle(Type.Unit.toSpanStyle().copy(color = Ink.Secondary)) { append(" P") }
-        },
-        style = Type.Countdown,
-        color = Ink.Primary,
-    )
-    Spacer(Modifier.height(4.dp))
-    Text(note, style = Type.Hint, color = Ink.Tertiary)
+internal fun rememberSettled(done: Set<String>, motion: Boolean): Set<String> =
+    produceState(done, done, motion) {
+        if (motion) delay(FX_ROW_MS)
+        value = done
+    }.value
+
+/** Überschrift eines Bereichs mit Wert rechts und Haarlinie; [action] optional (z. B. „Bearbeiten“). */
+@Composable
+internal fun SectionHeader(title: String, right: String, action: String? = null, onAction: () -> Unit = {}) {
+    Spacer(Modifier.height(40.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Label(title)
+        Spacer(Modifier.weight(1f))
+        Label(right)
+        if (action != null) {
+            Spacer(Modifier.width(18.dp))
+            Text(action, style = Type.Label, color = Ink.Secondary, modifier = Modifier.clickable(role = Role.Button, onClick = onAction).padding(vertical = 8.dp))
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
 }
 
+/** Sortier-Auswahl: kleine Beschriftungen nebeneinander, die gewählte hell mit Strich darunter. */
+@Composable
+internal fun <T> SortChips(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Label("Sortierung", color = Ink.Tertiary)
+        options.forEach { o ->
+            val on = o == selected
+            Column(Modifier.heightIn(min = 40.dp).selectable(on, role = Role.RadioButton) { onSelect(o) }, verticalArrangement = Arrangement.Center) {
+                Label(label(o), color = if (on) Ink.Primary else Ink.Secondary)
+                Spacer(Modifier.height(4.dp))
+                Box(Modifier.width(18.dp).height(2.dp).background(if (on) Ink.Primary else Color.Transparent))
+            }
+        }
+    }
+}
+
+/** Zustand der To-do-Liste (Bearbeiten, Ziehen, Sortierung); lebt in [KronosApp], damit er Tab-Wechsel übersteht. */
+internal class TodoUi(sort: TodoSort) {
+    var sort by mutableStateOf(sort)
+    var editing by mutableStateOf(false)
+    var edited by mutableStateOf<TodoItem?>(null)
+    var draft by mutableStateOf<List<TodoItem>?>(null)
+    var dragId by mutableStateOf<String?>(null)
+    var dragDy by mutableFloatStateOf(0f)
+}
+
+/**
+ * Tägliche To-do-Liste (Mahlzeiten und mehr) als Abschnitt einer LazyColumn. Griff nur in eigener Reihenfolge
+ * und beim Bearbeiten (dann immer eigene Reihenfolge). [onTodosChange] bekommt die ganze geänderte Liste.
+ */
+internal fun LazyListScope.todoSection(
+    ui: TodoUi,
+    todos: List<TodoItem>,
+    doneToday: Set<String>,
+    settledDone: Set<String>,
+    onToggleTodo: (TodoItem) -> Unit,
+    onTodosChange: (List<TodoItem>) -> Unit,
+    onSort: (TodoSort) -> Unit,
+) {
+    val own = ui.editing || ui.draft != null
+    val shown = if (own) ui.draft ?: todos else sortTodos(todos, ui.sort) { todoQuest(it).id in settledDone }
+    val draggable = own || ui.sort == TodoSort.Own
+    item {
+        SectionHeader(
+            "To-do · täglich",
+            "heute ${todos.count { todoQuest(it).id in doneToday }}/${todos.size}",
+            action = if (ui.editing) "FERTIG" else "BEARBEITEN",
+        ) { ui.editing = !ui.editing; ui.edited = null }
+        if (!ui.editing) SortChips(TodoSort.entries, ui.sort, { it.label }, onSort)
+    }
+    items(shown, key = { "todo:" + it.id }) { item ->
+        val haptic = LocalHapticFeedback.current
+        val dragging = ui.dragId == item.id
+        var rowHeight by remember { mutableIntStateOf(0) }
+        val gripContent: @Composable () -> Unit = {
+            DragGrip(
+                onStart = { ui.dragId = item.id; ui.draft = todos; ui.dragDy = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                onDrag = { dy ->
+                    val list = ui.draft
+                    if (list != null) {
+                        ui.dragDy += dy
+                        val i = list.indexOfFirst { it.id == ui.dragId }
+                        val half = rowHeight / 2f
+                        // Über die halbe Zeilenhöhe hinaus: Platz mit dem Nachbarn tauschen, Versatz zurückrechnen.
+                        if (ui.dragDy > half && i < list.lastIndex) { ui.draft = moveTodo(list, i, i + 1); ui.dragDy -= rowHeight; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                        else if (ui.dragDy < -half && i > 0) { ui.draft = moveTodo(list, i, i - 1); ui.dragDy += rowHeight; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                    }
+                },
+                onEnd = {
+                    ui.draft?.takeIf { it != todos }?.let(onTodosChange)
+                    ui.draft = null; ui.dragId = null; ui.dragDy = 0f
+                },
+            )
+        }
+        val grip = gripContent.takeIf { draggable }
+        Box(
+            Modifier
+                .zIndex(if (dragging) 1f else 0f)
+                .onSizeChanged { rowHeight = it.height }
+                .graphicsLayer { translationY = if (dragging) ui.dragDy else 0f }
+                .background(if (dragging) Ink.Surface else Color.Transparent),
+        ) {
+            when {
+                ui.edited?.id == item.id -> TodoEditor(
+                    initial = item,
+                    canDelete = item.id != BreakfastId,
+                    onSave = { changed -> onTodosChange(todos.map { if (it.id == changed.id) changed else it }); ui.edited = null },
+                    onDelete = { onTodosChange(todos.filter { it.id != item.id }); ui.edited = null },
+                    onCancel = { ui.edited = null },
+                )
+                ui.editing -> TodoEditRow(item, grip ?: {}) { ui.edited = item }
+                else -> QuestRow(todoQuest(item).copy(hint = todoHint(item)), done = todoQuest(item).id in doneToday, onToggle = { onToggleTodo(item) }, grip = grip)
+            }
+        }
+    }
+    if (ui.editing) item {
+        val edited = ui.edited
+        if (edited != null && todos.none { it.id == edited.id }) {
+            TodoEditor(edited, canDelete = false, onSave = { onTodosChange(todos + it); ui.edited = null }, onDelete = {}, onCancel = { ui.edited = null })
+        } else {
+            Spacer(Modifier.height(14.dp))
+            TextAction("+ Eintrag hinzufügen", BlockColors.Green) { ui.edited = TodoItem(newTodoId(todos), "", null, 0) }
+        }
+    }
+}
+
+private val BarColors = listOf(Color(0xFF9CF5D2), BlockColors.Green, Color(0xFF0E7A57)) // hell, mittel, dunkel
+
+/**
+ * Quest-Zeile. Abhaken: sofort gutschreiben, dann (mit Bewegung) drei grüne Pfeil-Balken mit Ease-in über die Zeile;
+ * der erste macht aus der Punktezahl eine Münze, die zum Guthaben fliegt. Ein Antippen zählt nur einmal ([TapGate]).
+ */
 @Composable
 private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@Composable () -> Unit)? = null) {
-    Column(Modifier.toggleable(value = done, role = Role.Checkbox, onValueChange = { onToggle() })) {
+    val fx = LocalCoinFx.current
+    val scope = rememberCoroutineScope()
+    val gate = remember { TapGate() }
+    var startedAt by remember { mutableStateOf<Long?>(null) }
+    var elapsed by remember { mutableLongStateOf(0L) }
+    var coinGone by remember { mutableStateOf(false) }
+    var reserved by remember { mutableIntStateOf(0) }
+    val at = remember { arrayOfNulls<LayoutCoordinates>(2) } // Zeile, Punktezahl
+
+    LaunchedEffect(startedAt) {
+        val t0 = startedAt ?: return@LaunchedEffect
+        try {
+            ticker(fx?.fps ?: 30) { now ->
+                elapsed = now - t0
+                val row = at[0]
+                val points = at[1]
+                if (!coinGone && row != null && points != null && row.isAttached && points.isAttached) {
+                    val tip = barTip(barProgress(0, elapsed), row.size.width.toFloat(), row.size.height * 0.35f)
+                    if (tip >= row.localPositionOf(points, Offset.Zero).x) {
+                        coinGone = true
+                        fx?.fly(reserved, points, Offset(points.size.width / 2f, points.size.height / 2f))
+                        reserved = 0
+                    }
+                }
+                elapsed < FX_ROW_MS
+            }
+        } finally {
+            // Auch wenn die Zeile mitten in der Animation verschwindet: zurückgehaltene Punkte sofort zeigen.
+            if (reserved > 0) fx?.release(reserved)
+            reserved = 0
+            startedAt = null
+            coinGone = false
+            gate.close(quest.id)
+        }
+    }
+
+    val tap = {
+        if (gate.tryOpen(quest.id)) {
+            val crediting = !done
+            onToggle()
+            if (fx != null && fx.motion && crediting && quest.points > 0) {
+                fx.reserve(quest.points)
+                reserved = quest.points
+                elapsed = 0
+                startedAt = SystemClock.uptimeMillis()
+            } else {
+                scope.launch { delay(FX_TAP_LOCK_MS); gate.close(quest.id) }
+            }
+        }
+    }
+    val running = startedAt != null
+    Column(
+        Modifier
+            .toggleable(value = done, role = Role.Checkbox, onValueChange = { tap() })
+            .onGloballyPositioned { at[0] = it }
+            .drawWithContent {
+                drawContent()
+                if (!running) return@drawWithContent
+                val alpha = barAlpha(elapsed)
+                val tip = size.height * 0.35f
+                BarColors.forEachIndexed { i, color ->
+                    val p = barProgress(i, elapsed)
+                    if (p <= 0f) return@forEachIndexed
+                    val x = barTip(p, size.width, tip)
+                    val bar = Path().apply {
+                        moveTo(0f, 0f); lineTo(x - tip, 0f); lineTo(x, size.height / 2f); lineTo(x - tip, size.height); lineTo(0f, size.height); close()
+                    }
+                    drawPath(bar, color, alpha = alpha)
+                }
+            },
+    ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             grip?.invoke()
             val box = Modifier.size(18.dp)
@@ -212,7 +346,13 @@ private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@
                 )
                 quest.hint?.let { Text(it, style = Type.RowHint, color = Ink.Tertiary) }
             }
-            Text("+${quest.points}", style = Type.Clock, color = if (done) Ink.Tertiary else Ink.Secondary)
+            // Die Münze fliegt von hier los; die Zahl bleibt unsichtbar, bis die Balken weg sind.
+            Text(
+                "+${quest.points}",
+                style = Type.Clock,
+                color = if (done) Ink.Tertiary else Ink.Secondary,
+                modifier = Modifier.onGloballyPositioned { at[1] = it }.graphicsLayer { alpha = if (coinGone) 0f else 1f },
+            )
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
     }

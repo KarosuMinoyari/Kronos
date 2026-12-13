@@ -41,8 +41,8 @@ import de.oscar.tagesplan.ui.theme.Type
 fun ShopScreen(points: Int, shop: ShopState, onPreview: (ShopItem) -> Unit, onBuy: (ShopItem) -> Unit) {
     val myPaint = cardPaint(shop.colorItem.id)
     val myFrame = shop.frameItem.id
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 32.dp)) {
-        item { PointsHeader(points, "Punkte aus Quests hier eintauschen.") }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 32.dp)) {
+        item { Text("Punkte aus Quests hier eintauschen. Dein Guthaben steht oben rechts.", style = Type.Hint, color = Ink.Tertiary) }
         ShopCategory.entries.forEach { category ->
             val items = ShopItems.filter { it.category == category }
             item(key = category.name) {

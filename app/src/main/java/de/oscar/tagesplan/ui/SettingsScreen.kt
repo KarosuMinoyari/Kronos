@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import de.oscar.tagesplan.data.Backgrounds
 import de.oscar.tagesplan.data.CardColors
@@ -66,12 +67,25 @@ import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
 import java.time.LocalTime
 
+/** Seiten der Optionen: Startseite mit Kacheln, jede Kachel öffnet eine eigene Seite. */
+enum class SettingsPage(val title: String, val hint: String, internal val icon: LineIcon) {
+    Home("Optionen", "", LineIcon.Gear),
+    Graphics("Grafik", "Rahmen, Farbe, Hintergrund, Bewegung, Flüssigkeit", LineIcon.Graphics),
+    Alarm("Wecker", "Weckton, Probe-Wecker, Erlaubnisse", LineIcon.Alarm),
+    Lock("Sperrbildschirm", "Karte, Erlaubnisse, Xiaomi", LineIcon.Lock),
+    Plan("Tagesplan", "Blöcke, Punkte, Standard", LineIcon.Calendar),
+    Kitchen("Küche", "Einkaufsliste, Erinnerung", LineIcon.Kitchen),
+    App("App", "Punkte, Update, Version", LineIcon.Info),
+}
+
 /**
- * Einstellungen: Sperrbildschirm-Karte samt Erlaubnissen, Karte gestalten, Tagesplan bearbeiten, Punkte zurücksetzen.
+ * Optionen (über das Zahnrad oben links): [page] Home zeigt die Kacheln, sonst die Einstellungen eines Bereichs.
  * [onPlanChange] bekommt nur gültige Pläne; null heißt „Standard wiederherstellen“.
  */
 @Composable
 fun SettingsScreen(
+    page: SettingsPage,
+    onOpen: (SettingsPage) -> Unit,
     active: Boolean,
     plan: List<PlanBlock>,
     onPlanChange: (List<PlanBlock>?) -> Unit,
@@ -84,43 +98,63 @@ fun SettingsScreen(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 40.dp),
+            .padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 40.dp),
     ) {
-        Label("Einstellungen")
-        Spacer(Modifier.height(40.dp))
-
-        Section("Sperrbildschirm")
-        LockCardSection(active)
+        if (page != SettingsPage.Home) {
+            Section(page.title)
+            Spacer(Modifier.height(4.dp))
+        }
+        when (page) {
+            SettingsPage.Home -> SettingsTiles(onOpen)
+            SettingsPage.Graphics -> CardDesignSection(shop, active, onShopChange)
+            SettingsPage.Alarm -> AlarmSection(active, plan)
+            SettingsPage.Lock -> LockCardSection(active)
+            SettingsPage.Plan -> PlanEditor(plan, onPlanChange)
+            SettingsPage.Kitchen -> KitchenSettings()
+            SettingsPage.App -> {
+                ConfirmRow(
+                    label = "Punktestand zurücksetzen",
+                    detail = "$points P",
+                    confirmText = "Wirklich auf 0 setzen? Nochmal tippen.",
+                    onConfirm = onResetPoints,
+                )
+                Spacer(Modifier.height(44.dp))
+                Section("Update")
+                UpdateSection(active)
+            }
+        }
         Spacer(Modifier.height(44.dp))
-
-        Section("Wecker")
-        AlarmSection(active, plan)
-        Spacer(Modifier.height(44.dp))
-
-        Section("Karte gestalten")
-        CardDesignSection(shop, active, onShopChange)
-        Spacer(Modifier.height(44.dp))
-
-        Section("Tagesplan")
-        PlanEditor(plan, onPlanChange)
-        Spacer(Modifier.height(44.dp))
-
-        Section("Punkte")
-        ConfirmRow(
-            label = "Punktestand zurücksetzen",
-            detail = "$points P",
-            confirmText = "Wirklich auf 0 setzen? Nochmal tippen.",
-            onConfirm = onResetPoints,
-        )
-        Spacer(Modifier.height(44.dp))
-
-        Section("Update")
-        UpdateSection(active)
-        Spacer(Modifier.height(44.dp))
-
         val context = LocalContext.current
         val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
         Label("Kronos $version")
+    }
+}
+
+/** Große Kacheln, zwei pro Reihe: Icon oben, Name und kurzer Inhalt unten. */
+@Composable
+private fun SettingsTiles(onOpen: (SettingsPage) -> Unit) {
+    SettingsPage.entries.drop(1).chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            pair.forEach { p ->
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .height(132.dp)
+                        .background(Ink.Surface)
+                        .border(1.dp, Ink.Hairline)
+                        .clickable(role = Role.Button) { onOpen(p) }
+                        .padding(16.dp),
+                ) {
+                    Icon(p.icon, Ink.Secondary, 24.dp)
+                    Spacer(Modifier.weight(1f))
+                    Text(p.title, style = Type.RowTitle, color = Ink.Primary, maxLines = 1)
+                    Spacer(Modifier.height(2.dp))
+                    Text(p.hint, style = Type.RowHint.copy(fontSize = 12.sp), color = Ink.Tertiary, maxLines = 2)
+                }
+            }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
     }
 }
 

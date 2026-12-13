@@ -16,6 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import de.oscar.tagesplan.data.ViewStore
+import de.oscar.tagesplan.logic.DishSort
+import de.oscar.tagesplan.logic.sortDishes
+import de.oscar.tagesplan.logic.sortPantry
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,30 +60,31 @@ import de.oscar.tagesplan.ui.theme.Type
 import java.time.LocalDate
 
 /**
- * Küche (zweiter Bereich im Quests-Tab): Gericht für heute Abend, Einkaufsliste, Gerichte, Vorrat.
+ * Küche (eigener Tab seit 1.15.0): tägliche To-do-Liste mit den Mahlzeiten ([todos]), Gericht für heute Abend,
+ * Einkaufsliste, Gerichte (sortierbar), Vorrat (A–Z). Schwelle und Erinnerung stehen in Optionen → Küche.
  * [onChange] nach jeder Änderung, damit Heute und Kalender den Koch-Hinweis neu zeigen.
  */
 @Composable
-fun KitchenScreen(today: LocalDate, onChange: () -> Unit) {
+fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.() -> Unit) {
     val context = LocalContext.current
     val store = remember { KitchenStore(context) }
+    val view = remember { ViewStore(context) }
     var pantry by remember { mutableStateOf(store.pantry) }
     var dishes by remember { mutableStateOf(store.dishes) }
-    var threshold by remember { mutableStateOf(store.threshold) }
-    var reminderOn by remember { mutableStateOf(store.reminderOn) }
-    var reminderAt by remember { mutableStateOf(store.reminderAt) }
+    var dishSort by remember { mutableStateOf(view.dishSort) }
     var choice by remember { mutableStateOf(store.dinner) }
     var editingDishes by remember { mutableStateOf(false) }
     var edited by remember { mutableStateOf<Dish?>(null) }
-    var editingTime by remember { mutableStateOf(false) }
 
     val dinner = dinnerOn(choice, dishes, today)
-    val shopping = shoppingList(dishes, pantry, threshold, dinner)
+    val shopping = shoppingList(dishes, pantry, store.threshold, dinner)
     val setPantry = { p: List<Ingredient> -> pantry = p; store.pantry = p; onChange() }
     val setDishes = { d: List<Dish> -> dishes = d; store.dishes = d; onChange() }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 8.dp, bottom = 32.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 0.dp, bottom = 32.dp)) {
+        todos()
         item {
+            Spacer(Modifier.height(40.dp))
             Label("Heute Abend")
             Spacer(Modifier.height(8.dp))
             Text(dinner?.name ?: "Noch nichts gewählt", style = Type.NextTitle, color = if (dinner != null) Ink.Primary else Ink.Tertiary)
@@ -100,54 +106,14 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit) {
             CheckRow(formatIngredient(item), hint = null, onCheck = { setPantry(addToPantry(pantry, listOf(item))) })
         }
         item {
-            SettingRow(
-                label = "Vorrat für mindestens",
-                hint = "Weniger kochbereite Gerichte → die fehlenden Zutaten der nächstbesten Gerichte kommen auf die Liste.",
-                value = "$threshold GERICHTE",
-                valueColor = Ink.Secondary,
-            )
-            Row {
-                TextAction("− Weniger", Ink.Secondary) { threshold = (threshold - 1).coerceAtLeast(0); store.threshold = threshold }
-                Spacer(Modifier.width(28.dp))
-                TextAction("+ Mehr", Ink.Secondary) { threshold = (threshold + 1).coerceAtMost(9); store.threshold = threshold }
-            }
-            SettingRow(
-                label = "Erinnerung",
-                hint = "Ruhige Benachrichtigung mit der Einkaufsliste, nur wenn etwas draufsteht.",
-                value = if (reminderOn) "AN" else "AUS",
-                valueColor = if (reminderOn) BlockColors.Green else Ink.Tertiary,
-                modifier = Modifier.toggleable(reminderOn, role = Role.Switch) { on ->
-                    reminderOn = on
-                    store.reminderOn = on
-                    KitchenReminder.sync(context)
-                },
-            )
-            if (editingTime) {
-                var text by remember { mutableStateOf(formatClock(reminderAt)) }
-                var error by remember { mutableStateOf(false) }
-                Spacer(Modifier.height(12.dp))
-                Field("Uhrzeit der Erinnerung", text, { text = it }, KeyboardType.Number, mono = true)
-                if (error) Text("Uhrzeit als HH:MM eingeben.", style = Type.RowHint, color = BlockColors.Red)
-                TextAction("Übernehmen", BlockColors.Green) {
-                    val t = parseClock(text)
-                    error = t == null
-                    if (t != null) {
-                        reminderAt = t
-                        store.reminderAt = t
-                        KitchenReminder.sync(context)
-                        editingTime = false
-                    }
-                }
-            } else {
-                SettingRow("Uhrzeit der Erinnerung", formatClock(reminderAt), Ink.Primary, Modifier.clickable { editingTime = true })
-            }
             Header("Gerichte", "${dishes.count { isReady(it, pantry) }}/${dishes.size} kochbereit")
             Row {
                 Spacer(Modifier.weight(1f))
                 TextAction(if (editingDishes) "FERTIG" else "BEARBEITEN", Ink.Secondary) { editingDishes = !editingDishes; edited = null }
             }
+            if (!editingDishes) SortChips(DishSort.entries, dishSort, { it.label }) { dishSort = it; view.dishSort = it }
         }
-        items(dishes, key = { "dish:" + it.id }) { dish ->
+        items(if (editingDishes) dishes else sortDishes(dishes, dishSort, pantry), key = { "dish:" + it.id }) { dish ->
             val missing = missingFor(dish, pantry)
             when {
                 edited?.id == dish.id -> DishEditor(
@@ -188,7 +154,7 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit) {
             }
             if (pantry.isEmpty()) Text("Noch leer.", style = Type.RowHint, color = Ink.Tertiary)
         }
-        items(pantry, key = { "pantry:" + it.name }) { item ->
+        items(sortPantry(pantry), key = { "pantry:" + it.name }) { item ->
             Column {
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(formatIngredient(item), style = Type.RowTitle, color = Ink.Primary, modifier = Modifier.weight(1f))
@@ -283,5 +249,57 @@ private fun DishEditor(initial: Dish, onSave: (Dish) -> Unit, onDelete: () -> Un
             Spacer(Modifier.weight(1f))
             TextAction("Löschen", BlockColors.Red, onDelete)
         }
+    }
+}
+
+/** Optionen → Küche: Schwelle der Einkaufsliste und tägliche Erinnerung. */
+@Composable
+internal fun KitchenSettings() {
+    val context = LocalContext.current
+    val store = remember { KitchenStore(context) }
+    var threshold by remember { mutableStateOf(store.threshold) }
+    var reminderOn by remember { mutableStateOf(store.reminderOn) }
+    var reminderAt by remember { mutableStateOf(store.reminderAt) }
+    var editingTime by remember { mutableStateOf(false) }
+    SettingRow(
+        label = "Vorrat für mindestens",
+        hint = "Weniger kochbereite Gerichte → die fehlenden Zutaten der nächstbesten Gerichte kommen auf die Einkaufsliste.",
+        value = "$threshold GERICHTE",
+        valueColor = Ink.Secondary,
+    )
+    Row {
+        TextAction("− Weniger", Ink.Secondary) { threshold = (threshold - 1).coerceAtLeast(0); store.threshold = threshold }
+        Spacer(Modifier.width(28.dp))
+        TextAction("+ Mehr", Ink.Secondary) { threshold = (threshold + 1).coerceAtMost(9); store.threshold = threshold }
+    }
+    SettingRow(
+        label = "Erinnerung",
+        hint = "Ruhige Benachrichtigung mit der Einkaufsliste, nur wenn etwas draufsteht.",
+        value = if (reminderOn) "AN" else "AUS",
+        valueColor = if (reminderOn) BlockColors.Green else Ink.Tertiary,
+        modifier = Modifier.toggleable(reminderOn, role = Role.Switch) { on ->
+            reminderOn = on
+            store.reminderOn = on
+            KitchenReminder.sync(context)
+        },
+    )
+    if (editingTime) {
+        var text by remember { mutableStateOf(formatClock(reminderAt)) }
+        var error by remember { mutableStateOf(false) }
+        Spacer(Modifier.height(12.dp))
+        Field("Uhrzeit der Erinnerung", text, { text = it }, KeyboardType.Number, mono = true)
+        if (error) Text("Uhrzeit als HH:MM eingeben.", style = Type.RowHint, color = BlockColors.Red)
+        TextAction("Übernehmen", BlockColors.Green) {
+            val t = parseClock(text)
+            error = t == null
+            if (t != null) {
+                reminderAt = t
+                store.reminderAt = t
+                KitchenReminder.sync(context)
+                editingTime = false
+            }
+        }
+    } else {
+        SettingRow("Uhrzeit der Erinnerung", formatClock(reminderAt), Ink.Primary, Modifier.clickable { editingTime = true })
     }
 }
