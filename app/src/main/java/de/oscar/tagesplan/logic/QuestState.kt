@@ -33,6 +33,6 @@ data class QuestState(
  */
 fun blockQuest(block: PlanBlock) = Quest("block:${formatClock(block.start)}:${block.title}", block.title, block.points)
 
-/** Blöcke mit Punkten, die heute schon begonnen haben (laufend oder vorbei), in Tagesreihenfolge. */
+/** Blöcke mit Punkten, die heute schon begonnen haben (laufend oder vorbei), in Tagesreihenfolge. Aufstehen und Schlafen zählen automatisch (Wecker). */
 fun blocksToConfirm(plan: List<PlanBlock>, now: LocalTime): List<PlanBlock> =
-    plan.sortedBy { it.start }.filter { it.points > 0 && it.start <= now }
+    plan.sortedBy { it.start }.filter { it.points > 0 && it.start <= now && !isAutoScored(it) }

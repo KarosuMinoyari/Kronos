@@ -1,0 +1,199 @@
+package de.oscar.tagesplan.alarm
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.provider.Settings
+import android.util.Log
+import de.oscar.tagesplan.R
+import de.oscar.tagesplan.data.QuestStore
+import de.oscar.tagesplan.logic.RING_MINUTES
+import de.oscar.tagesplan.logic.breakfastDone
+import de.oscar.tagesplan.logic.wakeBlock
+import de.oscar.tagesplan.data.PlanStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.time.LocalDateTime
+
+/**
+ * Klingelt: Wecker-Ton über den Alarm-Kanal mit langsam steigender Lautstärke, Vibration,
+ * Vollbild-Benachrichtigung zur [AlarmActivity]. Endet mit „Aufstehen“ oder nach [RING_MINUTES]; dann folgt die Wiederholung.
+ */
+class AlarmService : Service() {
+    private val handler = Handler(Looper.getMainLooper())
+    private var player: MediaPlayer? = null
+    private var vibrator: Vibrator? = null
+    private var startedAt = 0L
+
+    private val ramp = object : Runnable {
+        override fun run() {
+            val volume = (RAMP_START + (System.currentTimeMillis() - startedAt) / RAMP_MS.toFloat()).coerceAtMost(1f)
+            player?.setVolume(volume, volume)
+            if (volume < 1f) handler.postDelayed(this, 1000)
+        }
+    }
+    private val timeout = Runnable { stop(dismissed = false) }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_DISMISS -> {
+                if (ringingKind.value != AlarmKind.Test) Alarm.wakeUp(this)
+                stop(dismissed = true)
+            }
+            else -> fire()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun fire() {
+        val store = AlarmStore(this)
+        val kind = store.pendingKind
+        val skip = when (kind) {
+            AlarmKind.Test -> { store.testAt = null; false }
+            AlarmKind.Repeat -> !store.enabled || store.morning?.let { breakfastDone(QuestStore(this).load(), it.toLocalDate()) } ?: true
+            AlarmKind.Wake -> {
+                val block = wakeBlock(PlanStore(this).load())
+                if (store.enabled && block != null) {
+                    store.morning = (store.pendingAt ?: LocalDateTime.now()).toLocalDate().atTime(block.start)
+                    store.repeatAt = null
+                }
+                !store.enabled || block == null
+            }
+            null -> true
+        }
+        // Android verlangt den Vordergrund sofort; beim Überspringen ohne Vollbild, damit der Bildschirm nicht angeht.
+        startForegroundCompat(kind ?: AlarmKind.Wake, ring = !skip)
+        if (skip) {
+            if (kind == AlarmKind.Repeat) store.repeatAt = null
+            Alarm.sync(this)
+            stopSelf()
+            return
+        }
+        if (ringingKind.value != null) return // klingelt schon
+        ringingKind.value = kind
+        startedAt = System.currentTimeMillis()
+        startSound()
+        startVibration()
+        // Mit „Über anderen Apps anzeigen“ direkt öffnen, sonst übernimmt die Vollbild-Benachrichtigung.
+        if (Settings.canDrawOverlays(this)) startActivity(activityIntent(this, kind!!))
+        handler.postDelayed(timeout, RING_MINUTES * 60_000)
+    }
+
+    private fun startSound() {
+        val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+        player = runCatching {
+            MediaPlayer().apply {
+                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                setDataSource(this@AlarmService, uri)
+                setWakeMode(this@AlarmService, PowerManager.PARTIAL_WAKE_LOCK)
+                isLooping = true
+                setVolume(RAMP_START, RAMP_START)
+                prepare()
+                start()
+            }
+        }.onFailure { Log.w("Kronos", "Wecker-Ton nicht abspielbar, nur Vibration", it) }.getOrNull()
+        handler.post(ramp)
+    }
+
+    private fun startVibration() {
+        vibrator = if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
+        @Suppress("DEPRECATION")
+        vibrator?.vibrate(
+            VibrationEffect.createWaveform(longArrayOf(0, 700, 900), 0),
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build(),
+        )
+    }
+
+    private fun stop(dismissed: Boolean) {
+        handler.removeCallbacksAndMessages(null)
+        player?.runCatching { stop(); release() }
+        player = null
+        vibrator?.cancel()
+        val kind = ringingKind.value
+        ringingKind.value = null
+        // Probe: keine Wiederholung. Sonst alle 10 Minuten wieder, bis Frühstück abgehakt ist.
+        if (kind == AlarmKind.Test || kind == null) Alarm.sync(this) else Alarm.planRepeat(this)
+        if (!dismissed) Log.i("Kronos", "Wecker ohne Antwort beendet, Wiederholung geplant")
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        player?.runCatching { release() }
+        vibrator?.cancel()
+        ringingKind.value = null
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?) = null
+
+    private fun startForegroundCompat(kind: AlarmKind, ring: Boolean) {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "Wecker", NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(null, null) // Ton spielt der Dienst selbst über den Alarm-Kanal
+                enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            },
+        )
+        val open = PendingIntent.getActivity(this, 1, activityIntent(this, kind), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val dismiss = PendingIntent.getService(this, 2, Intent(this, AlarmService::class.java).setAction(ACTION_DISMISS), PendingIntent.FLAG_IMMUTABLE)
+        val builder = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_kronos)
+            .setContentTitle(if (kind == AlarmKind.Repeat) "Wecker · Frühstück noch offen" else "Wecker · Aufstehen")
+            .setContentText("Tippen öffnet den Wecker.")
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setContentIntent(open)
+            .addAction(Notification.Action.Builder(null, "Aufstehen", dismiss).build())
+        if (ring) builder.setFullScreenIntent(open, true)
+        val notification = builder.build()
+        if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        else startForeground(NOTIFICATION_ID, notification)
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "alarm"
+        private const val NOTIFICATION_ID = 2
+        private const val ACTION_DISMISS = "dismiss"
+        private const val RAMP_START = 0.05f
+        private const val RAMP_MS = 60_000 // in einer Minute auf volle Lautstärke
+
+        private val ringingKind = MutableStateFlow<AlarmKind?>(null)
+        /** Was gerade klingelt (null = nichts); die Activity schließt sich, wenn es endet. */
+        val ringing: StateFlow<AlarmKind?> = ringingKind
+
+        fun fire(context: Context) {
+            runCatching { context.startForegroundService(Intent(context, AlarmService::class.java)) }
+                .onFailure { Log.e("Kronos", "Wecker-Dienst nicht startbar", it) }
+        }
+
+        fun dismiss(context: Context) {
+            context.startService(Intent(context, AlarmService::class.java).setAction(ACTION_DISMISS))
+        }
+
+        fun activityIntent(context: Context, kind: AlarmKind) =
+            Intent(context, AlarmActivity::class.java)
+                .putExtra(AlarmActivity.EXTRA_KIND, kind.name)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+    }
+}

@@ -41,6 +41,12 @@ import de.oscar.tagesplan.ui.theme.Type
 import de.oscar.tagesplan.lock.LockCardService
 import de.oscar.tagesplan.logic.QuestState
 import de.oscar.tagesplan.logic.blockQuest
+import de.oscar.tagesplan.logic.completeTodo
+import de.oscar.tagesplan.alarm.Alarm
+import de.oscar.tagesplan.alarm.AlarmStore
+import de.oscar.tagesplan.data.BreakfastId
+import de.oscar.tagesplan.data.TodoStore
+import androidx.compose.runtime.LaunchedEffect
 import de.oscar.tagesplan.logic.millisToNextMinute
 import de.oscar.tagesplan.logic.planStatusAt
 import de.oscar.tagesplan.ui.theme.Ink
@@ -70,11 +76,16 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
     var plan by remember { mutableStateOf(planStore.load()) }
     var shop by remember { mutableStateOf(start.first) }
     var preview by remember { mutableStateOf<ShopItem?>(null) }
+    val todoStore = remember { TodoStore(context) }
+    var todos by remember { mutableStateOf(todoStore.load()) }
+    // Wecker (eigene Activity) kann Punkte gutgeschrieben haben, während die App verdeckt war: beim Zurückkommen neu laden.
+    LaunchedEffect(active) { if (active) quests = questStore.load() }
     // Eine Stelle für alle Planänderungen (Baukasten, Editor in Optionen): speichern, Karte und Benachrichtigung sofort neu. null = Standard.
     val changePlan: (List<PlanBlock>?) -> Unit = { changed ->
         if (changed == null) planStore.reset() else planStore.save(changed)
         plan = planStore.load()
         LockCardService.refresh(context)
+        Alarm.sync(context) // Weckzeit folgt dem Plan
     }
     val accent = planStatusAt(now.toLocalTime(), plan).current.color
 
@@ -95,11 +106,26 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                         fps = shop.fps,
                     )
                     Tab.Kalender -> CalendarScreen(now, plan, onPlanChange = changePlan)
-                    Tab.Quests -> QuestsScreen(quests.points, quests.doneOn(now.toLocalDate())) { quest ->
-                        // Datum frisch holen: die Uhr steht still, solange die App im Hintergrund war.
-                        quests = quests.toggle(quest, LocalDateTime.now().toLocalDate())
-                        questStore.save(quests)
-                    }
+                    Tab.Quests -> QuestsScreen(
+                        points = quests.points,
+                        doneToday = quests.doneOn(now.toLocalDate()),
+                        onToggle = { quest ->
+                            // Datum frisch holen: die Uhr steht still, solange die App im Hintergrund war.
+                            quests = quests.toggle(quest, LocalDateTime.now().toLocalDate())
+                            questStore.save(quests)
+                        },
+                        todos = todos,
+                        onToggleTodo = { item ->
+                            quests = completeTodo(quests, item, LocalDateTime.now().toLocalDate())
+                            questStore.save(quests)
+                            if (item.id == BreakfastId) Alarm.sync(context) // Frühstück beendet bzw. erlaubt wieder die Wiederholungen
+                        },
+                        onTodosChange = {
+                            todos = it
+                            todoStore.save(it)
+                        },
+                        morningSummary = AlarmStore(context).let { s -> s.summary.takeIf { s.scoredOn == now.toLocalDate() } },
+                    )
                     Tab.Shop -> ShopScreen(quests.points, shop, onPreview = { preview = it }) { item ->
                         shop.buy(item, quests)?.let { (s, q) ->
                             shop = s

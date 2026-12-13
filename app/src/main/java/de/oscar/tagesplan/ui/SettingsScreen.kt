@@ -93,6 +93,10 @@ fun SettingsScreen(
         LockCardSection(active)
         Spacer(Modifier.height(44.dp))
 
+        Section("Wecker")
+        AlarmSection(active, plan)
+        Spacer(Modifier.height(44.dp))
+
         Section("Karte gestalten")
         CardDesignSection(shop, active, onShopChange)
         Spacer(Modifier.height(44.dp))
@@ -470,7 +474,7 @@ internal fun BlockEditor(
 }
 
 @Composable
-private fun Field(label: String, value: String, onChange: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text, mono: Boolean = false) {
+internal fun Field(label: String, value: String, onChange: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text, mono: Boolean = false) {
     Label(label)
     Spacer(Modifier.height(6.dp))
     val style: TextStyle = (if (mono) Type.Countdown.copy(fontSize = Type.RowTitle.fontSize) else Type.RowTitle).copy(color = Ink.Primary)

@@ -16,5 +16,13 @@ data class PlanBlock(
     val points: Int = 0,
 )
 
-/** Standard-Punkte nach Name: Lernblöcke bringen 20, alles andere 0. Gilt für alte gespeicherte Pläne ohne Punktefeld. */
-fun defaultPointsFor(title: String): Int = if (title.trim().equals("Lernen", ignoreCase = true)) 20 else 0
+/** Standard-Punkte nach Name: Lernen 20, Aufstehen 20 (Wecker), Schlafen 30 (Schlaf-Wertung), sonst 0. Gilt auch für alte gespeicherte Pläne ohne Punktefeld. */
+fun defaultPointsFor(title: String): Int {
+    val t = title.trim()
+    return when {
+        t.equals("Lernen", ignoreCase = true) -> 20
+        t.startsWith("Aufstehen", ignoreCase = true) -> 20
+        t.startsWith("Schlafen", ignoreCase = true) -> 30
+        else -> 0
+    }
+}

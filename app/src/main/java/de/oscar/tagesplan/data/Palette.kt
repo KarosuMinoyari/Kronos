@@ -14,8 +14,8 @@ const val CustomPaletteTitle = "Eigener Block"
 
 /** Bausteine im Kalender-Baukasten. Erweitern: Zeile hinzufügen. */
 val Palette: List<PaletteBlock> = listOf(
-    PaletteBlock("Schlafen", 480, BlockColors.Indigo),
-    PaletteBlock("Aufstehen", 15, BlockColors.Orange),
+    PaletteBlock("Schlafen", 480, BlockColors.Indigo, points = 30),
+    PaletteBlock("Aufstehen", 15, BlockColors.Orange, points = 20),
     PaletteBlock("Lernen", 90, BlockColors.Green, points = 20),
     PaletteBlock("Uni", 240, BlockColors.Blue),
     PaletteBlock("Mensa", 30, BlockColors.Red),

@@ -14,11 +14,15 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import de.oscar.tagesplan.MainActivity
 import de.oscar.tagesplan.R
+import de.oscar.tagesplan.alarm.Alarm
+import de.oscar.tagesplan.alarm.AlarmStore
+import de.oscar.tagesplan.alarm.ScreenLog
 import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.formatRemaining
@@ -28,7 +32,8 @@ import java.time.LocalTime
 
 /**
  * Vordergrunddienst: hält eine ruhige Benachrichtigung mit dem aktuellen Block aktuell
- * und öffnet beim Ausschalten des Bildschirms die Sperrbildschirm-Karte.
+ * und öffnet beim Ausschalten des Bildschirms die Sperrbildschirm-Karte (wenn an).
+ * Läuft auch, wenn nur der Wecker an ist: protokolliert dann Bildschirm an/aus für die Schlaf-Wertung ([ScreenLog]).
  */
 class LockCardService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -43,9 +48,13 @@ class LockCardService : Service() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> showCard()
+                Intent.ACTION_SCREEN_OFF -> {
+                    ScreenLog.off(context)
+                    if (isEnabled(context)) showCard()
+                }
                 // Im Tiefschlaf pausiert der Handler: beim Einschalten sofort nachziehen.
                 Intent.ACTION_SCREEN_ON -> {
+                    ScreenLog.on(context)
                     handler.removeCallbacks(tick)
                     tick.run()
                 }
@@ -70,6 +79,7 @@ class LockCardService : Service() {
             addAction(Intent.ACTION_SCREEN_ON)
         }
         ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        if (getSystemService(PowerManager::class.java).isInteractive) ScreenLog.on(this) else ScreenLog.dropOpen(this)
         handler.postDelayed(tick, millisToNextMinute(LocalTime.now()))
     }
 
@@ -127,23 +137,34 @@ class LockCardService : Service() {
 
         fun setEnabled(context: Context, enabled: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, enabled).apply()
+            sync(context)
+        }
+
+        /** Dienst läuft, solange Karte oder Wecker an ist. */
+        fun shouldRun(context: Context) = isEnabled(context) || AlarmStore(context).enabled
+
+        fun sync(context: Context) {
             val intent = Intent(context, LockCardService::class.java)
-            if (enabled) context.startForegroundService(intent) else context.stopService(intent)
+            if (shouldRun(context)) context.startForegroundService(intent) else context.stopService(intent)
         }
 
         /** Benachrichtigung sofort neu zeichnen, z. B. nach Änderung des Plans. */
         fun refresh(context: Context) {
-            if (isEnabled(context)) context.startForegroundService(Intent(context, LockCardService::class.java))
+            if (shouldRun(context)) context.startForegroundService(Intent(context, LockCardService::class.java))
         }
     }
 }
 
-/** Startet den Dienst nach Neustart des Handys oder nach einem App-Update wieder. */
+/** Nach Neustart, App-Update oder geänderter Wecker-Erlaubnis: Dienst wieder starten und Wecker neu setzen. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val ok = intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
-        if (ok && LockCardService.isEnabled(context)) {
-            context.startForegroundService(Intent(context, LockCardService::class.java))
-        }
+        val ok = intent.action in setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
+        )
+        if (!ok) return
+        if (LockCardService.shouldRun(context)) context.startForegroundService(Intent(context, LockCardService::class.java))
+        Alarm.sync(context)
     }
 }

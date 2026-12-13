@@ -13,9 +13,9 @@ class BlockPointsTest {
     private val lernenMorgens = DefaultPlan.first { it.title == "Lernen" && it.start == LocalTime.of(6, 15) }
 
     @Test
-    fun standardplan_nurLernenHatPunkte() {
-        assertEquals(listOf(20, 20), DefaultPlan.filter { it.points > 0 }.map { it.points })
-        assertTrue(DefaultPlan.filter { it.points > 0 }.all { it.title == "Lernen" })
+    fun standardplan_punkte() {
+        assertEquals(mapOf("Aufstehen und Licht an" to 20, "Lernen" to 20, "Schlafen" to 30), DefaultPlan.filter { it.points > 0 }.associate { it.title to it.points })
+        assertEquals(2, DefaultPlan.count { it.title == "Lernen" && it.points == 20 })
     }
 
     @Test
@@ -48,7 +48,7 @@ class BlockPointsTest {
     fun knoepfe_nurFuerBegonneneBloeckeMitPunkten() {
         assertEquals(emptyList<PlanBlock>(), blocksToConfirm(DefaultPlan, LocalTime.of(6, 0)))
         assertEquals(listOf(LocalTime.of(6, 15)), blocksToConfirm(DefaultPlan, LocalTime.of(6, 15)).map { it.start })
-        assertEquals(2, blocksToConfirm(DefaultPlan, LocalTime.of(23, 0)).size)
+        assertEquals(2, blocksToConfirm(DefaultPlan, LocalTime.of(23, 0)).size) // Aufstehen und Schlafen zählt der Wecker
     }
 
     @Test

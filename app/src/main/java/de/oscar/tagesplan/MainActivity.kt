@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import de.oscar.tagesplan.data.PlanStore
+import de.oscar.tagesplan.alarm.Alarm
 import de.oscar.tagesplan.data.QuestStore
 import de.oscar.tagesplan.data.ShopStore
 import de.oscar.tagesplan.lock.LockCardService
@@ -25,7 +26,8 @@ class MainActivity : ComponentActivity() {
         val questStore = QuestStore(this)
         val planStore = PlanStore(this)
         // Dienst nach App-Start sicher laufen lassen, falls das System ihn beendet hat.
-        if (LockCardService.isEnabled(this)) LockCardService.setEnabled(this, true)
+        LockCardService.sync(this)
+        Alarm.sync(this)
         setContent {
             TagesplanTheme {
                 KronosApp(active = shown, questStore = questStore, planStore = planStore, shopStore = ShopStore(this))

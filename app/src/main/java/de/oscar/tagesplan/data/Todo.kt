@@ -1,0 +1,39 @@
+package de.oscar.tagesplan.data
+
+import android.content.Context
+import de.oscar.tagesplan.logic.decodeTodos
+import de.oscar.tagesplan.logic.encodeTodos
+import java.time.LocalTime
+
+/**
+ * Täglich wiederkehrender Eintrag der To-do-Liste. [id] nie ändern (gespeichert, verknüpft Abhaken und Wecker).
+ * [time] ordnet den Eintrag einer Uhrzeit zu (nur Anzeige und Sortierung), [points] 0 bis [MAX_TODO_POINTS].
+ */
+data class TodoItem(val id: String, val name: String, val time: LocalTime? = null, val points: Int = 0)
+
+/** Frühstück abhaken beendet die Wiederholungen des Weckers (Beweis: wirklich aus dem Bett). */
+const val BreakfastId = "breakfast"
+const val MAX_TODO_POINTS = 10
+
+val DefaultTodos: List<TodoItem> = listOf(
+    TodoItem(BreakfastId, "Frühstück", LocalTime.of(6, 30), 5),
+    TodoItem("lunch", "Mittagessen", LocalTime.of(13, 0), 5),
+    TodoItem("dinner", "Abendessen", LocalTime.of(19, 0), 5),
+)
+
+/**
+ * Wie ein Eintrag abgehakt wurde. Vorbereitet für später: Foto-Erkennung lokal auf dem Handy
+ * (z. B. ML Kit Image Labeling) ruft `completeTodo(…, TodoProof.Photo)` auf. Noch nicht gebaut.
+ */
+enum class TodoProof { Tap, Photo }
+
+/** Speichert die Einträge der To-do-Liste; ohne Eintrag gilt [DefaultTodos]. Abgehakt wird über [QuestStore]. */
+class TodoStore(context: Context) {
+    private val prefs = context.getSharedPreferences("todo", Context.MODE_PRIVATE)
+
+    fun load(): List<TodoItem> = prefs.getString("items", null)?.let(::decodeTodos) ?: DefaultTodos
+
+    fun save(items: List<TodoItem>) {
+        prefs.edit().putString("items", encodeTodos(items)).apply()
+    }
+}
