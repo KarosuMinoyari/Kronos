@@ -127,7 +127,14 @@ class LockCardActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LockCard(now: LocalDateTime, plan: List<PlanBlock>, frameId: String, motion: Boolean, onDismiss: () -> Unit) {
+internal fun LockCard(
+    now: LocalDateTime,
+    plan: List<PlanBlock>,
+    frameId: String,
+    motion: Boolean,
+    onDismiss: () -> Unit,
+    footer: @Composable () -> Unit = { Label("←  Zur Seite wischen  →") },
+) {
     val status = planStatusAt(now.toLocalTime(), plan)
     val block = status.current
     val scope = rememberCoroutineScope()
@@ -210,7 +217,7 @@ private fun LockCard(now: LocalDateTime, plan: List<PlanBlock>, frameId: String,
                 Text(status.next.title, style = Type.NextTitle, color = Ink.Secondary)
                 Spacer(Modifier.height(36.dp))
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Label("←  Zur Seite wischen  →")
+                    footer()
                 }
             }
         }

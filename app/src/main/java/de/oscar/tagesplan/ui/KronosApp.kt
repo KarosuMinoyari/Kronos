@@ -26,7 +26,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.data.QuestStore
+import de.oscar.tagesplan.data.ShopItem
 import de.oscar.tagesplan.data.ShopStore
+import de.oscar.tagesplan.lock.LockCard
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -61,49 +66,69 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
     var quests by remember { mutableStateOf(start.second) }
     var plan by remember { mutableStateOf(planStore.load()) }
     var shop by remember { mutableStateOf(start.first) }
+    var preview by remember { mutableStateOf<ShopItem?>(null) }
     val accent = planStatusAt(now.toLocalTime(), plan).current.color
 
-    Column(Modifier.fillMaxSize().background(Ink.Background).safeDrawingPadding()) {
-        Box(Modifier.weight(1f)) {
-            when (tab) {
-                Tab.Heute -> StartScreen(now.toLocalTime(), plan)
-                Tab.Kalender -> CalendarScreen(now, plan)
-                Tab.Quests -> QuestsScreen(quests.points, quests.doneOn(now.toLocalDate())) { quest ->
-                    // Datum frisch holen: die Uhr steht still, solange die App im Hintergrund war.
-                    quests = quests.toggle(quest, LocalDateTime.now().toLocalDate())
-                    questStore.save(quests)
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(Ink.Background).safeDrawingPadding()) {
+            Box(Modifier.weight(1f)) {
+                when (tab) {
+                    Tab.Heute -> StartScreen(now.toLocalTime(), plan)
+                    Tab.Kalender -> CalendarScreen(now, plan)
+                    Tab.Quests -> QuestsScreen(quests.points, quests.doneOn(now.toLocalDate())) { quest ->
+                        // Datum frisch holen: die Uhr steht still, solange die App im Hintergrund war.
+                        quests = quests.toggle(quest, LocalDateTime.now().toLocalDate())
+                        questStore.save(quests)
+                    }
+                    Tab.Shop -> ShopScreen(quests.points, shop, accent, onPreview = { preview = it }) { item ->
+                        shop.buy(item, quests)?.let { (s, q) ->
+                            shop = s
+                            quests = q
+                            shopStore.save(s)
+                            questStore.save(q)
+                        }
+                    }
+                    Tab.Optionen -> SettingsScreen(
+                        active = active,
+                        plan = plan,
+                        onPlanChange = { changed ->
+                            if (changed == null) planStore.reset() else planStore.save(changed)
+                            plan = planStore.load()
+                            LockCardService.refresh(context)
+                        },
+                        points = quests.points,
+                        shop = shop,
+                        accent = accent,
+                        onShopChange = {
+                            shop = it
+                            shopStore.save(it)
+                        },
+                        onResetPoints = {
+                            quests = QuestState()
+                            questStore.save(quests)
+                        },
+                    )
                 }
-                Tab.Shop -> ShopScreen(quests.points, shop, accent) { item ->
-                    shop.buy(item, quests)?.let { (s, q) ->
-                        shop = s
-                        quests = q
-                        shopStore.save(s)
-                        questStore.save(q)
+            }
+            TabBar(tab, accent) { tab = it }
+        }
+
+        // Vollbild-Vorschau eines Rahmens (Long-Press im Shop): wie die Sperrbildschirm-Karte, Bewegung immer an, kostenlos.
+        preview?.let { item ->
+            val close = { preview = null }
+            BackHandler(onBack = close)
+            Box(Modifier.fillMaxSize().pointerInput(item) { detectTapGestures { close() } }) {
+                LockCard(now, plan, item.id, motion = active, onDismiss = close) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Label("Vorschau")
+                        Spacer(Modifier.width(10.dp))
+                        Label(item.name, color = Ink.Secondary)
+                        Spacer(Modifier.weight(1f))
+                        Text(if (item.price == 0) "GRATIS" else "${item.price} P", style = Type.Clock, color = Ink.Secondary)
                     }
                 }
-                Tab.Optionen -> SettingsScreen(
-                    active = active,
-                    plan = plan,
-                    onPlanChange = { changed ->
-                        if (changed == null) planStore.reset() else planStore.save(changed)
-                        plan = planStore.load()
-                        LockCardService.refresh(context)
-                    },
-                    points = quests.points,
-                    shop = shop,
-                    accent = accent,
-                    onShopChange = {
-                        shop = it
-                        shopStore.save(it)
-                    },
-                    onResetPoints = {
-                        quests = QuestState()
-                        questStore.save(quests)
-                    },
-                )
             }
         }
-        TabBar(tab, accent) { tab = it }
     }
 }
 

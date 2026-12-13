@@ -9,7 +9,7 @@
   - MINOR: wichtige neue Funktion oder neuer Tab (PATCH auf 0).
   - PATCH: Bugfix oder kleine Designänderung.
   - Reine Doku-/Workflow-Änderungen ohne Wirkung auf die App: Version bleibt.
-  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.4.0.
+  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.5.0.
 
 ## Bauen
 
@@ -50,7 +50,7 @@
 - `logic/QuestState.kt`: Punkte, Abhaken/Rücknahme, Tageswechsel.
 - `logic/SwipeDismiss.kt`: Entscheidung beim Loslassen der Sperrbildschirm-Karte (hinaus links/rechts oder zurück).
 - `lock/LockCardService.kt`: Vordergrunddienst (Benachrichtigung, öffnet Karte bei Bildschirm aus) und `BootReceiver`.
-- `lock/LockCardActivity.kt`: Karte über dem Sperrbildschirm (wegwischbar).
+- `lock/LockCardActivity.kt`: Karte über dem Sperrbildschirm (wegwischbar); `LockCard` ist `internal` und wird auch für die Rahmen-Vorschau im Shop genutzt (Fußzeile austauschbar).
 - Tests: `app/src/test/.../logic/`. Schriften: `app/src/main/res/font/`.
 
 **Standard-Tagesplan** (jeden Tag gleich, in Optionen änderbar):
@@ -61,7 +61,8 @@
 - Heute: Sanduhr-Leiste über die ganze Höhe am linken Rand, Blockname groß, Hinweis, Restzeit in Mono und Blockfarbe, Danach mit Uhrzeit, Tagesband 00–24 mit Jetzt-Strich.
 - Kalender: Datum, Zeitleiste aller Blöcke mit Uhrzeiten; Vergangenes gedimmt, aktueller Block hervorgehoben und anteilig gefüllt, scrollt zum aktuellen Block.
 - Quests (früher „Shop“): Punktestand (Währung „P“), 6 Extra-Quests (Gym 30, Liegestütze 10, Spaziergang 10, Kapitel lesen 10, Aufräumen 15, Kalt duschen 5). Einmal pro Tag abhakbar, nochmal tippen nimmt zurück, am neuen Tag wieder offen.
-- Shop: Punkte gegen Artikel tauschen, nach Kategorie gruppiert, Kauf mit zweitem Tipp bestätigt (zu wenig Punkte → Hinweis „Noch X P sammeln“). Erste Kategorie Kartenrahmen, 9 Stufen mit eigener Canvas-Form: Linie (gratis), Fase 40, Doppel 150 (Schein), Segment 250 (gestrichelte Kontur, pulsiert), Prisma 400 (doppelte Fase, Eckwinkel, umlaufender Glanz), Gegenlauf 600 (zwei Konturen, Glanz außen im und innen gegen den Uhrzeigersinn), Funken 800 (Lichtpunkte wandern in zwei Richtungen und funkeln, Eckakzente pulsieren), Spektrum 1100 (Glanz als Verlauf von der Nachbarfarbe zur Blockfarbe, Innenlinie in Nachbarfarbe), Hologramm 1500 (baut sich beim Erscheinen und Blockwechsel in 1,4 s auf, Scanband hellt nur den Rahmen auf, feine Skala rechts, leichtes Flimmern). Bewegung nur bei sichtbarer Karte, ca. 12 fps, in Optionen abschaltbar. Vorschauen statisch. „Winkel“ (80) wurde in 1.4.0 entfernt: Besitzer bekommen beim App-Start 80 P zurück, Auswahl fällt auf „Linie“ (`RetiredItems` in `data/Shop.kt`, `ShopState.withoutRetired`).
+- Shop: Punkte gegen Artikel tauschen, nach Kategorie gruppiert, Kauf mit zweitem Tipp bestätigt (zu wenig Punkte → Hinweis „Noch X P sammeln“). Erste Kategorie Kartenrahmen, 9 Stufen mit eigener Canvas-Form: Linie (gratis), Fase 40, Doppel 150 (Schein), Segment 250 (gestrichelte Kontur, pulsiert), Prisma 400 (doppelte Fase, Eckwinkel, umlaufender Glanz), Gegenlauf 600 (zwei Konturen, Glanz außen im und innen gegen den Uhrzeigersinn), Funken 800 (Lichtpunkte wandern in zwei Richtungen und funkeln, Eckakzente pulsieren), Spektrum 1100 (Glanz als Verlauf von der Nachbarfarbe zur Blockfarbe, Innenlinie in Nachbarfarbe), Hologramm 1500 (baut sich beim Erscheinen und Blockwechsel in 1,4 s auf, Scanband hellt nur den Rahmen auf, feine Skala rechts, leichtes Flimmern). Bewegung nur bei sichtbarer Karte, ca. 12 fps, in Optionen abschaltbar. Vorschauen in Listen statisch.
+  - Lange drücken auf einen Rahmen (auch ungekauft, kostenlos): Vollbild-Vorschau über der App, nutzt dieselbe `LockCard` wie der Sperrbildschirm (Uhrzeit, Block, Restzeit, Sanduhr, Rahmen); Bewegung dort immer an (unabhängig von der Option), Hologramm baut sich auf. Unten „Vorschau · Name · Preis“. Tippen, Wischen oder Zurück schließt. Hinweis „Lange drücken: Vorschau auf der Karte.“ unter der Kategorie. „Winkel“ (80) wurde in 1.4.0 entfernt: Besitzer bekommen beim App-Start 80 P zurück, Auswahl fällt auf „Linie“ (`RetiredItems` in `data/Shop.kt`, `ShopState.withoutRetired`).
 - Optionen:
   - Schalter für die Sperrbildschirm-Karte, Status der Erlaubnisse („Über anderen Apps anzeigen“, Benachrichtigungen) mit Sprung in die Systemeinstellungen, Xiaomi-Hinweis.
   - Tagesplan bearbeiten: Block antippen → Startzeit, Name, Hinweis, Farbe ändern, löschen; Block hinzufügen; „Standard wiederherstellen“ (zweimal tippen). Ungültiges wird abgewiesen (leerer Name, doppelte Startzeit, letzter Block).
@@ -70,7 +71,7 @@
 - Sperrbildschirm-Karte: Vollbild (auch hinter Status-/Navigationsleiste und Kamera-Aussparung), Uhrzeit groß oben links mit Datum, Jetzt (seit), Blockname groß, Restzeit, Danach mit Uhrzeit, Sanduhr-Leiste über die ganze Höhe am linken Rand, gewählter Kartenrahmen in Blockfarbe 3 dp innerhalb der sicheren Fläche (Sanduhr liegt innen). Wischen: die ganze Fläche folgt dem Finger, schließt ab 20 % der Breite oder bei schnellem Wisch (≥ 400 dp/s), sonst federt sie zurück; schneller Wisch zurück zur Mitte bricht ab (Logik in `logic/SwipeDismiss.kt`, getestet). Mittleres 200-dp-Band ist von der Zurück-Geste ausgenommen. Entsperren schließt ebenfalls. Vordergrunddienst mit ruhiger Benachrichtigung (Block, Restzeit, Danach) öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs), startet nach Neustart wieder, übernimmt Planänderungen sofort.
   - Braucht „Über anderen Apps anzeigen“ (sonst nur Benachrichtigung) und auf Android 13+ Benachrichtigungen. Xiaomi/HyperOS zusätzlich manuell: „Auf Sperrbildschirm anzeigen“, „Pop-up-Fenster im Hintergrund öffnen“, Autostart, Akku „Keine Einschränkungen“.
 - Plan über Mitternacht, Unit-Tests für Plan-Logik, Speicherformat, Quests sowie Kauf und Rahmenwahl.
-- Versionsnummer zentral in `version.properties`, in den Optionen ganz unten angezeigt („Kronos 1.4.0“).
+- Versionsnummer zentral in `version.properties`, in den Optionen ganz unten angezeigt („Kronos 1.5.0“).
 - APK-Build über GitHub Actions, pro Push auf `main` ein Release `v<Version>` mit `kronos-<Version>.apk` (plus `kronos-debug.apk` für den festen Link), feste Debug-Signatur.
 
 **Geplante Ideen** (nur auf Wunsch bauen):

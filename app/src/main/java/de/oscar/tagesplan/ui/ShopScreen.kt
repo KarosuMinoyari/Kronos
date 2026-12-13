@@ -1,7 +1,7 @@
 package de.oscar.tagesplan.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,7 +36,7 @@ import de.oscar.tagesplan.ui.theme.Type
 
 /** Shop: Punkte gegen Artikel tauschen, nach Kategorie gruppiert. Kauf mit zweitem Tipp bestätigt. */
 @Composable
-fun ShopScreen(points: Int, shop: ShopState, accent: Color, onBuy: (ShopItem) -> Unit) {
+fun ShopScreen(points: Int, shop: ShopState, accent: Color, onPreview: (ShopItem) -> Unit, onBuy: (ShopItem) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 32.dp)) {
         item { PointsHeader(points, "Punkte aus Quests hier eintauschen.") }
         ShopCategory.entries.forEach { category ->
@@ -48,11 +48,13 @@ fun ShopScreen(points: Int, shop: ShopState, accent: Color, onBuy: (ShopItem) ->
                     Spacer(Modifier.weight(1f))
                     Label("${items.count(shop::owns)}/${items.size}")
                 }
+                Spacer(Modifier.height(4.dp))
+                Text("Lange drücken: Vorschau auf der Karte.", style = Type.RowHint, color = Ink.Tertiary)
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
             }
             items(items, key = { it.id }) { item ->
-                ShopRow(item, tier = items.indexOf(item) + 1, owned = shop.owns(item), points = points, accent = accent) { onBuy(item) }
+                ShopRow(item, tier = items.indexOf(item) + 1, owned = shop.owns(item), points = points, accent = accent, onPreview = { onPreview(item) }) { onBuy(item) }
             }
         }
         item {
@@ -63,7 +65,7 @@ fun ShopScreen(points: Int, shop: ShopState, accent: Color, onBuy: (ShopItem) ->
 }
 
 @Composable
-private fun ShopRow(item: ShopItem, tier: Int, owned: Boolean, points: Int, accent: Color, onBuy: () -> Unit) {
+private fun ShopRow(item: ShopItem, tier: Int, owned: Boolean, points: Int, accent: Color, onPreview: () -> Unit, onBuy: () -> Unit) {
     var armed by remember(owned) { mutableStateOf(false) }
     val missing = item.price - points
     val note = when {
@@ -71,7 +73,13 @@ private fun ShopRow(item: ShopItem, tier: Int, owned: Boolean, points: Int, acce
         missing > 0 -> "Noch $missing P sammeln."
         else -> "Für ${item.price} P kaufen? Nochmal tippen."
     }
-    Column(Modifier.clickable(enabled = !owned) { if (armed && missing <= 0) onBuy() else armed = !armed }) {
+    // Tippen: kaufen (mit Bestätigung). Lange drücken: Vollbild-Vorschau, auch für Gekauftes und Ungekauftes.
+    Column(
+        Modifier.combinedClickable(
+            onLongClickLabel = "Vorschau",
+            onLongClick = onPreview,
+        ) { if (!owned) { if (armed && missing <= 0) onBuy() else armed = !armed } },
+    ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             FramePreview(item.id, if (owned) accent else Ink.Secondary)
             Spacer(Modifier.width(18.dp))
