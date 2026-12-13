@@ -54,6 +54,7 @@ import androidx.core.content.ContextCompat
 import de.oscar.tagesplan.data.CardColors
 import de.oscar.tagesplan.data.Frames
 import de.oscar.tagesplan.data.PlanBlock
+import de.oscar.tagesplan.logic.FpsChoices
 import de.oscar.tagesplan.logic.ShopState
 import de.oscar.tagesplan.lock.LockCardService
 import de.oscar.tagesplan.logic.formatClock
@@ -202,7 +203,7 @@ private fun CardDesignSection(shop: ShopState, active: Boolean, onShopChange: (S
 
     // Live: zeigt genau die aktuelle Kombination, bewegt sich wie auf der Karte (wenn Bewegung an).
     Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-        FramePreview(frame.id, paint, motion = active && shop.motion, width = 76.dp, height = 112.dp)
+        FramePreview(frame.id, paint, motion = active && shop.motion, fps = shop.fps, width = 76.dp, height = 112.dp)
         Spacer(Modifier.width(22.dp))
         Column(Modifier.weight(1f)) {
             Label("Auf der Karte")
@@ -259,9 +260,45 @@ private fun CardDesignSection(shop: ShopState, active: Boolean, onShopChange: (S
         valueColor = if (shop.motion) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(shop.motion, role = Role.Switch) { onShopChange(shop.copy(motion = it)) },
     )
+    FpsPicker(shop.fps, enabled = shop.motion, accent = paint.accent) { onShopChange(shop.copy(fps = it)) }
     if ((Frames + CardColors).any { !shop.owns(it) }) {
         Spacer(Modifier.height(12.dp))
         Text("Weitere Rahmen und Farben gibt es im Shop.", style = Type.RowHint, color = Ink.Tertiary)
+    }
+}
+
+private val FpsLabels = mapOf(15 to "Sparsam", 30 to "Flüssig", 60 to "Sehr flüssig")
+
+/** Flüssigkeit der Rahmen-Animation: drei Felder nebeneinander, gewähltes mit Strich in der Rahmenfarbe. */
+@Composable
+private fun FpsPicker(fps: Int, enabled: Boolean, accent: Color, onChange: (Int) -> Unit) {
+    Column(Modifier.padding(top = 14.dp)) {
+        Text("Flüssigkeit", style = Type.RowTitle, color = if (enabled) Ink.Primary else Ink.Tertiary)
+        Text("Bilder pro Sekunde der bewegten Rahmen. Sparsam schont den Akku.", style = Type.RowHint, color = Ink.Tertiary)
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().border(1.dp, Ink.Hairline)) {
+            FpsChoices.forEach { choice ->
+                val selected = choice == fps
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 56.dp)
+                        .selectable(selected, enabled = enabled, role = Role.RadioButton) { onChange(choice) }
+                        .background(if (selected) Ink.Surface else Ink.Background)
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val on = selected && enabled
+                    Text("$choice", style = Type.Clock, color = if (on) accent else Ink.Tertiary)
+                    Spacer(Modifier.height(4.dp))
+                    Label(FpsLabels.getValue(choice), color = if (on) Ink.Primary else Ink.Tertiary)
+                    Spacer(Modifier.height(6.dp))
+                    Box(Modifier.width(18.dp).height(2.dp).background(if (on) accent else Color.Transparent))
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
     }
 }
 

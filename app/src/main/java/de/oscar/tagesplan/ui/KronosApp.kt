@@ -122,7 +122,7 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                 val isColor = item.category == ShopCategory.Color
                 val frameId = if (isColor) shop.frameItem.id else item.id
                 val paint = cardPaint(if (isColor) item.id else shop.colorItem.id)
-                LockCard(now, plan, frameId, paint, motion = active, onDismiss = close) {
+                LockCard(now, plan, frameId, paint, motion = active, fps = shop.fps, onDismiss = close) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Label("Vorschau")
                         Spacer(Modifier.width(10.dp))

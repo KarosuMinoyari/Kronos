@@ -27,13 +27,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import de.oscar.tagesplan.ui.theme.BlockColors
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.runtime.withFrameMillis
+import de.oscar.tagesplan.logic.DefaultFps
+import de.oscar.tagesplan.logic.frameIntervalMs
+import de.oscar.tagesplan.logic.nextTick
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.sin
 
 private const val CYCLE_MS = 60_000L // gemeinsamer Takt; alle Perioden teilen 60 s, damit am Zyklusende nichts springt
-private const val MOTION_FRAME_MS = 83L // ~12 Bilder pro Sekunde: ruhig und sparsam
 private const val BUILD_MS = 1400L
 private const val HOLO = "frame_holo"
 
@@ -44,20 +47,25 @@ private val MovingFrames = setOf("frame_segment", "frame_prism", "frame_counter"
  * Kartenrahmen als Modifier: zeichnet die Form [frameId] hinter den Inhalt in der Rahmenfarbe [paint].
  * Verläufe laufen als Kreisverlauf um die Kartenmitte entlang der Kontur und drehen sich bei bewegten Rahmen mit dem Glanz (6 s).
  * [rebuildKey]: wechselt er (z. B. neuer Block), baut sich das Hologramm neu auf.
- * Animiert nur, solange [motion] true ist (Karte sichtbar und in den Optionen erlaubt), mit niedriger Bildrate.
+ * Animiert nur, solange [motion] true ist (Karte sichtbar und in den Optionen erlaubt), mit [fps] Bildern pro Sekunde (15/30/60).
  * [scale] verkleinert Linien und Abstände für Vorschauen.
  */
 @Composable
-fun Modifier.cardFrame(frameId: String, paint: CardPaint, motion: Boolean, scale: Float = 1f, rebuildKey: Any? = null): Modifier {
+fun Modifier.cardFrame(
+    frameId: String,
+    paint: CardPaint,
+    motion: Boolean,
+    fps: Int = DefaultFps,
+    scale: Float = 1f,
+    rebuildKey: Any? = null,
+): Modifier {
     val color = paint.accent
     var time by remember { mutableFloatStateOf(0.9f) } // Sekunden im 60-s-Takt; Standbild für Vorschauen
     var build by remember { mutableFloatStateOf(1f) } // Aufbau 0..1, nur Hologramm
     val animate = motion && frameId in MovingFrames
-    LaunchedEffect(animate) {
-        while (animate) {
-            time = (SystemClock.uptimeMillis() % CYCLE_MS) / 1000f
-            delay(MOTION_FRAME_MS)
-        }
+    // Zeitbasiert: jede Lage kommt aus der Systemzeit, die Bildrate bestimmt nur, wie oft neu gezeichnet wird.
+    LaunchedEffect(animate, fps) {
+        if (animate) ticker(fps) { now -> time = (now % CYCLE_MS) / 1000f; true }
     }
     // Hologramm baut sich beim Erscheinen und bei jedem Blockwechsel kurz auf.
     val builds = animate && frameId == HOLO
@@ -67,10 +75,10 @@ fun Modifier.cardFrame(frameId: String, paint: CardPaint, motion: Boolean, scale
             return@LaunchedEffect
         }
         val t0 = SystemClock.uptimeMillis()
-        do {
-            build = ((SystemClock.uptimeMillis() - t0) / BUILD_MS.toFloat()).coerceAtMost(1f)
-            delay(MOTION_FRAME_MS)
-        } while (build < 1f)
+        ticker(fps) { now ->
+            build = ((now - t0) / BUILD_MS.toFloat()).coerceAtMost(1f)
+            build < 1f
+        }
     }
     // Pfade werden nur bei Größenwechsel neu gebaut; time/build werden erst beim Zeichnen gelesen (kein Neuaufbau).
     return drawWithCache {
@@ -307,4 +315,20 @@ private fun DrawScope.sheen(
 private fun DrawScope.glow(path: Path, color: Color, width: Float, strength: Float) {
     drawPath(path, color.copy(alpha = 0.07f * strength), style = Stroke(width * 8))
     drawPath(path, color.copy(alpha = 0.14f * strength), style = Stroke(width * 3.5f))
+}
+
+/**
+ * Ruft [tick] etwa [fps]-mal pro Sekunde auf, jeweils im nächsten Display-Bild (kein Ruckeln durch Versatz).
+ * Dazwischen schläft die Coroutine; bei 15 fps wird also nur jedes vierte Display-Bild neu gezeichnet.
+ * Endet, wenn [tick] false liefert oder die Karte unsichtbar wird (LaunchedEffect bricht ab).
+ */
+private suspend fun ticker(fps: Int, tick: (now: Long) -> Boolean) {
+    val interval = frameIntervalMs(fps)
+    var planned = SystemClock.uptimeMillis()
+    while (true) {
+        val wait = planned - SystemClock.uptimeMillis()
+        if (wait > 0) delay(wait)
+        if (!withFrameMillis { tick(SystemClock.uptimeMillis()) }) return
+        planned = nextTick(planned, SystemClock.uptimeMillis(), interval)
+    }
 }

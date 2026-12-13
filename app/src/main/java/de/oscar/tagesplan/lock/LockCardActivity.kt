@@ -59,6 +59,7 @@ import de.oscar.tagesplan.logic.ShopState
 import de.oscar.tagesplan.ui.CardPaint
 import de.oscar.tagesplan.ui.cardFrame
 import de.oscar.tagesplan.ui.cardPaint
+import de.oscar.tagesplan.logic.DefaultFps
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.planStatusAt
 import de.oscar.tagesplan.logic.swipeTarget
@@ -105,7 +106,7 @@ class LockCardActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
         setContent {
             TagesplanTheme {
-                LockCard(rememberNow(shown), plan, shop.frameItem.id, cardPaint(shop.colorItem.id), motion = shown && shop.motion, onDismiss = ::finish)
+                LockCard(rememberNow(shown), plan, shop.frameItem.id, cardPaint(shop.colorItem.id), motion = shown && shop.motion, fps = shop.fps, onDismiss = ::finish)
             }
         }
     }
@@ -135,6 +136,7 @@ internal fun LockCard(
     frameId: String,
     paint: CardPaint,
     motion: Boolean,
+    fps: Int = DefaultFps,
     onDismiss: () -> Unit,
     footer: @Composable () -> Unit = { Label("←  Zur Seite wischen  →") },
 ) {
@@ -183,7 +185,7 @@ internal fun LockCard(
                 .background(Ink.Background)
                 .safeDrawingPadding()
                 // Gewählter Rahmen in der Rahmenfarbe (fest, nicht die Blockfarbe), knapp innerhalb der sicheren Fläche; Sanduhr liegt innen.
-                .cardFrame(frameId, paint, motion, rebuildKey = block.start),
+                .cardFrame(frameId, paint, motion, fps, rebuildKey = block.start),
         ) {
             // Sanduhr am linken Rand über die ganze Höhe: Restzeit in Blockfarbe, läuft von oben nach unten ab.
             DrainingBar(1f - status.progress, paint.accent, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight(), paint.vertical)

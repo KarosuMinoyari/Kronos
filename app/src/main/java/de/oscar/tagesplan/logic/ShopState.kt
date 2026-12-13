@@ -8,12 +8,17 @@ import de.oscar.tagesplan.data.RetiredItems
 import de.oscar.tagesplan.data.ShopCategory
 import de.oscar.tagesplan.data.ShopItem
 
-/** Gekaufte Artikel-IDs, gewählter Kartenrahmen und Rahmenfarbe, ob höhere Rahmen sich bewegen dürfen. */
+/** Wählbare Bildraten der Rahmen-Animation: Sparsam, Flüssig (Standard), Sehr flüssig. */
+val FpsChoices = listOf(15, 30, 60)
+const val DefaultFps = 30
+
+/** Gekaufte Artikel-IDs, gewählter Kartenrahmen und Rahmenfarbe, ob höhere Rahmen sich bewegen dürfen und wie flüssig. */
 data class ShopState(
     val owned: Set<String> = emptySet(),
     val frame: String = DefaultFrameId,
     val color: String = DefaultColorId,
     val motion: Boolean = true,
+    val fps: Int = DefaultFps,
 ) {
     fun owns(item: ShopItem) = item.price == 0 || item.id in owned
 
@@ -46,3 +51,6 @@ data class ShopState(
     val colorItem: ShopItem
         get() = CardColors.firstOrNull { it.id == color && owns(it) } ?: CardColors.first { it.id == DefaultColorId }
 }
+
+/** Nur erlaubte Bildraten; alles andere (alter oder kaputter Speicherstand) wird zu [DefaultFps]. */
+fun validFps(fps: Int): Int = if (fps in FpsChoices) fps else DefaultFps

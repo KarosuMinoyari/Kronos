@@ -1,7 +1,9 @@
 package de.oscar.tagesplan.data
 
 import android.content.Context
+import de.oscar.tagesplan.logic.DefaultFps
 import de.oscar.tagesplan.logic.ShopState
+import de.oscar.tagesplan.logic.validFps
 
 enum class ShopCategory(val title: String) { Frame("Kartenrahmen"), Color("Rahmenfarben") }
 
@@ -44,7 +46,7 @@ val RetiredItems: Map<String, Int> = mapOf("frame_bracket" to 80)
 val Frames: List<ShopItem> = ShopItems.filter { it.category == ShopCategory.Frame }
 val CardColors: List<ShopItem> = ShopItems.filter { it.category == ShopCategory.Color }
 
-/** Gekaufte Artikel, gewählter Rahmen, gewählte Rahmenfarbe und Bewegungs-Schalter, lokal gespeichert. */
+/** Gekaufte Artikel, gewählter Rahmen, gewählte Rahmenfarbe, Bewegungs-Schalter und Bildrate, lokal gespeichert. */
 class ShopStore(context: Context) {
     private val prefs = context.getSharedPreferences("shop", Context.MODE_PRIVATE)
 
@@ -53,6 +55,7 @@ class ShopStore(context: Context) {
         frame = prefs.getString("frame", null) ?: DefaultFrameId,
         color = prefs.getString("color", null) ?: DefaultColorId,
         motion = prefs.getBoolean("motion", true),
+        fps = validFps(prefs.getInt("fps", DefaultFps)),
     )
 
     fun save(state: ShopState) {
@@ -61,6 +64,7 @@ class ShopStore(context: Context) {
             .putString("frame", state.frame)
             .putString("color", state.color)
             .putBoolean("motion", state.motion)
+            .putInt("fps", state.fps)
             .apply()
     }
 }

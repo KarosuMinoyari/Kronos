@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.data.ShopCategory
 import de.oscar.tagesplan.data.ShopItem
 import de.oscar.tagesplan.data.ShopItems
+import de.oscar.tagesplan.logic.DefaultFps
 import de.oscar.tagesplan.logic.ShopState
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
@@ -121,6 +122,6 @@ private fun ShopRow(
 
 /** Kleine Hochformat-Karte mit Rahmen und Farbe; in Listen statisch (Vorschau soll keinen Akku kosten). */
 @Composable
-internal fun FramePreview(frameId: String, paint: CardPaint, motion: Boolean = false, width: Dp = 38.dp, height: Dp = 56.dp) {
-    Box(Modifier.size(width = width, height = height).background(Ink.Surface).cardFrame(frameId, paint, motion, scale = width / 38.dp * 0.35f))
+internal fun FramePreview(frameId: String, paint: CardPaint, motion: Boolean = false, fps: Int = DefaultFps, width: Dp = 38.dp, height: Dp = 56.dp) {
+    Box(Modifier.size(width = width, height = height).background(Ink.Surface).cardFrame(frameId, paint, motion, fps, scale = width / 38.dp * 0.35f))
 }
