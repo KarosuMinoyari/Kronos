@@ -169,7 +169,7 @@ private fun LockCard(now: LocalDateTime, plan: List<PlanBlock>, onDismiss: () ->
                 .safeDrawingPadding(),
         ) {
             // Sanduhr am linken Rand über die ganze Höhe: Restzeit in Blockfarbe, läuft von oben nach unten ab.
-            DrainingBar(1f - status.progress, block.color, Modifier.padding(start = 12.dp, top = 24.dp, bottom = 24.dp).width(6.dp).fillMaxHeight())
+            DrainingBar(1f - status.progress, block.color, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight())
             Column(Modifier.fillMaxSize().padding(start = 22.dp, end = 28.dp, top = 20.dp, bottom = 24.dp)) {
                 Text(formatClock(now.toLocalTime()), style = Type.Countdown.copy(fontSize = 76.sp), color = Ink.Primary)
                 Label(now.format(DATE_FORMAT), color = Ink.Secondary)

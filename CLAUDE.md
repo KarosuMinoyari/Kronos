@@ -22,7 +22,7 @@
 
 **Zweck:** Android-Tagesplaner, der zeigt, was gerade dran ist, wie lange noch, und was danach kommt. Komplett lokal, keine KI, kein Server, keine Kosten.
 
-**Design:** Kühl und technisch, minimalistisch, aber mit echter Gestaltungsarbeit, kein Material-Standardlook (früherer warmer Serif-Look wurde bewusst verworfen). Immer dunkel: fast schwarzer, leicht bläulicher Grund (`Ink`), kühle Grautöne, kräftige Blockfarben (`BlockColors`, 10 Stück). Schriften: Space Grotesk (Text, Labels in Versalien) und JetBrains Mono (alle Uhrzeiten und Zahlen). Eckige Marken statt Kreise, Haarlinien. Sanduhr-Leiste: 6 dp, dunkle Spur, Rest in Blockfarbe, läuft von oben nach unten ab. Lizenzen (OFL) in `licenses/`.
+**Design:** Kühl und technisch, minimalistisch, aber mit echter Gestaltungsarbeit, kein Material-Standardlook (früherer warmer Serif-Look wurde bewusst verworfen). Immer dunkel: fast schwarzer, leicht bläulicher Grund (`Ink`), kühle Grautöne, kräftige Blockfarben (`BlockColors`, 10 Stück). Schriften: Space Grotesk (Text, Labels in Versalien) und JetBrains Mono (alle Uhrzeiten und Zahlen). Eckige Marken statt Kreise, Haarlinien. Sanduhr-Leiste: 15 dp breit (zentrale Konstante `DrainingBarWidth` in `ui/StartScreen.kt`), 10 dp vom linken Rand, 22 dp Abstand zum Text, dunkle Spur, Rest in Blockfarbe, läuft von oben nach unten ab. Lizenzen (OFL) in `licenses/`.
 
 **Aufbau** (`app/src/main/java/de/oscar/tagesplan/`):
 - `MainActivity.kt`: Einstieg; Uhr läuft nur, solange die App sichtbar ist.

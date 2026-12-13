@@ -46,7 +46,7 @@ fun StartScreen(now: LocalTime, plan: List<PlanBlock>) {
 
     Row(Modifier.fillMaxSize()) {
         // Sanduhr am linken Rand über die ganze Höhe.
-        DrainingBar(1f - status.progress, block.color, Modifier.width(6.dp).fillMaxHeight().padding(vertical = 24.dp))
+        DrainingBar(1f - status.progress, block.color, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight())
 
         Column(Modifier.fillMaxSize().padding(start = 22.dp, end = 28.dp, top = 24.dp, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -111,10 +111,13 @@ internal fun countdown(remaining: Duration): AnnotatedString {
  * Sanduhr: schlanke senkrechte Leiste, der gefüllte Teil ist die Restzeit in der
  * Blockfarbe und sitzt unten, sodass sie von oben nach unten abläuft.
  */
+/** Breite der Sanduhr-Leiste überall (Heute und Sperrbildschirm-Karte). */
+val DrainingBarWidth = 15.dp
+
 @Composable
 internal fun DrainingBar(remainingFraction: Float, color: Color, modifier: Modifier) {
     val shape = RoundedCornerShape(50)
-    Box(modifier.background(Ink.Track, shape), contentAlignment = Alignment.BottomCenter) {
+    Box(modifier.width(DrainingBarWidth).background(Ink.Track, shape), contentAlignment = Alignment.BottomCenter) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(remainingFraction.coerceIn(0f, 1f)).background(color, shape))
     }
 }
