@@ -75,7 +75,7 @@ enum class SettingsPage(val title: String, val hint: String, internal val icon: 
     Lock("Sperrbildschirm", "Karte, Erlaubnisse, Xiaomi", LineIcon.Lock),
     Plan("Tagesplan", "Blöcke, Punkte, Standard", LineIcon.Calendar),
     Kitchen("Küche", "Einkaufsliste, Erinnerung", LineIcon.Kitchen),
-    App("App", "Punkte, Update, Version", LineIcon.Info),
+    App("App", "Quests, Punkte, Update, Version", LineIcon.Info),
 }
 
 /**
@@ -93,6 +93,8 @@ fun SettingsScreen(
     shop: ShopState,
     onShopChange: (ShopState) -> Unit,
     onResetPoints: () -> Unit,
+    questsDown: Boolean = true,
+    onQuestsDown: (Boolean) -> Unit = {},
 ) {
     Column(
         Modifier
@@ -112,6 +114,14 @@ fun SettingsScreen(
             SettingsPage.Plan -> PlanEditor(plan, onPlanChange)
             SettingsPage.Kitchen -> KitchenSettings()
             SettingsPage.App -> {
+                SettingRow(
+                    label = "Erledigte Quests nach unten",
+                    hint = "Abgehakte Extra-Quests gleiten unter die offenen und bleiben dort sichtbar; abgewählt kehren sie an ihren Platz zurück. Aus: sie bleiben an ihrem Platz. Gleiche Wahl wie die Sortierung im Quests-Tab.",
+                    value = if (questsDown) "AN" else "AUS",
+                    valueColor = if (questsDown) BlockColors.Green else Ink.Tertiary,
+                    modifier = Modifier.toggleable(questsDown, role = Role.Switch) { onQuestsDown(it) },
+                )
+                Spacer(Modifier.height(28.dp))
                 ConfirmRow(
                     label = "Punktestand zurücksetzen",
                     detail = "$points P",

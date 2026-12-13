@@ -1,6 +1,10 @@
 package de.oscar.tagesplan.ui
 
 import android.os.SystemClock
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -116,7 +120,7 @@ fun QuestsScreen(
         }
         // Sortiert nach dem „gesetzten“ Stand: eine gerade abgehakte Quest springt erst nach ihrer Animation.
         items(sortQuests(ExtraQuests, sort, settledDone), key = { it.id }) { quest ->
-            QuestRow(quest, done = quest.id in doneToday, onToggle = { onToggle(quest) })
+            QuestRow(quest, done = quest.id in doneToday, onToggle = { onToggle(quest) }, modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = glideSpec()))
         }
     }
 }
@@ -226,6 +230,7 @@ internal fun LazyListScope.todoSection(
         val grip = gripContent.takeIf { draggable }
         Box(
             Modifier
+                .animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = if (dragging || ui.draft != null) null else glideSpec())
                 .zIndex(if (dragging) 1f else 0f)
                 .onSizeChanged { rowHeight = it.height }
                 .graphicsLayer { translationY = if (dragging) ui.dragDy else 0f }
@@ -262,7 +267,7 @@ private val BarColors = listOf(Color(0xFF9CF5D2), BlockColors.Green, Color(0xFF0
  * der erste macht aus der Punktezahl eine Münze, die zum Guthaben fliegt. Ein Antippen zählt nur einmal ([TapGate]).
  */
 @Composable
-private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@Composable () -> Unit)? = null) {
+private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@Composable () -> Unit)? = null, modifier: Modifier = Modifier) {
     val fx = LocalCoinFx.current
     val scope = rememberCoroutineScope()
     val gate = remember { TapGate() }
@@ -331,7 +336,7 @@ private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@
     }
     val running = startedAt != null
     Column(
-        Modifier
+        modifier
             .toggleable(value = done, role = Role.Checkbox, onValueChange = { tap() })
             .onGloballyPositioned { at[0] = it }
             .drawWithContent {
@@ -480,3 +485,8 @@ private fun TodoEditor(initial: TodoItem, canDelete: Boolean, onSave: (TodoItem)
         }
     }
 }
+
+/** Sanftes Gleiten an den neuen Platz (Ease-in-out), nur mit „Bewegung“; sonst springt die Zeile. */
+@Composable
+private fun glideSpec(): FiniteAnimationSpec<IntOffset>? =
+    if (LocalCoinFx.current?.motion == true) tween(durationMillis = 420, easing = FastOutSlowInEasing) else null

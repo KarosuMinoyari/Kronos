@@ -53,6 +53,7 @@ import de.oscar.tagesplan.data.TodoStore
 import de.oscar.tagesplan.data.ViewStore
 import de.oscar.tagesplan.lock.LockCard
 import de.oscar.tagesplan.lock.LockCardService
+import de.oscar.tagesplan.logic.QuestSort
 import de.oscar.tagesplan.logic.QuestState
 import de.oscar.tagesplan.logic.blockQuest
 import de.oscar.tagesplan.logic.completeTodo
@@ -151,6 +152,11 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                             onShopChange = {
                                 shop = it
                                 shopStore.save(it)
+                            },
+                            questsDown = questSort == QuestSort.Open,
+                            onQuestsDown = { down ->
+                                questSort = if (down) QuestSort.Open else QuestSort.Standard
+                                view.questSort = questSort
                             },
                             onResetPoints = {
                                 quests = QuestState()

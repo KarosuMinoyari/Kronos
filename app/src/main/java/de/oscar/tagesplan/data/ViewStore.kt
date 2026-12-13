@@ -12,6 +12,7 @@ class ViewStore(context: Context) {
     private fun put(key: String, value: Enum<*>) = prefs.edit().putString(key, value.name).apply()
 
     var todoSort: TodoSort get() = enumOr(prefs.getString("todoSort", null), TodoSort.Own); set(v) = put("todoSort", v)
-    var questSort: QuestSort get() = enumOr(prefs.getString("questSort", null), QuestSort.Standard); set(v) = put("questSort", v)
+    // Standard seit 1.17.1: erledigte Quests unten (Offen zuerst); „Standard“ = bleiben an ihrem Platz.
+    var questSort: QuestSort get() = enumOr(prefs.getString("questSort", null), QuestSort.Open); set(v) = put("questSort", v)
     var dishSort: DishSort get() = enumOr(prefs.getString("dishSort", null), DishSort.Ready); set(v) = put("dishSort", v)
 }

@@ -30,6 +30,15 @@ class SortingTest {
     }
 
     @Test
+    fun quests_erledigtNachUnten_abgewaehltZurueckAnDenAltenPlatz() {
+        val q = listOf(Quest("a", "A", 10), Quest("b", "B", 30), Quest("c", "C", 5))
+        assertEquals(listOf("b", "c", "a"), sortQuests(q, QuestSort.Open, setOf("a")).map { it.id })
+        assertEquals(listOf("c", "a", "b"), sortQuests(q, QuestSort.Open, setOf("a", "b")).map { it.id }) // Erledigte in Originalreihenfolge
+        assertEquals(listOf("a", "c", "b"), sortQuests(q, QuestSort.Open, setOf("b")).map { it.id }) // „a“ abgewählt: wieder vorn
+        assertEquals(q, sortQuests(q, QuestSort.Open, emptySet()))
+    }
+
+    @Test
     fun gerichte_kochbereitNameKochzeit() {
         val pasta = Dish("p", "pasta", listOf(Ingredient("Nudeln"), Ingredient("Tomaten")), 20)
         val omelett = Dish("o", "Omelett", listOf(Ingredient("Eier")), 10)
