@@ -8,7 +8,7 @@
 ## Bauen
 
 - Kein Gradle-Wrapper im Repo. Lokal: Android SDK unter `%LOCALAPPDATA%\Android\Sdk` (ANDROID_HOME), Gradle unter `%LOCALAPPDATA%\gradle\gradle-8.14.3\bin\gradle.bat`. Bauen und testen: `gradle.bat assembleDebug testDebugUnitTest`.
-- GitHub Actions (`.github/workflows/build.yml`, Gradle 8.14.3) baut bei jedem Push das Artifact `tagesplan-debug`, auf `main` zusätzlich das Release `latest`.
+- GitHub Actions (`.github/workflows/build.yml`, Gradle 8.14.3) baut bei jedem Push das Artifact `tagesplan-debug`, auf `main` zusätzlich bei jedem Push ein neues GitHub Release `build-<Laufnummer>` (Titel „Kronos Build N (Datum)“, als „Latest“ markiert) mit Anhang `kronos-debug.apk`. Feste Download-Adresse der neuesten APK: `https://github.com/KarosuMinoyari/Kronos/releases/latest/download/kronos-debug.apk`. Rechte: `permissions: contents: write`.
 - Signatur: fester Debug-Schlüssel `app/debug.keystore` (im Repo, Passwort `android`), damit Updates ohne Deinstallation gehen. Nicht ersetzen, sonst muss Oscar neu installieren.
 
 ## Git
@@ -57,7 +57,7 @@
 - Sperrbildschirm-Karte: Uhrzeit groß oben links, Karte mit Jetzt (seit), Restzeit, Danach mit Uhrzeit, Sanduhr-Leiste am linken Kartenrand in Blockfarbe. Zur Seite wischen oder Entsperren schließt. Vordergrunddienst mit ruhiger Benachrichtigung (Block, Restzeit, Danach) öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs), startet nach Neustart wieder, übernimmt Planänderungen sofort.
   - Braucht „Über anderen Apps anzeigen“ (sonst nur Benachrichtigung) und auf Android 13+ Benachrichtigungen. Xiaomi/HyperOS zusätzlich manuell: „Auf Sperrbildschirm anzeigen“, „Pop-up-Fenster im Hintergrund öffnen“, Autostart, Akku „Keine Einschränkungen“.
 - Plan über Mitternacht, Unit-Tests für Plan-Logik, Speicherformat und Quests.
-- APK-Build und Release über GitHub Actions, feste Debug-Signatur.
+- APK-Build über GitHub Actions, pro Push auf `main` ein eigenes, fortlaufend nummeriertes Release mit `kronos-debug.apk`, feste Debug-Signatur.
 
 **Geplante Ideen** (nur auf Wunsch bauen):
 - Termin-Import (Termine sollen dann auch im Kalender erscheinen).

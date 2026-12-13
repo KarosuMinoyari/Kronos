@@ -40,15 +40,17 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-      - name: APK als Release "latest" bereitstellen
+      # Jeder Push auf main: eigenes Release build-<Laufnummer>, fortlaufend und eindeutig.
+      - name: APK als neues Release veröffentlichen
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          BUILD: ${{ github.run_number }}
         run: |
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest app/build/outputs/apk/debug/app-debug.apk \
-            --title "Kronos Debug-APK" \
-            --notes "Automatischer Debug-Build von Commit ${GITHUB_SHA}" \
+          cp app/build/outputs/apk/debug/app-debug.apk kronos-debug.apk
+          gh release create "build-$BUILD" kronos-debug.apk \
+            --title "Kronos Build $BUILD ($(date -u +%Y-%m-%d))" \
+            --notes "Automatischer Debug-Build von Commit ${GITHUB_SHA::7}: $(git log -1 --format=%s)" \
             --target "$GITHUB_SHA" \
-            --prerelease
+            --latest
