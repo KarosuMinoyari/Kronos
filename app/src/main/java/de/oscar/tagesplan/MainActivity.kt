@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.data.QuestStore
+import de.oscar.tagesplan.data.ShopStore
 import de.oscar.tagesplan.lock.LockCardService
 import de.oscar.tagesplan.ui.KronosApp
 import de.oscar.tagesplan.ui.theme.TagesplanTheme
@@ -27,7 +28,7 @@ class MainActivity : ComponentActivity() {
         if (LockCardService.isEnabled(this)) LockCardService.setEnabled(this, true)
         setContent {
             TagesplanTheme {
-                KronosApp(active = shown, questStore = questStore, planStore = planStore)
+                KronosApp(active = shown, questStore = questStore, planStore = planStore, shopStore = ShopStore(this))
             }
         }
     }

@@ -54,6 +54,9 @@ import androidx.core.content.ContextCompat
 import de.oscar.tagesplan.data.DefaultPlan
 import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.data.PlanStore
+import de.oscar.tagesplan.data.ShopStore
+import de.oscar.tagesplan.logic.ShopState
+import de.oscar.tagesplan.ui.cardFrame
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.planStatusAt
 import de.oscar.tagesplan.logic.swipeTarget
@@ -77,6 +80,7 @@ private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GE
 class LockCardActivity : ComponentActivity() {
     private var shown by mutableStateOf(false)
     private var plan by mutableStateOf(DefaultPlan)
+    private var shop by mutableStateOf(ShopState())
 
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = finish()
@@ -99,7 +103,7 @@ class LockCardActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
         setContent {
             TagesplanTheme {
-                LockCard(rememberNow(shown), plan, onDismiss = ::finish)
+                LockCard(rememberNow(shown), plan, shop.frameItem.id, motion = shown && shop.motion, onDismiss = ::finish)
             }
         }
     }
@@ -107,6 +111,7 @@ class LockCardActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         plan = PlanStore(this).load()
+        shop = ShopStore(this).load()
         shown = true
     }
 
@@ -122,7 +127,7 @@ class LockCardActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LockCard(now: LocalDateTime, plan: List<PlanBlock>, onDismiss: () -> Unit) {
+private fun LockCard(now: LocalDateTime, plan: List<PlanBlock>, frameId: String, motion: Boolean, onDismiss: () -> Unit) {
     val status = planStatusAt(now.toLocalTime(), plan)
     val block = status.current
     val scope = rememberCoroutineScope()
@@ -166,7 +171,9 @@ private fun LockCard(now: LocalDateTime, plan: List<PlanBlock>, onDismiss: () ->
                     alpha = 1f - (abs(offsetX) / width).coerceIn(0f, 1f) * 0.6f
                 }
                 .background(Ink.Background)
-                .safeDrawingPadding(),
+                .safeDrawingPadding()
+                // Gewählter Rahmen (Shop) in Blockfarbe, knapp innerhalb der sicheren Fläche; Sanduhr liegt innen.
+                .cardFrame(frameId, block.color, motion),
         ) {
             // Sanduhr am linken Rand über die ganze Höhe: Restzeit in Blockfarbe, läuft von oben nach unten ab.
             DrainingBar(1f - status.progress, block.color, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight())

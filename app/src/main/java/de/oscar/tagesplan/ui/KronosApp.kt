@@ -26,6 +26,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.data.QuestStore
+import de.oscar.tagesplan.data.ShopStore
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import de.oscar.tagesplan.ui.theme.Type
 import de.oscar.tagesplan.lock.LockCardService
 import de.oscar.tagesplan.logic.QuestState
 import de.oscar.tagesplan.logic.millisToNextMinute
@@ -34,20 +39,21 @@ import de.oscar.tagesplan.ui.theme.Ink
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 
-// "Optionen" statt "Einstellungen": vier Tabs, das lange Wort passt nicht in die Leiste.
-private enum class Tab(val label: String) { Heute("Heute"), Kalender("Kalender"), Shop("Shop"), Optionen("Optionen") }
+// "Optionen" statt "Einstellungen": fünf Tabs, das lange Wort passt nicht in die Leiste.
+private enum class Tab(val label: String) { Heute("Heute"), Kalender("Kalender"), Quests("Quests"), Shop("Shop"), Optionen("Optionen") }
 
 /**
  * Rahmen der App: Inhalt plus schlichte Leiste unten.
  * @param active nur solange true, läuft die Uhr – genau zum Minutenwechsel.
  */
 @Composable
-fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore) {
+fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, shopStore: ShopStore) {
     val context = LocalContext.current
     val now = rememberNow(active)
     var tab by rememberSaveable { mutableStateOf(Tab.Heute) }
     var quests by remember { mutableStateOf(questStore.load()) }
     var plan by remember { mutableStateOf(planStore.load()) }
+    var shop by remember { mutableStateOf(shopStore.load()) }
     val accent = planStatusAt(now.toLocalTime(), plan).current.color
 
     Column(Modifier.fillMaxSize().background(Ink.Background).safeDrawingPadding()) {
@@ -55,10 +61,18 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore) {
             when (tab) {
                 Tab.Heute -> StartScreen(now.toLocalTime(), plan)
                 Tab.Kalender -> CalendarScreen(now, plan)
-                Tab.Shop -> ShopScreen(quests.points, quests.doneOn(now.toLocalDate())) { quest ->
+                Tab.Quests -> QuestsScreen(quests.points, quests.doneOn(now.toLocalDate())) { quest ->
                     // Datum frisch holen: die Uhr steht still, solange die App im Hintergrund war.
                     quests = quests.toggle(quest, LocalDateTime.now().toLocalDate())
                     questStore.save(quests)
+                }
+                Tab.Shop -> ShopScreen(quests.points, shop, accent) { item ->
+                    shop.buy(item, quests)?.let { (s, q) ->
+                        shop = s
+                        quests = q
+                        shopStore.save(s)
+                        questStore.save(q)
+                    }
                 }
                 Tab.Optionen -> SettingsScreen(
                     active = active,
@@ -69,6 +83,12 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore) {
                         LockCardService.refresh(context)
                     },
                     points = quests.points,
+                    shop = shop,
+                    accent = accent,
+                    onShopChange = {
+                        shop = it
+                        shopStore.save(it)
+                    },
                     onResetPoints = {
                         quests = QuestState()
                         questStore.save(quests)
@@ -110,7 +130,14 @@ private fun TabBar(selected: Tab, accent: Color, onSelect: (Tab) -> Unit) {
                 // Strich oben in der Farbe des laufenden Blocks markiert den aktiven Bereich.
                 Box(Modifier.width(24.dp).height(2.dp).background(if (isSelected) accent else Ink.Background))
                 Spacer(Modifier.weight(1f))
-                Label(t.label, color = if (isSelected) Ink.Primary else Ink.Tertiary)
+                // Engere Sperrung als sonst, damit „Kalender“ und „Optionen“ auch bei 5 Tabs auf schmalen Handys passen.
+                Text(
+                    t.label.uppercase(),
+                    style = Type.Label.copy(fontSize = 10.sp, letterSpacing = 0.08.em),
+                    color = if (isSelected) Ink.Primary else Ink.Tertiary,
+                    maxLines = 1,
+                    softWrap = false,
+                )
                 Spacer(Modifier.weight(1f))
             }
         }

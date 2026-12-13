@@ -1,7 +1,7 @@
 package de.oscar.tagesplan.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,75 +16,84 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import de.oscar.tagesplan.data.ExtraQuests
-import de.oscar.tagesplan.data.Quest
+import de.oscar.tagesplan.data.ShopCategory
+import de.oscar.tagesplan.data.ShopItem
+import de.oscar.tagesplan.data.ShopItems
+import de.oscar.tagesplan.logic.ShopState
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
 
-/** Shop: Punktestand und freiwillige Extra-Quests, die Punkte bringen. */
+/** Shop: Punkte gegen Artikel tauschen, nach Kategorie gruppiert. Kauf mit zweitem Tipp bestätigt. */
 @Composable
-fun ShopScreen(points: Int, doneToday: Set<String>, onToggle: (Quest) -> Unit) {
+fun ShopScreen(points: Int, shop: ShopState, accent: Color, onBuy: (ShopItem) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 32.dp)) {
-        item {
-            Label("Punkte")
-            Spacer(Modifier.height(8.dp))
-            Text(
-                buildAnnotatedString {
-                    append("$points")
-                    withStyle(Type.Unit.toSpanStyle().copy(color = Ink.Secondary)) { append(" P") }
-                },
-                style = Type.Countdown,
-                color = Ink.Primary,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text("Kein Muss. Nur Bonus.", style = Type.Hint, color = Ink.Tertiary)
-            Spacer(Modifier.height(40.dp))
-            Row {
-                Label("Extra-Quests")
-                Spacer(Modifier.weight(1f))
-                Label("heute ${doneToday.size}/${ExtraQuests.size}")
+        item { PointsHeader(points, "Punkte aus Quests hier eintauschen.") }
+        ShopCategory.entries.forEach { category ->
+            val items = ShopItems.filter { it.category == category }
+            item(key = category.name) {
+                Spacer(Modifier.height(40.dp))
+                Row {
+                    Label(category.title)
+                    Spacer(Modifier.weight(1f))
+                    Label("${items.count(shop::owns)}/${items.size}")
+                }
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
             }
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
+            items(items, key = { it.id }) { item ->
+                ShopRow(item, tier = items.indexOf(item) + 1, owned = shop.owns(item), points = points, accent = accent) { onBuy(item) }
+            }
         }
-        items(ExtraQuests, key = { it.id }) { quest ->
-            QuestRow(quest, done = quest.id in doneToday, onToggle = { onToggle(quest) })
+        item {
+            Spacer(Modifier.height(20.dp))
+            Text("Gekaufte Rahmen wählst du unter Optionen → Karte gestalten.", style = Type.RowHint, color = Ink.Tertiary)
         }
     }
 }
 
 @Composable
-private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit) {
-    Column(Modifier.toggleable(value = done, role = Role.Checkbox, onValueChange = { onToggle() })) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            val box = Modifier.size(18.dp)
-            val shape = RoundedCornerShape(3.dp)
-            Box(
-                if (done) box.background(BlockColors.Green, shape) else box.border(1.5.dp, Ink.Tertiary, shape),
-            )
+private fun ShopRow(item: ShopItem, tier: Int, owned: Boolean, points: Int, accent: Color, onBuy: () -> Unit) {
+    var armed by remember(owned) { mutableStateOf(false) }
+    val missing = item.price - points
+    val note = when {
+        owned || !armed -> item.hint
+        missing > 0 -> "Noch $missing P sammeln."
+        else -> "Für ${item.price} P kaufen? Nochmal tippen."
+    }
+    Column(Modifier.clickable(enabled = !owned) { if (armed && missing <= 0) onBuy() else armed = !armed }) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            FramePreview(item.id, if (owned) accent else Ink.Secondary)
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    quest.title,
-                    style = Type.RowTitle.copy(textDecoration = if (done) TextDecoration.LineThrough else null),
-                    color = if (done) Ink.Tertiary else Ink.Primary,
-                )
-                quest.hint?.let { Text(it, style = Type.RowHint, color = Ink.Tertiary) }
+                Label("Stufe $tier")
+                Spacer(Modifier.height(2.dp))
+                Text(item.name, style = Type.RowTitle, color = Ink.Primary)
+                note?.let { Text(it, style = Type.RowHint, color = if (armed && missing > 0) BlockColors.Red else Ink.Tertiary) }
             }
-            Text("+${quest.points}", style = Type.Clock, color = if (done) Ink.Tertiary else Ink.Secondary)
+            Spacer(Modifier.width(12.dp))
+            when {
+                item.price == 0 -> Label("Gratis", color = Ink.Secondary)
+                owned -> Label("Gekauft", color = BlockColors.Green)
+                else -> Text("${item.price} P", style = Type.Clock, color = if (missing > 0) Ink.Tertiary else Ink.Primary)
+            }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
     }
+}
+
+/** Kleine Hochformat-Karte mit dem Rahmen, statisch (Vorschau soll keinen Akku kosten). */
+@Composable
+internal fun FramePreview(frameId: String, color: Color) {
+    Box(Modifier.size(width = 38.dp, height = 56.dp).background(Ink.Surface).cardFrame(frameId, color, motion = false, scale = 0.35f))
 }

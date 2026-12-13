@@ -3,7 +3,7 @@ package de.oscar.tagesplan.data
 /** Freiwillige Extra-Quest: einmal pro Tag erledigbar, bringt [points]. Die [id] nie ändern (gespeichert). */
 data class Quest(val id: String, val title: String, val points: Int, val hint: String? = null)
 
-/** Extra-Quests im Shop. Anpassen: Zeile ändern, hinzufügen oder löschen. */
+/** Extra-Quests auf der Quest-Seite. Anpassen: Zeile ändern, hinzufügen oder löschen. */
 val ExtraQuests: List<Quest> = listOf(
     Quest("gym", "Ins Gym gehen", 30),
     Quest("pushups", "20 Liegestütze", 10),

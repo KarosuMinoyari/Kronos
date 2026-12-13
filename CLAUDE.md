@@ -26,15 +26,19 @@
 
 **Aufbau** (`app/src/main/java/de/oscar/tagesplan/`):
 - `MainActivity.kt`: Einstieg; Uhr läuft nur, solange die App sichtbar ist.
-- `ui/KronosApp.kt`: Rahmen, Navigation unten (Heute, Kalender, Shop, Optionen), Minutentakt (`rememberNow`), Plan- und Quest-Zustand.
+- `ui/KronosApp.kt`: Rahmen, Navigation unten (Heute, Kalender, Quests, Shop, Optionen), Minutentakt (`rememberNow`), Plan-, Quest- und Shop-Zustand.
 - `ui/StartScreen.kt`: Heute. Enthält auch `DrainingBar`, `countdown`, `Label`.
 - `ui/CalendarScreen.kt`: Zeitleiste des Tages; Zeilenhöhe folgt der Dauer.
-- `ui/ShopScreen.kt`: Punktestand und Extra-Quests.
-- `ui/SettingsScreen.kt`: Optionen (Sperrbildschirm, Erlaubnisse, Plan-Editor, Punkte zurücksetzen).
+- `ui/QuestsScreen.kt`: Punktestand und Extra-Quests (enthält `PointsHeader`).
+- `ui/ShopScreen.kt`: Shop, Artikel nach Kategorie, Kauf mit zweitem Tipp (enthält `FramePreview`).
+- `ui/CardFrame.kt`: Kartenrahmen als Modifier `cardFrame` (Canvas-Formen, Schein, Bewegung mit ca. 12 fps).
+- `ui/SettingsScreen.kt`: Optionen (Sperrbildschirm, Erlaubnisse, Karte gestalten, Plan-Editor, Punkte zurücksetzen).
 - `ui/theme/Theme.kt`: `Ink`, `BlockColors`, `Type`, `TagesplanTheme`.
 - `data/PlanBlock.kt`, `data/DefaultPlan.kt`: Block-Modell, Standard-Tagesplan.
 - `data/PlanStore.kt`: bearbeiteter Plan (SharedPreferences); ohne Eintrag gilt `DefaultPlan`.
 - `data/Quests.kt`, `data/QuestStore.kt`: Extra-Quests (ID nie ändern) und gespeicherte Punkte.
+- `data/Shop.kt`: Shop-Artikel `ShopItems` (ID nie ändern; Name, Preis, Kategorie), `ShopStore` (gekauft, gewählter Rahmen, Bewegung an/aus).
+- `logic/ShopState.kt`: Kauf (zieht Punkte ab, zu wenig Punkte → kein Kauf), Rahmenwahl, Rückfall auf Gratis-Rahmen.
 - `logic/PlanStatus.kt`: aktueller/nächster Block, Restzeit, Fortschritt, Tagessegmente, Formatierung, Minutentakt.
 - `logic/PlanCodec.kt`: Plan als Text speichern/laden, Prüfung (`validatePlan`), Uhrzeit-Eingabe (`parseClock`).
 - `logic/QuestState.kt`: Punkte, Abhaken/Rücknahme, Tageswechsel.
@@ -47,28 +51,32 @@
 05:00 Aufstehen und Licht an · 06:00 Daily Rewards (Petit Planet, max. 15 Min) · 06:15 Lernen · 09:00 Uni (bis 13:00) · 13:00 Mensa · 13:30 Nap (20 Min, Wecker) · 13:50 Lernen · 18:00 Discord und frei · 20:00 Licht dimmen · 21:30 Handy weg · 22:00 Schlafen (bis 05:00)
 
 **Fertig:**
-- Navigation unten: Heute, Kalender, Shop, Optionen. Aktiver Tab mit Strich in der Farbe des laufenden Blocks.
+- Navigation unten: Heute, Kalender, Quests, Shop, Optionen (Beschriftung 10 sp, enge Sperrung, einzeilig). Aktiver Tab mit Strich in der Farbe des laufenden Blocks.
 - Heute: Sanduhr-Leiste über die ganze Höhe am linken Rand, Blockname groß, Hinweis, Restzeit in Mono und Blockfarbe, Danach mit Uhrzeit, Tagesband 00–24 mit Jetzt-Strich.
 - Kalender: Datum, Zeitleiste aller Blöcke mit Uhrzeiten; Vergangenes gedimmt, aktueller Block hervorgehoben und anteilig gefüllt, scrollt zum aktuellen Block.
-- Shop: Punktestand (Währung „P“), 6 Extra-Quests (Gym 30, Liegestütze 10, Spaziergang 10, Kapitel lesen 10, Aufräumen 15, Kalt duschen 5). Einmal pro Tag abhakbar, nochmal tippen nimmt zurück, am neuen Tag wieder offen.
+- Quests (früher „Shop“): Punktestand (Währung „P“), 6 Extra-Quests (Gym 30, Liegestütze 10, Spaziergang 10, Kapitel lesen 10, Aufräumen 15, Kalt duschen 5). Einmal pro Tag abhakbar, nochmal tippen nimmt zurück, am neuen Tag wieder offen.
+- Shop: Punkte gegen Artikel tauschen, nach Kategorie gruppiert, Kauf mit zweitem Tipp bestätigt (zu wenig Punkte → Hinweis „Noch X P sammeln“). Erste Kategorie Kartenrahmen, 6 Stufen mit eigener Canvas-Form: Linie (gratis), Fase 40, Winkel 80, Doppel 150 (Schein), Segment 250 (gestrichelte Kontur, pulsiert), Prisma 400 (doppelte Fase, Eckwinkel, umlaufender Glanz). Bewegung nur bei sichtbarer Karte, ca. 12 fps, 6-s-Zyklus, in Optionen abschaltbar. Vorschauen statisch.
 - Optionen:
   - Schalter für die Sperrbildschirm-Karte, Status der Erlaubnisse („Über anderen Apps anzeigen“, Benachrichtigungen) mit Sprung in die Systemeinstellungen, Xiaomi-Hinweis.
   - Tagesplan bearbeiten: Block antippen → Startzeit, Name, Hinweis, Farbe ändern, löschen; Block hinzufügen; „Standard wiederherstellen“ (zweimal tippen). Ungültiges wird abgewiesen (leerer Name, doppelte Startzeit, letzter Block).
-  - Punktestand zurücksetzen (zweimal tippen).
-- Sperrbildschirm-Karte: Vollbild (auch hinter Status-/Navigationsleiste und Kamera-Aussparung), Uhrzeit groß oben links mit Datum, Jetzt (seit), Blockname groß, Restzeit, Danach mit Uhrzeit, Sanduhr-Leiste über die ganze Höhe am linken Rand. Wischen: die ganze Fläche folgt dem Finger, schließt ab 20 % der Breite oder bei schnellem Wisch (≥ 400 dp/s), sonst federt sie zurück; schneller Wisch zurück zur Mitte bricht ab (Logik in `logic/SwipeDismiss.kt`, getestet). Mittleres 200-dp-Band ist von der Zurück-Geste ausgenommen. Entsperren schließt ebenfalls. Vordergrunddienst mit ruhiger Benachrichtigung (Block, Restzeit, Danach) öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs), startet nach Neustart wieder, übernimmt Planänderungen sofort.
+  - Karte gestalten: gekaufte Rahmen mit Vorschau in Blockfarbe auswählen, Schalter „Bewegung“.
+  - Punktestand zurücksetzen (zweimal tippen; Käufe bleiben).
+- Sperrbildschirm-Karte: Vollbild (auch hinter Status-/Navigationsleiste und Kamera-Aussparung), Uhrzeit groß oben links mit Datum, Jetzt (seit), Blockname groß, Restzeit, Danach mit Uhrzeit, Sanduhr-Leiste über die ganze Höhe am linken Rand, gewählter Kartenrahmen in Blockfarbe 3 dp innerhalb der sicheren Fläche (Sanduhr liegt innen). Wischen: die ganze Fläche folgt dem Finger, schließt ab 20 % der Breite oder bei schnellem Wisch (≥ 400 dp/s), sonst federt sie zurück; schneller Wisch zurück zur Mitte bricht ab (Logik in `logic/SwipeDismiss.kt`, getestet). Mittleres 200-dp-Band ist von der Zurück-Geste ausgenommen. Entsperren schließt ebenfalls. Vordergrunddienst mit ruhiger Benachrichtigung (Block, Restzeit, Danach) öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs), startet nach Neustart wieder, übernimmt Planänderungen sofort.
   - Braucht „Über anderen Apps anzeigen“ (sonst nur Benachrichtigung) und auf Android 13+ Benachrichtigungen. Xiaomi/HyperOS zusätzlich manuell: „Auf Sperrbildschirm anzeigen“, „Pop-up-Fenster im Hintergrund öffnen“, Autostart, Akku „Keine Einschränkungen“.
-- Plan über Mitternacht, Unit-Tests für Plan-Logik, Speicherformat und Quests.
+- Plan über Mitternacht, Unit-Tests für Plan-Logik, Speicherformat, Quests sowie Kauf und Rahmenwahl.
 - APK-Build über GitHub Actions, pro Push auf `main` ein eigenes, fortlaufend nummeriertes Release mit `kronos-debug.apk`, feste Debug-Signatur.
 
 **Geplante Ideen** (nur auf Wunsch bauen):
 - Termin-Import (Termine sollen dann auch im Kalender erscheinen).
 - Einkaufsliste.
 - Hintergrundbilder zum Auswählen, mit Effekten.
-- Shop erweitern: Hintergründe oder Farben mit Punkten freischalten.
+- Shop erweitern: Hintergründe oder Farben als weitere Kategorien.
+- Kartenrahmen optional auch auf der Heute-Seite.
 
 **Offene Punkte:**
 - Kalender zeigt nur Blöcke, noch keine Termine (es gibt noch kein Termin-Modell).
 - Extra-Quests sind fest im Code (`data/Quests.kt`).
-- Noch nicht auf einem echten Handy geprüft: neues Design, Plan-Editor (Tastatur), Layout bei kleinen Bildschirmen, Sperrbildschirm-Karte (vor allem auf Xiaomi; neues Vollbild und Wischgefühl).
+- Punkte können negativ werden, wenn man nach einem Kauf eine Quest zurücknimmt (bewusst, sonst ließen sich Punkte doppelt ausgeben).
+- Noch nicht auf einem echten Handy geprüft: Kartenrahmen (Abstand zur Sanduhr, Schein, Bewegung, Akku), 5 Tabs auf kleinen Bildschirmen, neues Design, Plan-Editor (Tastatur), Layout bei kleinen Bildschirmen, Sperrbildschirm-Karte (vor allem auf Xiaomi; neues Vollbild und Wischgefühl).
 - Grenzen der Karte: Android erlaubt keine echte Sperrbildschirm-Erweiterung; die Karte ist eine eigene Activity über dem Sperrbildschirm. Bei sehr starkem Akku-Sparen kann der Hersteller den Dienst beenden.
 - Wechsel auf den festen Schlüssel: die zuvor installierte Version (alter, zufälliger CI-Schlüssel) muss einmal deinstalliert werden; danach gehen Updates drüber.

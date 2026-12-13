@@ -50,7 +50,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import de.oscar.tagesplan.data.Frames
 import de.oscar.tagesplan.data.PlanBlock
+import de.oscar.tagesplan.logic.ShopState
 import de.oscar.tagesplan.lock.LockCardService
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.parseClock
@@ -61,7 +63,7 @@ import de.oscar.tagesplan.ui.theme.Type
 import java.time.LocalTime
 
 /**
- * Einstellungen: Sperrbildschirm-Karte samt Erlaubnissen, Tagesplan bearbeiten, Punkte zurücksetzen.
+ * Einstellungen: Sperrbildschirm-Karte samt Erlaubnissen, Karte gestalten, Tagesplan bearbeiten, Punkte zurücksetzen.
  * [onPlanChange] bekommt nur gültige Pläne; null heißt „Standard wiederherstellen“.
  */
 @Composable
@@ -70,6 +72,9 @@ fun SettingsScreen(
     plan: List<PlanBlock>,
     onPlanChange: (List<PlanBlock>?) -> Unit,
     points: Int,
+    shop: ShopState,
+    accent: Color,
+    onShopChange: (ShopState) -> Unit,
     onResetPoints: () -> Unit,
 ) {
     Column(
@@ -83,6 +88,10 @@ fun SettingsScreen(
 
         Section("Sperrbildschirm")
         LockCardSection(active)
+        Spacer(Modifier.height(44.dp))
+
+        Section("Karte gestalten")
+        CardDesignSection(shop, accent, onShopChange)
         Spacer(Modifier.height(44.dp))
 
         Section("Tagesplan")
@@ -174,6 +183,40 @@ private fun LockCardSection(active: Boolean) {
         valueColor = Ink.Secondary,
         modifier = Modifier.clickable(onClick = openAppInfo),
     )
+}
+
+// --- Karte gestalten ---
+
+/** Gekaufte Rahmen zur Auswahl (Vorschau in Blockfarbe) und Schalter für die Bewegung. */
+@Composable
+private fun CardDesignSection(shop: ShopState, accent: Color, onShopChange: (ShopState) -> Unit) {
+    val selected = shop.frameItem
+    Frames.filter(shop::owns).forEach { frame ->
+        val isSelected = frame == selected
+        Column(Modifier.selectable(isSelected, role = Role.RadioButton) { onShopChange(shop.select(frame)) }) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                FramePreview(frame.id, if (isSelected) accent else Ink.Tertiary)
+                Spacer(Modifier.width(18.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(frame.name, style = Type.RowTitle, color = if (isSelected) Ink.Primary else Ink.Secondary)
+                    frame.hint?.let { Text(it, style = Type.RowHint, color = Ink.Tertiary) }
+                }
+                if (isSelected) Label("Aktiv", color = accent)
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
+        }
+    }
+    SettingRow(
+        label = "Bewegung",
+        hint = "Pulsieren und Glanz der höheren Rahmen, nur solange die Karte sichtbar ist. Aus spart Akku.",
+        value = if (shop.motion) "AN" else "AUS",
+        valueColor = if (shop.motion) BlockColors.Green else Ink.Tertiary,
+        modifier = Modifier.toggleable(shop.motion, role = Role.Switch) { onShopChange(shop.copy(motion = it)) },
+    )
+    if (Frames.any { !shop.owns(it) }) {
+        Spacer(Modifier.height(12.dp))
+        Text("Weitere Rahmen gibt es im Shop.", style = Type.RowHint, color = Ink.Tertiary)
+    }
 }
 
 // --- Tagesplan ---
