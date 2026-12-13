@@ -35,6 +35,9 @@
 - `data/QuestStore.kt`: speichert Punkte und erledigte Quests (SharedPreferences, lokal).
 - `logic/PlanStatus.kt`: aktueller/nächster Block, Restzeit, Fortschritt, Tagessegmente, Formatierung.
 - `logic/QuestState.kt`: Punkte, Abhaken/Rücknahme, Tageswechsel.
+- `lock/LockCardService.kt`: Vordergrunddienst (Benachrichtigung, öffnet Karte bei Bildschirm aus) und `BootReceiver`.
+- `lock/LockCardActivity.kt`: Karte über dem Sperrbildschirm (wegwischbar).
+- `lock/LockCardSetting.kt`: Schalter auf „Heute“ samt Erlaubnis-Abfrage.
 - Tests: `app/src/test/.../logic/`. Schriften: `app/src/main/res/font/`.
 
 **Standard-Tagesplan** (jeden Tag gleich):
@@ -45,12 +48,13 @@
 - Heute im eigenen Design: Blockname groß in Serif, Hinweis kursiv, Leiste in Blockfarbe, die von oben abläuft, Restzeit, nächster Block, Tagesband mit Jetzt-Strich.
 - Kalender: heutiges Datum, Zeitleiste aller Blöcke mit Uhrzeiten; Vergangenes gedimmt, aktueller Block hervorgehoben und anteilig gefüllt, scrollt zum aktuellen Block.
 - Shop: Punktestand (Währung „P“), 6 Extra-Quests (Gym 30, Liegestütze 10, Spaziergang 10, Kapitel lesen 10, Aufräumen 15, Kalt duschen 5). Einmal pro Tag abhakbar, nochmal tippen nimmt zurück, am neuen Tag wieder offen. Punkte bleiben gespeichert.
+- Sperrbildschirm-Karte (Schalter unten auf „Heute“): Uhrzeit oben links, große Karte mit aktuellem Block (seit), Restzeit, Danach mit Uhrzeit; Sanduhr-Leiste in Blockfarbe; zur Seite wischen schließt, Entsperren schließt auch. Ein Vordergrunddienst zeigt dazu eine ruhige Benachrichtigung (Block, Restzeit, Danach) und öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs). Startet nach Neustart wieder.
+  - Braucht „Über anderen Apps anzeigen“ (sonst nur Benachrichtigung) und auf Android 13+ Benachrichtigungen. Xiaomi/HyperOS zusätzlich manuell: „Auf Sperrbildschirm anzeigen“, „Pop-up-Fenster im Hintergrund öffnen“, Autostart, Akku „Keine Einschränkungen“.
 - Aktualisierung genau zum Minutenwechsel, nur bei sichtbarer App.
 - Plan über Mitternacht, Prüfung auf doppelte Startzeiten, Unit-Tests.
 - APK-Build und Release über GitHub Actions.
 
 **Geplante Ideen** (nur auf Wunsch bauen):
-- Sperrbildschirm-Karte mit Sanduhr-Leiste.
 - Termin-Import (Termine sollen dann auch im Kalender erscheinen).
 - Einkaufsliste.
 - Hintergrundbilder zum Auswählen, mit Effekten.
@@ -59,4 +63,5 @@
 **Offene Punkte:**
 - Kalender zeigt nur Blöcke, noch keine Termine (es gibt noch kein Termin-Modell).
 - Plan und Quests sind fest im Code; Bearbeiten in der App gibt es noch nicht.
-- Noch nicht auf einem echten Handy geprüft: Layout bei kleinen Bildschirmen und sehr langen Blocknamen.
+- Noch nicht auf einem echten Handy geprüft: Layout bei kleinen Bildschirmen und sehr langen Blocknamen, Sperrbildschirm-Karte (vor allem auf Xiaomi).
+- Grenzen der Karte: Android erlaubt keine echte Sperrbildschirm-Erweiterung; die Karte ist eine eigene Activity über dem Sperrbildschirm. Bei sehr starkem Akku-Sparen kann der Hersteller den Dienst beenden.

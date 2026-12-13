@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.data.QuestStore
+import de.oscar.tagesplan.logic.millisToNextMinute
 import de.oscar.tagesplan.ui.theme.Ink
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
@@ -35,22 +36,14 @@ private enum class Tab(val label: String) { Heute("Heute"), Kalender("Kalender")
  */
 @Composable
 fun KronosApp(active: Boolean, store: QuestStore) {
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(active) {
-        if (!active) return@LaunchedEffect
-        while (true) {
-            val t = LocalDateTime.now()
-            now = t
-            delay(60_000L - (t.second * 1_000L + t.nano / 1_000_000L))
-        }
-    }
+    val now = rememberNow(active)
     var tab by rememberSaveable { mutableStateOf(Tab.Heute) }
     var quests by remember { mutableStateOf(store.load()) }
 
     Column(Modifier.fillMaxSize().background(Ink.Background).safeDrawingPadding()) {
         Box(Modifier.weight(1f)) {
             when (tab) {
-                Tab.Heute -> StartScreen(now.toLocalTime())
+                Tab.Heute -> StartScreen(now.toLocalTime(), active)
                 Tab.Kalender -> CalendarScreen(now)
                 Tab.Shop -> ShopScreen(quests.points, quests.doneOn(now.toLocalDate())) { quest ->
                     // Datum frisch holen: die Uhr steht still, solange die App im Hintergrund war.
@@ -61,6 +54,23 @@ fun KronosApp(active: Boolean, store: QuestStore) {
         }
         TabBar(tab) { tab = it }
     }
+}
+
+/**
+ * Aktuelle Uhrzeit, neu genau zum Minutenwechsel. Läuft nur, solange [active];
+ * beim Wechsel auf true sofort neu (Handler-Pausen im Tiefschlaf nachholen).
+ */
+@Composable
+fun rememberNow(active: Boolean): LocalDateTime {
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        while (true) {
+            now = LocalDateTime.now()
+            delay(millisToNextMinute(now.toLocalTime()))
+        }
+    }
+    return now
 }
 
 @Composable

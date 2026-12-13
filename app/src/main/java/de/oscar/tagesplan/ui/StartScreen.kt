@@ -26,6 +26,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.data.DefaultPlan
+import de.oscar.tagesplan.lock.LockCardSetting
 import de.oscar.tagesplan.logic.daySegments
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.planStatusAt
@@ -36,9 +37,9 @@ import de.oscar.tagesplan.ui.theme.Type
 import java.time.Duration
 import java.time.LocalTime
 
-/** Heute: was jetzt dran ist, wie lange noch, was danach kommt. */
+/** Heute: was jetzt dran ist, wie lange noch, was danach kommt. [active]: App sichtbar. */
 @Composable
-fun StartScreen(now: LocalTime) {
+fun StartScreen(now: LocalTime, active: Boolean) {
     val status = planStatusAt(now, DefaultPlan)
     val block = status.current
 
@@ -78,6 +79,8 @@ fun StartScreen(now: LocalTime) {
         Text(status.next.title, style = Type.NextTitle, color = Ink.Secondary)
         Spacer(Modifier.height(32.dp))
         DayStrip(now)
+        Spacer(Modifier.height(12.dp))
+        LockCardSetting(active)
     }
 }
 
@@ -87,7 +90,7 @@ fun Label(text: String, color: Color = Ink.Tertiary) {
 }
 
 /** "4 Std 18 Min" mit großen Zahlen und kleinen Einheiten. */
-private fun countdown(remaining: Duration): AnnotatedString {
+internal fun countdown(remaining: Duration): AnnotatedString {
     val minutes = remainingMinutes(remaining)
     val unit = Type.Unit.toSpanStyle().copy(color = Ink.Secondary)
     return buildAnnotatedString {
@@ -102,7 +105,7 @@ private fun countdown(remaining: Duration): AnnotatedString {
 
 /** Senkrechte Leiste in der Blockfarbe; der Rest sitzt unten und läuft von oben ab. */
 @Composable
-private fun DrainingBar(remainingFraction: Float, color: Color, modifier: Modifier) {
+internal fun DrainingBar(remainingFraction: Float, color: Color, modifier: Modifier) {
     val shape = RoundedCornerShape(50)
     Box(modifier.background(Ink.Hairline, shape), contentAlignment = Alignment.BottomCenter) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(remainingFraction.coerceIn(0f, 1f)).background(color, shape))
@@ -135,5 +138,5 @@ private fun DayStrip(now: LocalTime) {
 @Preview(showBackground = true, backgroundColor = 0xFF0D0E10, heightDp = 780)
 @Composable
 private fun StartScreenPreview() {
-    TagesplanTheme { StartScreen(LocalTime.of(13, 40)) }
+    TagesplanTheme { StartScreen(LocalTime.of(13, 40), active = false) }
 }

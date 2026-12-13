@@ -175,6 +175,13 @@ class PlanStatusTest {
     }
 
     @Test
+    fun millisToNextMinute_bisZumMinutenwechsel() {
+        assertEquals(60_000L, millisToNextMinute(LocalTime.of(9, 0)))
+        assertEquals(30_000L, millisToNextMinute(LocalTime.of(9, 0, 30)))
+        assertEquals(1L, millisToNextMinute(LocalTime.of(9, 0, 59, 999_000_000)))
+    }
+
+    @Test
     fun formatClock_zweistellig() {
         assertEquals("05:00", formatClock(LocalTime.of(5, 0)))
         assertEquals("13:50", formatClock(LocalTime.of(13, 50)))

@@ -1,0 +1,139 @@
+package de.oscar.tagesplan.lock
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.media.AudioManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.ContextCompat
+import de.oscar.tagesplan.MainActivity
+import de.oscar.tagesplan.R
+import de.oscar.tagesplan.data.DefaultPlan
+import de.oscar.tagesplan.logic.formatClock
+import de.oscar.tagesplan.logic.formatRemaining
+import de.oscar.tagesplan.logic.millisToNextMinute
+import de.oscar.tagesplan.logic.planStatusAt
+import java.time.LocalTime
+
+/**
+ * Vordergrunddienst: hält eine ruhige Benachrichtigung mit dem aktuellen Block aktuell
+ * und öffnet beim Ausschalten des Bildschirms die Sperrbildschirm-Karte.
+ */
+class LockCardService : Service() {
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val tick = object : Runnable {
+        override fun run() {
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+            handler.postDelayed(this, millisToNextMinute(LocalTime.now()))
+        }
+    }
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> showCard()
+                // Im Tiefschlaf pausiert der Handler: beim Einschalten sofort nachziehen.
+                Intent.ACTION_SCREEN_ON -> {
+                    handler.removeCallbacks(tick)
+                    tick.run()
+                }
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val channel = NotificationChannel(CHANNEL_ID, "Tagesplan", NotificationManager.IMPORTANCE_LOW).apply {
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION_ID, buildNotification())
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        handler.postDelayed(tick, millisToNextMinute(LocalTime.now()))
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
+
+    override fun onDestroy() {
+        handler.removeCallbacks(tick)
+        unregisterReceiver(screenReceiver)
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?) = null
+
+    private fun showCard() {
+        // Ohne "Über anderen Apps anzeigen" blockiert Android den Start aus dem Hintergrund.
+        if (!Settings.canDrawOverlays(this)) return
+        // Nicht über ein laufendes Telefonat legen (Näherungssensor schaltet den Bildschirm aus).
+        val mode = getSystemService(AudioManager::class.java).mode
+        if (mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_RINGTONE) return
+        startActivity(
+            Intent(this, LockCardActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+        )
+    }
+
+    private fun buildNotification(): Notification {
+        val s = planStatusAt(LocalTime.now(), DefaultPlan)
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_kronos)
+            .setContentTitle("${s.current.title} · noch ${formatRemaining(s.remaining)}")
+            .setContentText("Danach: ${s.next.title} um ${formatClock(s.next.start)}")
+            .setColor(s.current.color.toArgb())
+            .setOngoing(true)
+            .setShowWhen(false)
+            .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentIntent(open)
+            .build()
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "plan"
+        private const val NOTIFICATION_ID = 1
+        private const val PREFS = "settings"
+        private const val KEY_ENABLED = "lockCard"
+
+        fun isEnabled(context: Context) =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, false)
+
+        fun setEnabled(context: Context, enabled: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, enabled).apply()
+            val intent = Intent(context, LockCardService::class.java)
+            if (enabled) context.startForegroundService(intent) else context.stopService(intent)
+        }
+    }
+}
+
+/** Startet den Dienst nach Neustart des Handys oder nach einem App-Update wieder. */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val ok = intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+        if (ok && LockCardService.isEnabled(context)) {
+            context.startForegroundService(Intent(context, LockCardService::class.java))
+        }
+    }
+}

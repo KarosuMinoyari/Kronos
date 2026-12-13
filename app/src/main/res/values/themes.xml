@@ -4,4 +4,12 @@
     <style name="Theme.Tagesplan" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
     </style>
+
+    <!-- Karte über dem Sperrbildschirm: durchsichtig, Hintergrundbild bleibt sichtbar. -->
+    <style name="Theme.Tagesplan.LockCard" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Translucent</item>
+    </style>
 </resources>

@@ -91,5 +91,8 @@ fun formatRemaining(remaining: Duration): String {
     }
 }
 
+/** Millisekunden bis zum nächsten Minutenwechsel (1 bis 60 000). */
+fun millisToNextMinute(now: LocalTime): Long = 60_000L - (now.second * 1_000L + now.nano / 1_000_000L)
+
 /** Uhrzeit als "HH:mm". */
 fun formatClock(time: LocalTime): String = time.format(CLOCK_FORMAT)
