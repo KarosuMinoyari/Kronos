@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
         // Dienst nach App-Start sicher laufen lassen, falls das System ihn beendet hat.
         LockCardService.sync(this)
         Alarm.sync(this)
+        de.oscar.tagesplan.alarm.KitchenReminder.sync(this)
         setContent {
             TagesplanTheme {
                 KronosApp(active = shown, questStore = questStore, planStore = planStore, shopStore = ShopStore(this))

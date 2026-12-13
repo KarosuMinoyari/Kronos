@@ -49,6 +49,7 @@ import de.oscar.tagesplan.data.DefaultPlan
 import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.logic.daySegments
 import de.oscar.tagesplan.logic.formatClock
+import de.oscar.tagesplan.logic.isCookBlock
 import de.oscar.tagesplan.logic.planStatusAt
 import de.oscar.tagesplan.logic.remainingMinutes
 import de.oscar.tagesplan.ui.theme.Ink
@@ -70,6 +71,7 @@ fun StartScreen(
     backgroundId: String? = null,
     animate: Boolean = false,
     fps: Int = DefaultFps,
+    cookHint: String? = null,
 ) {
     val status = planStatusAt(now, plan)
     val block = status.current
@@ -93,6 +95,10 @@ fun StartScreen(
                 block.hint?.let {
                     Spacer(Modifier.height(12.dp))
                     Text(it, style = Type.Hint, color = Ink.Secondary)
+                }
+                cookHint?.takeIf { isCookBlock(block) }?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, style = Type.Hint, color = block.color)
                 }
                 Spacer(Modifier.height(28.dp))
                 Label("Restzeit")

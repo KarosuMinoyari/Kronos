@@ -94,7 +94,7 @@ class PlanEditTest {
     fun einsetzen_zuLang_endetAmNaechstenBlock_nichtsUeberschrieben() {
         val p = ok(placeBlock(plan, sport, 17 * 60 + 30, 120))
         assertEquals("Sport", planStatusAt(LocalTime.of(17, 55), p).current.title)
-        assertEquals("Kochen", planStatusAt(LocalTime.of(18, 0), p).current.title)
+        assertEquals("Kochen und Abendessen", planStatusAt(LocalTime.of(18, 0), p).current.title)
         assertEquals(plan.size + 1, p.size)
     }
 

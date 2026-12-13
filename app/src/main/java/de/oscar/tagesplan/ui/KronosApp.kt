@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +49,9 @@ import de.oscar.tagesplan.alarm.Alarm
 import de.oscar.tagesplan.alarm.AlarmStore
 import de.oscar.tagesplan.data.BreakfastId
 import de.oscar.tagesplan.data.TodoStore
+import de.oscar.tagesplan.data.KitchenStore
+import de.oscar.tagesplan.logic.dinnerHint
+import de.oscar.tagesplan.logic.dinnerOn
 import androidx.compose.runtime.LaunchedEffect
 import de.oscar.tagesplan.logic.millisToNextMinute
 import de.oscar.tagesplan.logic.planStatusAt
@@ -78,6 +84,10 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
     var preview by remember { mutableStateOf<ShopItem?>(null) }
     val todoStore = remember { TodoStore(context) }
     var todos by remember { mutableStateOf(todoStore.load()) }
+    val kitchenStore = remember { KitchenStore(context) }
+    var kitchen by rememberSaveable { mutableStateOf(false) }
+    var kitchenVersion by remember { mutableStateOf(0) }
+    val cookHint = remember(kitchenVersion, now.toLocalDate()) { dinnerHint(dinnerOn(kitchenStore.dinner, kitchenStore.dishes, now.toLocalDate())) }
     // Wecker (eigene Activity) kann Punkte gutgeschrieben haben, während die App verdeckt war: beim Zurückkommen neu laden.
     LaunchedEffect(active) { if (active) quests = questStore.load() }
     // Eine Stelle für alle Planänderungen (Baukasten, Editor in Optionen): speichern, Karte und Benachrichtigung sofort neu. null = Standard.
@@ -104,9 +114,12 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                         backgroundId = shop.backgroundItem.id.takeIf { shop.backgroundOn },
                         animate = active && shop.motion,
                         fps = shop.fps,
+                        cookHint = cookHint,
                     )
-                    Tab.Kalender -> CalendarScreen(now, plan, onPlanChange = changePlan)
-                    Tab.Quests -> QuestsScreen(
+                    Tab.Kalender -> CalendarScreen(now, plan, onPlanChange = changePlan, cookHint = cookHint)
+                    Tab.Quests -> Column {
+                        SubTabs(kitchen) { kitchen = it }
+                        if (kitchen) KitchenScreen(now.toLocalDate()) { kitchenVersion++ } else QuestsScreen(
                         points = quests.points,
                         doneToday = quests.doneOn(now.toLocalDate()),
                         onToggle = { quest ->
@@ -126,6 +139,7 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                         },
                         morningSummary = AlarmStore(context).let { s -> s.summary.takeIf { s.scoredOn == now.toLocalDate() } },
                     )
+                    }
                     Tab.Shop -> ShopScreen(quests.points, shop, onPreview = { preview = it }) { item ->
                         shop.buy(item, quests)?.let { (s, q) ->
                             shop = s
@@ -217,6 +231,20 @@ private fun TabBar(selected: Tab, accent: Color, onSelect: (Tab) -> Unit) {
                     softWrap = false,
                 )
                 Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Umschalter im Quests-Tab: Quests oder Küche (kein sechster Tab, die Leiste bleibt bei fünf). */
+@Composable
+private fun SubTabs(kitchen: Boolean, onSelect: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 12.dp)) {
+        listOf(false to "Quests", true to "Küche").forEach { (k, label) ->
+            Column(Modifier.heightIn(min = 48.dp).selectable(kitchen == k, role = Role.Tab) { onSelect(k) }.padding(end = 28.dp), verticalArrangement = Arrangement.Center) {
+                Label(label, color = if (kitchen == k) Ink.Primary else Ink.Tertiary)
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.width(24.dp).height(2.dp).background(if (kitchen == k) Ink.Primary else Ink.Background))
             }
         }
     }

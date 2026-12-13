@@ -1,0 +1,76 @@
+package de.oscar.tagesplan.logic
+
+import de.oscar.tagesplan.data.DefaultPlan
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class KitchenTest {
+    private val omelett = SampleDishes.first { it.id == "omelett" }
+    private val pasta = SampleDishes.first { it.id == "pasta" }
+
+    @Test fun parse() {
+        assertEquals(Ingredient("Nudeln", 250.0, "g"), parseIngredient("250 g Nudeln"))
+        assertEquals(Ingredient("Eier", 3.0), parseIngredient(" 3  Eier "))
+        assertEquals(Ingredient("Milch", 0.5, "l"), parseIngredient("0,5 l Milch"))
+        assertEquals(Ingredient("Milch"), parseIngredient("Milch"))
+        assertNull(parseIngredient("  "))
+        assertEquals("250 g Nudeln", formatIngredient(parseIngredient("250 g Nudeln")!!))
+    }
+
+    @Test fun cookReady() {
+        val pantry = listOf(Ingredient("eier", 6.0), Ingredient("Milch"), Ingredient("Käse", 200.0, "g"))
+        assertTrue(isReady(omelett, pantry))
+        assertFalse(isReady(omelett, pantry.drop(1)))
+    }
+
+    @Test fun missingAmounts() {
+        val pantry = listOf(Ingredient("Eier", 2.0), Ingredient("Milch"))
+        assertEquals(listOf(Ingredient("Eier", 1.0), Ingredient("Käse")), missingFor(omelett, pantry))
+        // andere Einheit: nicht umgerechnet, gilt als vorhanden
+        assertEquals(emptyList<Ingredient>(), missingFor(pasta, listOf(Ingredient("Nudeln", 1.0, "kg"), Ingredient("Tomaten", 1.0, "Dose"), Ingredient("Zwiebel", 2.0), Ingredient("Olivenöl"))))
+    }
+
+    @Test fun shoppingFillsUpToThreshold() {
+        val pantry = listOf(Ingredient("Eier", 3.0), Ingredient("Milch"), Ingredient("Käse"))
+        // Omelett kochbereit, Schwelle 2 → das Gericht mit den wenigsten fehlenden Zutaten kommt dazu (Reis: 3, Pasta: 4)
+        val list = shoppingList(SampleDishes, pantry, 2)
+        assertEquals(listOf("Reis", "Gemüse", "Sojasauce"), list.map { it.name })
+        assertEquals(emptyList<Ingredient>(), shoppingList(SampleDishes, pantry, 1))
+        // Gericht für heute Abend kommt immer drauf
+        assertEquals(4, shoppingList(SampleDishes, pantry, 1, dinner = pasta).size)
+    }
+
+    @Test fun checkedItemsMoveToPantry() {
+        val pantry = listOf(Ingredient("Eier", 1.0))
+        val list = shoppingList(listOf(omelett), pantry, 1)
+        val after = addToPantry(pantry, list)
+        assertTrue(isReady(omelett, after))
+        assertEquals(Ingredient("Eier", 3.0), after.first())
+        assertEquals(emptyList<Ingredient>(), shoppingList(listOf(omelett), after, 1))
+        assertFalse(isReady(omelett, usedUp(after, "EIER")))
+    }
+
+    @Test fun dinnerOnlyForItsDay() {
+        val day = LocalDate.of(2026, 12, 13)
+        val choice = DinnerChoice("pasta", day)
+        assertEquals(pasta, dinnerOn(choice, SampleDishes, day))
+        assertNull(dinnerOn(choice, SampleDishes, day.plusDays(1)))
+        assertNull(dinnerOn(DinnerChoice("weg", day), SampleDishes, day))
+        assertEquals("Heute: Pasta mit Tomatensauce · 20 Min Kochzeit", dinnerHint(pasta))
+    }
+
+    @Test fun cookBlockInDefaultPlan() {
+        assertEquals(listOf("Kochen und Abendessen"), DefaultPlan.filter(::isCookBlock).map { it.title })
+    }
+
+    @Test fun codecRoundTrip() {
+        assertEquals(SampleDishes, decodeDishes(encodeDishes(SampleDishes)))
+        val pantry = listOf(Ingredient("Nudeln", 250.0, "g"), Ingredient("Milch"))
+        assertEquals(pantry, decodePantry(encodePantry(pantry)))
+        assertNull(decodeDishes("kaputt"))
+    }
+}

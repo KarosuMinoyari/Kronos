@@ -34,6 +34,7 @@ import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.logic.DaySegment
 import de.oscar.tagesplan.logic.daySegments
 import de.oscar.tagesplan.logic.formatClock
+import de.oscar.tagesplan.logic.isCookBlock
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
 import java.time.LocalDateTime
@@ -45,7 +46,7 @@ private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GE
 
 /** Der heutige Tag als Zeitleiste; Höhe der Zeilen folgt der Dauer der Blöcke. „Bearbeiten“ öffnet den Baukasten. */
 @Composable
-fun CalendarScreen(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>) -> Unit) {
+fun CalendarScreen(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>) -> Unit, cookHint: String? = null) {
     var building by rememberSaveable { mutableStateOf(false) }
     if (building) {
         PlanBuilder(now, plan, onPlanChange, onDone = { building = false })
@@ -76,13 +77,13 @@ fun CalendarScreen(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (Lis
                 i == currentIndex -> (nowSec - s.startSec).toFloat() / (s.endSec - s.startSec)
                 else -> 0f
             }
-            TimelineRow(s, fill, current = i == currentIndex, past = i < currentIndex)
+            TimelineRow(s, fill, current = i == currentIndex, past = i < currentIndex, cookHint = cookHint?.takeIf { isCookBlock(s.block) })
         }
     }
 }
 
 @Composable
-private fun TimelineRow(s: DaySegment, fill: Float, current: Boolean, past: Boolean) {
+private fun TimelineRow(s: DaySegment, fill: Float, current: Boolean, past: Boolean, cookHint: String? = null) {
     val hours = (s.endSec - s.startSec) / 3600f
     val color = s.block.color
     Row(Modifier.fillMaxWidth().height(maxOf(60f, 52f + hours * 22f).dp)) {
@@ -107,6 +108,7 @@ private fun TimelineRow(s: DaySegment, fill: Float, current: Boolean, past: Bool
         Column(Modifier.padding(bottom = 16.dp)) {
             Text(s.block.title, style = Type.RowTitle, color = if (current) Ink.Primary else if (past) Ink.Tertiary else Ink.Secondary)
             s.block.hint?.let { Text(it, style = Type.RowHint, color = Ink.Tertiary) }
+            cookHint?.let { Text(it, style = Type.RowHint, color = if (past) Ink.Tertiary else s.block.color) }
         }
     }
 }
