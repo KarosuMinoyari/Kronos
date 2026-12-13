@@ -2,6 +2,12 @@ package de.oscar.tagesplan.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,9 +43,14 @@ import java.util.Locale
 
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
 
-/** Der heutige Tag als Zeitleiste; Höhe der Zeilen folgt der Dauer der Blöcke. */
+/** Der heutige Tag als Zeitleiste; Höhe der Zeilen folgt der Dauer der Blöcke. „Bearbeiten“ öffnet den Baukasten. */
 @Composable
-fun CalendarScreen(now: LocalDateTime, plan: List<PlanBlock>) {
+fun CalendarScreen(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>) -> Unit) {
+    var building by rememberSaveable { mutableStateOf(false) }
+    if (building) {
+        PlanBuilder(now, plan, onPlanChange, onDone = { building = false })
+        return
+    }
     val segments = daySegments(plan)
     val nowSec = now.toLocalTime().toSecondOfDay()
     val currentIndex = segments.indexOfFirst { nowSec < it.endSec }
@@ -48,7 +59,13 @@ fun CalendarScreen(now: LocalDateTime, plan: List<PlanBlock>) {
 
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 32.dp)) {
         item {
-            Label("Heute")
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Label("Heute")
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.heightIn(min = 48.dp).clickable { building = true }.padding(start = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                    Label("Bearbeiten", color = Ink.Secondary)
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Text(now.format(DATE_FORMAT), style = Type.NextTitle, color = Ink.Primary)
             Spacer(Modifier.height(32.dp))

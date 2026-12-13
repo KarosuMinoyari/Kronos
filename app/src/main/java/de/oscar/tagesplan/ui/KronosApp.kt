@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.data.QuestStore
 import de.oscar.tagesplan.data.ShopCategory
@@ -68,6 +69,12 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
     var plan by remember { mutableStateOf(planStore.load()) }
     var shop by remember { mutableStateOf(start.first) }
     var preview by remember { mutableStateOf<ShopItem?>(null) }
+    // Eine Stelle für alle Planänderungen (Baukasten, Editor in Optionen): speichern, Karte und Benachrichtigung sofort neu. null = Standard.
+    val changePlan: (List<PlanBlock>?) -> Unit = { changed ->
+        if (changed == null) planStore.reset() else planStore.save(changed)
+        plan = planStore.load()
+        LockCardService.refresh(context)
+    }
     val accent = planStatusAt(now.toLocalTime(), plan).current.color
 
     Box(Modifier.fillMaxSize()) {
@@ -75,7 +82,7 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
             Box(Modifier.weight(1f)) {
                 when (tab) {
                     Tab.Heute -> StartScreen(now.toLocalTime(), plan)
-                    Tab.Kalender -> CalendarScreen(now, plan)
+                    Tab.Kalender -> CalendarScreen(now, plan, onPlanChange = changePlan)
                     Tab.Quests -> QuestsScreen(quests.points, quests.doneOn(now.toLocalDate())) { quest ->
                         // Datum frisch holen: die Uhr steht still, solange die App im Hintergrund war.
                         quests = quests.toggle(quest, LocalDateTime.now().toLocalDate())
@@ -92,11 +99,7 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                     Tab.Optionen -> SettingsScreen(
                         active = active,
                         plan = plan,
-                        onPlanChange = { changed ->
-                            if (changed == null) planStore.reset() else planStore.save(changed)
-                            plan = planStore.load()
-                            LockCardService.refresh(context)
-                        },
+                        onPlanChange = changePlan,
                         points = quests.points,
                         shop = shop,
                         onShopChange = {

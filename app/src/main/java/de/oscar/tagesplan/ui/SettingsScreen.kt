@@ -371,7 +371,7 @@ private fun PlanRow(block: PlanBlock, onClick: () -> Unit) {
 
 /** Aufgeklappter Editor für einen Block. [onSave] gibt einen Fehlertext zurück oder null. */
 @Composable
-private fun BlockEditor(
+internal fun BlockEditor(
     initial: PlanBlock,
     canDelete: Boolean,
     onSave: (PlanBlock) -> String?,

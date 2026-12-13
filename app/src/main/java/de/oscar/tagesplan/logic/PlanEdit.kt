@@ -1,0 +1,102 @@
+package de.oscar.tagesplan.logic
+
+import de.oscar.tagesplan.data.PlanBlock
+import java.time.LocalTime
+import kotlin.math.roundToInt
+
+/*
+ * Bearbeiten im Baukasten. Der Plan speichert nur Startzeiten; jeder Block läuft bis zum nächsten.
+ * Dadurch ist er immer lückenlos und überlappungsfrei. Alle Funktionen arbeiten in Minuten seit Mitternacht
+ * (rund um Mitternacht), erwarten Indizes im nach Startzeit sortierten Plan und liefern einen sortierten Plan.
+ */
+
+const val DAY_MINUTES = 24 * 60
+const val SNAP_MINUTES = 5
+/** Kein Block wird beim Ziehen kürzer als das. */
+const val MIN_BLOCK_MINUTES = 5
+
+sealed interface EditResult {
+    data class Ok(val plan: List<PlanBlock>) : EditResult
+    data class Rejected(val reason: String) : EditResult
+}
+
+fun minuteOf(t: LocalTime) = t.hour * 60 + t.minute
+fun timeOf(minute: Int): LocalTime = LocalTime.of(0, 0).plusMinutes(Math.floorMod(minute, DAY_MINUTES).toLong())
+
+/** Auf 5 Minuten gerundet und in den Tag gefaltet. */
+fun snapMinute(minute: Float): Int = Math.floorMod((minute / SNAP_MINUTES).roundToInt() * SNAP_MINUTES, DAY_MINUTES)
+
+/** Abstand von [from] bis [to] vorwärts um den Tag, 1..1440 (gleich = ganzer Tag). */
+private fun span(from: Int, to: Int) = Math.floorMod(to - from, DAY_MINUTES).let { if (it == 0) DAY_MINUTES else it }
+
+/** Kürzeste Verschiebung von [from] nach [to], -720..719. */
+private fun signedDelta(from: Int, to: Int) = Math.floorMod(to - from + DAY_MINUTES / 2, DAY_MINUTES) - DAY_MINUTES / 2
+
+private fun List<PlanBlock>.starts() = map { minuteOf(it.start) }
+
+private fun List<PlanBlock>.moveStart(i: Int, delta: Int) =
+    mapIndexed { j, b -> if (j == i) b.copy(start = timeOf(minuteOf(b.start) + delta)) else b }
+
+/**
+ * Grenze vor Block [index] (= sein Start, = Ende des vorigen) nach [toMinute] ziehen.
+ * Wird so begrenzt, dass beide Nachbarn mindestens [MIN_BLOCK_MINUTES] behalten. Immer gültig.
+ */
+fun resizeBoundary(plan: List<PlanBlock>, index: Int, toMinute: Int): List<PlanBlock> {
+    val blocks = plan.sortedBy { it.start }
+    val n = blocks.size
+    if (n < 2) return blocks
+    val s = blocks.starts()
+    val prevLen = span(s[(index - 1 + n) % n], s[index])
+    val ownLen = span(s[index], s[(index + 1) % n])
+    val delta = signedDelta(s[index], toMinute).coerceIn(MIN_BLOCK_MINUTES - prevLen, ownLen - MIN_BLOCK_MINUTES)
+    return blocks.moveStart(index, delta).sortedBy { it.start }
+}
+
+/**
+ * Neuen Block [template] um [atMinute] mit [minutes] Länge einsetzen.
+ * Er teilt den Block, in den er fällt: danach geht dieser weiter. Reicht der Platz bis zum nächsten Block nicht,
+ * endet der neue Block dort (nichts wird überschrieben). Abgelehnt, wenn um [atMinute] schon ein Block beginnt.
+ */
+fun placeBlock(plan: List<PlanBlock>, template: PlanBlock, atMinute: Int, minutes: Int): EditResult {
+    val blocks = plan.sortedBy { it.start }
+    val at = Math.floorMod(atMinute, DAY_MINUTES)
+    val s = blocks.starts()
+    if (at in s) return EditResult.Rejected("Um ${formatClock(timeOf(at))} beginnt schon ein Block. Etwas daneben ablegen.")
+    val new = template.copy(start = timeOf(at))
+    if (blocks.isEmpty()) return EditResult.Ok(listOf(new))
+    val active = s.indexOfLast { it <= at }.let { if (it == -1) blocks.lastIndex else it }
+    val room = span(at, s[(active + 1) % blocks.size])
+    val len = minutes.coerceAtLeast(MIN_BLOCK_MINUTES)
+    val rest = if (len < room) listOf(blocks[active].copy(start = timeOf(at + len))) else emptyList()
+    return EditResult.Ok((blocks + new + rest).sortedBy { it.start })
+}
+
+/** Block [index] löschen; der vorige Block füllt seine Zeit. Der letzte Block bleibt. */
+fun removeBlock(plan: List<PlanBlock>, index: Int): EditResult {
+    val blocks = plan.sortedBy { it.start }
+    if (blocks.size <= 1) return EditResult.Rejected("Der letzte Block bleibt. Der Plan braucht mindestens einen.")
+    return EditResult.Ok(blocks.filterIndexed { j, _ -> j != index })
+}
+
+/**
+ * Block [index] so verschieben, dass er um [toMinute] beginnt.
+ * Bleibt er zwischen seinen Nachbarn (beide behalten mindestens [MIN_BLOCK_MINUTES]), wandern Anfang und Ende mit
+ * und die Nachbarn werden länger oder kürzer. Sonst springt er: Er wird herausgenommen (der vorige Block füllt die
+ * Lücke) und mit seiner Länge an der neuen Stelle eingesetzt wie mit [placeBlock].
+ */
+fun moveBlock(plan: List<PlanBlock>, index: Int, toMinute: Int): EditResult {
+    val blocks = plan.sortedBy { it.start }
+    val n = blocks.size
+    val s = blocks.starts()
+    val delta = signedDelta(s[index], toMinute)
+    if (delta == 0) return EditResult.Ok(blocks)
+    if (n == 1) return EditResult.Ok(blocks.moveStart(0, delta))
+    val next = (index + 1) % n
+    val fitsBetweenNeighbours = n == 2 || (
+        span(s[(index - 1 + n) % n], s[index]) + delta >= MIN_BLOCK_MINUTES &&
+            span(s[next], s[(index + 2) % n]) - delta >= MIN_BLOCK_MINUTES
+        )
+    if (fitsBetweenNeighbours) return EditResult.Ok(blocks.moveStart(index, delta).moveStart(next, delta).sortedBy { it.start })
+    val length = span(s[index], s[next])
+    return placeBlock(blocks.filterIndexed { j, _ -> j != index }, blocks[index], toMinute, length)
+}
