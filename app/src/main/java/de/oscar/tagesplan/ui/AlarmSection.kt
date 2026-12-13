@@ -1,7 +1,15 @@
 package de.oscar.tagesplan.ui
 
 import android.Manifest
+import android.app.Activity
 import android.app.NotificationManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.os.Handler
+import android.os.Looper
+import android.provider.OpenableColumns
+import de.oscar.tagesplan.logic.effectiveTone
+import de.oscar.tagesplan.logic.storedTone
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -81,6 +89,57 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
         } ?: "–",
         valueColor = if (next != null) Ink.Primary else Ink.Tertiary,
     )
+    var tone by remember { mutableStateOf(store.tone) }
+    var toneName by remember { mutableStateOf(store.toneName) }
+    val toneOk = remember(tone, active, recheck) { effectiveTone(tone) { canRead(context, it) } != null }
+    val choose = { uri: String?, name: String? ->
+        // Alte Leseberechtigung einer eigenen Datei freigeben (bei Systemtönen gibt es keine: Fehler egal).
+        tone?.takeIf { it != uri }?.let { old -> runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+        tone = uri; toneName = name
+        store.tone = uri; store.toneName = name
+    }
+    val pickSystem = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        @Suppress("DEPRECATION")
+        val picked = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        val saved = storedTone(picked?.toString(), Settings.System.DEFAULT_ALARM_ALERT_URI.toString())
+        choose(saved, saved?.let { runCatching { RingtoneManager.getRingtone(context, Uri.parse(it))?.getTitle(context) }.getOrNull() })
+    }
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        // Dauerhaft lesbar machen, sonst darf der Wecker die Datei nach einem Neustart nicht mehr öffnen.
+        runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        choose(uri.toString(), displayName(context, uri))
+        previewTone(context, uri)
+    }
+    SettingRow(
+        label = "Weckton",
+        hint = when {
+            tone == null -> "Standard-Weckton des Handys. Antippen: Alarmtöne des Handys, Tippen spielt kurz vor."
+            !toneOk -> "„${toneName ?: "Gewählter Ton"}“ ist nicht mehr verfügbar: es klingelt der Standard-Weckton. Antippen zum Ändern."
+            else -> "„${toneName ?: "Eigener Ton"}“. Antippen: Alarmtöne des Handys, Tippen spielt kurz vor."
+        },
+        value = if (tone == null || !toneOk) "STANDARD" else "EIGEN",
+        valueColor = if (tone != null && !toneOk) BlockColors.Red else Ink.Secondary,
+        modifier = Modifier.clickable {
+            pickSystem.launch(
+                Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Weckton")
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, Settings.System.DEFAULT_ALARM_ALERT_URI)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, tone?.let(Uri::parse) ?: Settings.System.DEFAULT_ALARM_ALERT_URI),
+            )
+        },
+    )
+    SettingRow(
+        label = "Eigene Audiodatei",
+        hint = "Musik oder Aufnahme vom Handy als Weckton. Wird nach der Auswahl kurz vorgespielt.",
+        value = "WÄHLEN",
+        valueColor = Ink.Secondary,
+        modifier = Modifier.clickable { pickFile.launch(arrayOf("audio/*")) },
+    )
     SettingRow(
         label = "Probe-Wecker in 1 Minute",
         hint = "Testet Ton, Vollbild und Sperrbildschirm. Bildschirm ausschalten und warten. Ohne Punkte, ohne Wiederholung.",
@@ -117,6 +176,21 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
         valueColor = Ink.Secondary,
         modifier = Modifier.clickable(onClick = appInfo),
     )
+}
+
+private fun canRead(context: Context, uri: String) =
+    runCatching { context.contentResolver.openAssetFileDescriptor(Uri.parse(uri), "r")?.use { true } ?: false }.getOrDefault(false)
+
+private fun displayName(context: Context, uri: Uri): String? = runCatching {
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+}.getOrNull()
+
+/** Eigene Datei nach der Auswahl 4 Sekunden über den Wecker-Kanal vorspielen (Systemtöne spielt die Auswahl selbst vor). */
+private fun previewTone(context: Context, uri: Uri) {
+    val ringtone = RingtoneManager.getRingtone(context, uri) ?: return
+    ringtone.audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
+    runCatching { ringtone.play() }
+    Handler(Looper.getMainLooper()).postDelayed({ ringtone.stop() }, 4000)
 }
 
 @Composable

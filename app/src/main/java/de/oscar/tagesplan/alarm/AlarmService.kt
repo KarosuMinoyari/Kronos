@@ -24,6 +24,8 @@ import de.oscar.tagesplan.R
 import de.oscar.tagesplan.data.QuestStore
 import de.oscar.tagesplan.logic.RING_MINUTES
 import de.oscar.tagesplan.logic.breakfastDone
+import de.oscar.tagesplan.logic.toneCandidates
+import android.net.Uri
 import de.oscar.tagesplan.logic.wakeBlock
 import de.oscar.tagesplan.data.PlanStore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,20 +97,31 @@ class AlarmService : Service() {
     }
 
     private fun startSound() {
-        val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-        player = runCatching {
-            MediaPlayer().apply {
-                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                setDataSource(this@AlarmService, uri)
-                setWakeMode(this@AlarmService, PowerManager.PARTIAL_WAKE_LOCK)
-                isLooping = true
-                setVolume(RAMP_START, RAMP_START)
-                prepare()
-                start()
-            }
-        }.onFailure { Log.w("Kronos", "Wecker-Ton nicht abspielbar, nur Vibration", it) }.getOrNull()
+        // Gewählter Ton zuerst; ist er weg oder kaputt, der Standard-Weckton.
+        val candidates = toneCandidates(
+            AlarmStore(this).tone,
+            listOf(
+                RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)?.toString(),
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)?.toString(),
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)?.toString(),
+            ),
+        )
+        player = candidates.firstNotNullOfOrNull { uri ->
+            runCatching {
+                MediaPlayer().apply {
+                    runCatching {
+                        setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                        setDataSource(this@AlarmService, Uri.parse(uri))
+                        setWakeMode(this@AlarmService, PowerManager.PARTIAL_WAKE_LOCK)
+                        isLooping = true
+                        setVolume(RAMP_START, RAMP_START)
+                        prepare()
+                        start()
+                    }.onFailure { release(); throw it }
+                }
+            }.onFailure { Log.w("Kronos", "Wecker-Ton $uri nicht abspielbar", it) }.getOrNull()
+        }
+        if (player == null) Log.w("Kronos", "Kein Wecker-Ton abspielbar, nur Vibration")
         handler.post(ramp)
     }
 

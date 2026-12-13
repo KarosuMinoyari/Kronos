@@ -23,6 +23,10 @@ class AlarmStore(context: Context) {
         get() = prefs.getBoolean("enabled", false)
         set(v) = prefs.edit().putBoolean("enabled", v).apply()
 
+    /** Gewählter Weckton als URI (null = Standard-Weckton des Handys) und sein Name für die Anzeige. */
+    var tone: String? get() = prefs.getString("tone", null); set(v) = put("tone", v)
+    var toneName: String? get() = prefs.getString("toneName", null); set(v) = put("toneName", v)
+
     /** Weckzeit des laufenden Morgens (für Aufsteh-Punkte und Grenze der Wiederholungen). */
     var morning: LocalDateTime? get() = time("morning"); set(v) = put("morning", v)
     var repeatAt: LocalDateTime? get() = time("repeatAt"); set(v) = put("repeatAt", v)
