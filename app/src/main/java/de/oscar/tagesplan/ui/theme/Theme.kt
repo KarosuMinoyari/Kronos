@@ -40,14 +40,17 @@ private fun grotesk(weight: Int) = Font(
 
 private val Grotesk = FontFamily(grotesk(300), grotesk(400), grotesk(500))
 
-/** Feste Schrifthierarchie des Startbildschirms. */
+/** Feste Schrifthierarchie der App. */
 object Type {
-    val Title = TextStyle(fontFamily = Serif, fontSize = 92.sp, lineHeight = 0.98.em, letterSpacing = (-0.01).em)
-    val Hint = TextStyle(fontFamily = Serif, fontStyle = FontStyle.Italic, fontSize = 22.sp, lineHeight = 1.25.em)
+    // 64sp: "Aufstehen" passt auf schmalen Handys noch in eine Zeile.
+    val Title = TextStyle(fontFamily = Serif, fontSize = 64.sp, lineHeight = 0.98.em, letterSpacing = (-0.01).em)
+    val Hint = TextStyle(fontFamily = Serif, fontStyle = FontStyle.Italic, fontSize = 20.sp, lineHeight = 1.25.em)
     val NextTitle = TextStyle(fontFamily = Serif, fontSize = 34.sp, lineHeight = 1.05.em)
+    val RowTitle = TextStyle(fontFamily = Serif, fontSize = 24.sp, lineHeight = 1.1.em)
+    val RowHint = TextStyle(fontFamily = Serif, fontStyle = FontStyle.Italic, fontSize = 15.sp, lineHeight = 1.25.em)
 
     /** Zahlen mit festen Ziffernbreiten, damit nichts springt. */
-    val Countdown = TextStyle(fontFamily = Grotesk, fontWeight = FontWeight(300), fontSize = 64.sp, fontFeatureSettings = "tnum", letterSpacing = (-0.02).em)
+    val Countdown = TextStyle(fontFamily = Grotesk, fontWeight = FontWeight(300), fontSize = 48.sp, fontFeatureSettings = "tnum", letterSpacing = (-0.02).em)
     val Clock = TextStyle(fontFamily = Grotesk, fontWeight = FontWeight.Normal, fontSize = 15.sp, fontFeatureSettings = "tnum")
     val Label = TextStyle(fontFamily = Grotesk, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.22.em)
     val Unit = TextStyle(fontFamily = Grotesk, fontWeight = FontWeight.Normal, fontSize = 17.sp)

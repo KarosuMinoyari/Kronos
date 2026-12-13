@@ -7,7 +7,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import de.oscar.tagesplan.ui.StartScreen
+import de.oscar.tagesplan.data.QuestStore
+import de.oscar.tagesplan.ui.KronosApp
 import de.oscar.tagesplan.ui.theme.TagesplanTheme
 
 class MainActivity : ComponentActivity() {
@@ -18,9 +19,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val store = QuestStore(this)
         setContent {
             TagesplanTheme {
-                StartScreen(active = shown)
+                KronosApp(active = shown, store = store)
             }
         }
     }

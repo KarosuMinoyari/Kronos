@@ -24,29 +24,39 @@
 **Design:** Minimalistisch, sauber, anpassbar, aber mit echter Gestaltungsarbeit, kein Material-Standardlook. Immer dunkel. Fast schwarzer Grund (`Ink`), warme Neutraltöne, gedämpfte Blockfarben gleicher Helligkeit. Schriften: Instrument Serif (Blocknamen, Hinweise kursiv) und Space Grotesk (Zahlen mit festen Ziffernbreiten, Labels). Lizenzen (OFL) in `licenses/`.
 
 **Aufbau** (`app/src/main/java/de/oscar/tagesplan/`):
-- `MainActivity.kt`: Einstieg; Minutentakt läuft nur, solange die App sichtbar ist.
-- `ui/StartScreen.kt`: Startbildschirm (Karte „Jetzt“, Restzeit, ablaufende Leiste, „Danach“).
+- `MainActivity.kt`: Einstieg; Uhr läuft nur, solange die App sichtbar ist.
+- `ui/KronosApp.kt`: Rahmen mit Navigation unten (Heute, Kalender, Shop), gemeinsamer Minutentakt, Quest-Zustand.
+- `ui/StartScreen.kt`: Heute (Block, Hinweis, Leiste in Blockfarbe, Restzeit, Danach, Tagesband 00–24).
+- `ui/CalendarScreen.kt`: Zeitleiste des Tages; Zeilenhöhe folgt der Dauer.
+- `ui/ShopScreen.kt`: Punktestand und Extra-Quests zum Abhaken.
 - `ui/theme/Theme.kt`: Farben (`Ink`), Schrifthierarchie (`Type`), `TagesplanTheme`.
-- `data/PlanBlock.kt`: Block = Titel, Startzeit, optionaler Hinweis, Farbe. Läuft bis zum nächsten Block.
-- `data/DefaultPlan.kt`: Standard-Tagesplan und Blockfarben.
+- `data/PlanBlock.kt`, `data/DefaultPlan.kt`: Block-Modell, Standard-Tagesplan, Blockfarben.
+- `data/Quests.kt`: Liste der Extra-Quests (ID nie ändern, sie wird gespeichert).
+- `data/QuestStore.kt`: speichert Punkte und erledigte Quests (SharedPreferences, lokal).
 - `logic/PlanStatus.kt`: aktueller/nächster Block, Restzeit, Fortschritt, Tagessegmente, Formatierung.
-- Tests: `app/src/test/.../logic/PlanStatusTest.kt`. Schriften: `app/src/main/res/font/`.
+- `logic/QuestState.kt`: Punkte, Abhaken/Rücknahme, Tageswechsel.
+- Tests: `app/src/test/.../logic/`. Schriften: `app/src/main/res/font/`.
 
 **Standard-Tagesplan** (jeden Tag gleich):
 05:00 Aufstehen und Licht an · 06:00 Daily Rewards (Petit Planet, max. 15 Min) · 06:15 Lernen · 09:00 Uni (bis 13:00) · 13:00 Mensa · 13:30 Nap (20 Min, Wecker) · 13:50 Lernen · 18:00 Discord und frei · 20:00 Licht dimmen · 21:30 Handy weg · 22:00 Schlafen (bis 05:00)
 
 **Fertig:**
-- Aktueller Block, Restzeit (auf Minuten aufgerundet), senkrechte Leiste, die von oben nach unten abläuft, nächster Block mit Startzeit.
+- Navigation unten: Heute, Kalender, Shop (Textlabels, feiner Strich für aktiv).
+- Heute im eigenen Design: Blockname groß in Serif, Hinweis kursiv, Leiste in Blockfarbe, die von oben abläuft, Restzeit, nächster Block, Tagesband mit Jetzt-Strich.
+- Kalender: heutiges Datum, Zeitleiste aller Blöcke mit Uhrzeiten; Vergangenes gedimmt, aktueller Block hervorgehoben und anteilig gefüllt, scrollt zum aktuellen Block.
+- Shop: Punktestand (Währung „P“), 6 Extra-Quests (Gym 30, Liegestütze 10, Spaziergang 10, Kapitel lesen 10, Aufräumen 15, Kalt duschen 5). Einmal pro Tag abhakbar, nochmal tippen nimmt zurück, am neuen Tag wieder offen. Punkte bleiben gespeichert.
 - Aktualisierung genau zum Minutenwechsel, nur bei sichtbarer App.
 - Plan über Mitternacht, Prüfung auf doppelte Startzeiten, Unit-Tests.
 - APK-Build und Release über GitHub Actions.
 
 **Geplante Ideen** (nur auf Wunsch bauen):
 - Sperrbildschirm-Karte mit Sanduhr-Leiste.
-- Termin-Import.
+- Termin-Import (Termine sollen dann auch im Kalender erscheinen).
 - Einkaufsliste.
 - Hintergrundbilder zum Auswählen, mit Effekten.
+- Shop erweitern: Hintergründe oder Farben mit Punkten freischalten.
 
 **Offene Punkte:**
-- Neues Design ist vorbereitet, aber noch nicht im Startbildschirm: `StartScreen` nutzt noch Standard-Material-Stile statt `Type`/`Ink`, und Blockfarben, Hinweise (`hint`) und `daySegments` werden noch nicht angezeigt.
-- Plan ist fest im Code; Bearbeiten in der App gibt es noch nicht.
+- Kalender zeigt nur Blöcke, noch keine Termine (es gibt noch kein Termin-Modell).
+- Plan und Quests sind fest im Code; Bearbeiten in der App gibt es noch nicht.
+- Noch nicht auf einem echten Handy geprüft: Layout bei kleinen Bildschirmen und sehr langen Blocknamen.
