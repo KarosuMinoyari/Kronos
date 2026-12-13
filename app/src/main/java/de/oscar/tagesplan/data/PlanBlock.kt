@@ -12,5 +12,5 @@ data class PlanBlock(
     val title: String,
     val start: LocalTime,
     val hint: String? = null,
-    val color: Color = Color(0xFF9A958E),
+    val color: Color = Color(0xFF8A93A3),
 )

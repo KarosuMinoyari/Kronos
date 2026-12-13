@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import de.oscar.tagesplan.data.DefaultPlan
+import de.oscar.tagesplan.data.PlanBlock
+import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.planStatusAt
 import de.oscar.tagesplan.ui.DrainingBar
@@ -72,6 +74,7 @@ private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GE
 /** Karte über dem Sperrbildschirm. Entsperrt der Nutzer, schließt sie sich von selbst. */
 class LockCardActivity : ComponentActivity() {
     private var shown by mutableStateOf(false)
+    private var plan by mutableStateOf(DefaultPlan)
 
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = finish()
@@ -89,13 +92,14 @@ class LockCardActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
         setContent {
             TagesplanTheme {
-                LockCard(rememberNow(shown), onDismiss = ::finish)
+                LockCard(rememberNow(shown), plan, onDismiss = ::finish)
             }
         }
     }
 
     override fun onStart() {
         super.onStart()
+        plan = PlanStore(this).load()
         shown = true
     }
 
@@ -111,8 +115,8 @@ class LockCardActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LockCard(now: LocalDateTime, onDismiss: () -> Unit) {
-    val status = planStatusAt(now.toLocalTime(), DefaultPlan)
+private fun LockCard(now: LocalDateTime, plan: List<PlanBlock>, onDismiss: () -> Unit) {
+    val status = planStatusAt(now.toLocalTime(), plan)
     val block = status.current
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(0f) }
@@ -128,8 +132,8 @@ private fun LockCard(now: LocalDateTime, onDismiss: () -> Unit) {
 
         // Uhrzeit oben links, wie ein eigener Sperrbildschirm.
         Column(Modifier.align(Alignment.TopStart).padding(horizontal = 8.dp)) {
-            Text(formatClock(now.toLocalTime()), style = Type.Countdown.copy(fontSize = 72.sp), color = Ink.Primary)
-            Text(now.format(DATE_FORMAT), style = Type.Hint, color = Ink.Secondary)
+            Text(formatClock(now.toLocalTime()), style = Type.Countdown.copy(fontSize = 76.sp), color = Ink.Primary)
+            Label(now.format(DATE_FORMAT), color = Ink.Secondary)
         }
 
         Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -151,28 +155,26 @@ private fun LockCard(now: LocalDateTime, onDismiss: () -> Unit) {
                         },
                     )
                     .semantics { customActions = listOf(CustomAccessibilityAction("Schließen") { onDismiss(); true }) }
-                    .background(Ink.Background.copy(alpha = 0.94f), RoundedCornerShape(32.dp))
-                    .border(1.dp, Ink.Hairline, RoundedCornerShape(32.dp))
-                    .height(IntrinsicSize.Min)
-                    .padding(28.dp),
+                    .background(Ink.Background.copy(alpha = 0.95f), RoundedCornerShape(24.dp))
+                    .border(1.dp, Ink.Hairline, RoundedCornerShape(24.dp))
+                    .height(IntrinsicSize.Min),
             ) {
-                // Sanduhr: Restzeit des Blocks in seiner Farbe, läuft von oben nach unten ab.
-                DrainingBar(1f - status.progress, block.color, Modifier.width(4.dp).fillMaxHeight())
-                Spacer(Modifier.width(22.dp))
-                Column {
-                    Row {
+                // Sanduhr am linken Rand der Karte: Restzeit in Blockfarbe, läuft von oben nach unten ab.
+                DrainingBar(1f - status.progress, block.color, Modifier.padding(start = 14.dp, top = 22.dp, bottom = 22.dp).width(6.dp).fillMaxHeight())
+                Column(Modifier.padding(start = 20.dp, end = 26.dp, top = 26.dp, bottom = 26.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Label("Jetzt")
                         Spacer(Modifier.weight(1f))
                         Text("seit ${formatClock(block.start)}", style = Type.Clock, color = Ink.Tertiary)
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Text(block.title, style = Type.Title.copy(fontSize = 56.sp), color = Ink.Primary)
-                    Spacer(Modifier.height(16.dp))
-                    Text(countdown(status.remaining), style = Type.Countdown, color = Ink.Primary)
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text(block.title, style = Type.Title.copy(fontSize = 46.sp), color = Ink.Primary)
+                    Spacer(Modifier.height(18.dp))
+                    Text(countdown(status.remaining), style = Type.Countdown, color = block.color)
+                    Spacer(Modifier.height(26.dp))
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
                     Spacer(Modifier.height(18.dp))
-                    Row {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Label("Danach")
                         Spacer(Modifier.weight(1f))
                         Text(formatClock(status.next.start), style = Type.Clock, color = Ink.Secondary)

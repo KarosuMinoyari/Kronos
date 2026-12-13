@@ -9,6 +9,7 @@
 
 - Kein Gradle-Wrapper im Repo. Lokal: Android SDK unter `%LOCALAPPDATA%\Android\Sdk` (ANDROID_HOME), Gradle unter `%LOCALAPPDATA%\gradle\gradle-8.14.3\bin\gradle.bat`. Bauen und testen: `gradle.bat assembleDebug testDebugUnitTest`.
 - GitHub Actions (`.github/workflows/build.yml`, Gradle 8.14.3) baut bei jedem Push das Artifact `tagesplan-debug`, auf `main` zusätzlich das Release `latest`.
+- Signatur: fester Debug-Schlüssel `app/debug.keystore` (im Repo, Passwort `android`), damit Updates ohne Deinstallation gehen. Nicht ersetzen, sonst muss Oscar neu installieren.
 
 ## Git
 
@@ -21,38 +22,42 @@
 
 **Zweck:** Android-Tagesplaner, der zeigt, was gerade dran ist, wie lange noch, und was danach kommt. Komplett lokal, keine KI, kein Server, keine Kosten.
 
-**Design:** Minimalistisch, sauber, anpassbar, aber mit echter Gestaltungsarbeit, kein Material-Standardlook. Immer dunkel. Fast schwarzer Grund (`Ink`), warme Neutraltöne, gedämpfte Blockfarben gleicher Helligkeit. Schriften: Instrument Serif (Blocknamen, Hinweise kursiv) und Space Grotesk (Zahlen mit festen Ziffernbreiten, Labels). Lizenzen (OFL) in `licenses/`.
+**Design:** Kühl und technisch, minimalistisch, aber mit echter Gestaltungsarbeit, kein Material-Standardlook (früherer warmer Serif-Look wurde bewusst verworfen). Immer dunkel: fast schwarzer, leicht bläulicher Grund (`Ink`), kühle Grautöne, kräftige Blockfarben (`BlockColors`, 10 Stück). Schriften: Space Grotesk (Text, Labels in Versalien) und JetBrains Mono (alle Uhrzeiten und Zahlen). Eckige Marken statt Kreise, Haarlinien. Sanduhr-Leiste: 6 dp, dunkle Spur, Rest in Blockfarbe, läuft von oben nach unten ab. Lizenzen (OFL) in `licenses/`.
 
 **Aufbau** (`app/src/main/java/de/oscar/tagesplan/`):
 - `MainActivity.kt`: Einstieg; Uhr läuft nur, solange die App sichtbar ist.
-- `ui/KronosApp.kt`: Rahmen mit Navigation unten (Heute, Kalender, Shop), gemeinsamer Minutentakt, Quest-Zustand.
-- `ui/StartScreen.kt`: Heute (Block, Hinweis, Leiste in Blockfarbe, Restzeit, Danach, Tagesband 00–24).
+- `ui/KronosApp.kt`: Rahmen, Navigation unten (Heute, Kalender, Shop, Optionen), Minutentakt (`rememberNow`), Plan- und Quest-Zustand.
+- `ui/StartScreen.kt`: Heute. Enthält auch `DrainingBar`, `countdown`, `Label`.
 - `ui/CalendarScreen.kt`: Zeitleiste des Tages; Zeilenhöhe folgt der Dauer.
-- `ui/ShopScreen.kt`: Punktestand und Extra-Quests zum Abhaken.
-- `ui/theme/Theme.kt`: Farben (`Ink`), Schrifthierarchie (`Type`), `TagesplanTheme`.
-- `data/PlanBlock.kt`, `data/DefaultPlan.kt`: Block-Modell, Standard-Tagesplan, Blockfarben.
-- `data/Quests.kt`: Liste der Extra-Quests (ID nie ändern, sie wird gespeichert).
-- `data/QuestStore.kt`: speichert Punkte und erledigte Quests (SharedPreferences, lokal).
-- `logic/PlanStatus.kt`: aktueller/nächster Block, Restzeit, Fortschritt, Tagessegmente, Formatierung.
+- `ui/ShopScreen.kt`: Punktestand und Extra-Quests.
+- `ui/SettingsScreen.kt`: Optionen (Sperrbildschirm, Erlaubnisse, Plan-Editor, Punkte zurücksetzen).
+- `ui/theme/Theme.kt`: `Ink`, `BlockColors`, `Type`, `TagesplanTheme`.
+- `data/PlanBlock.kt`, `data/DefaultPlan.kt`: Block-Modell, Standard-Tagesplan.
+- `data/PlanStore.kt`: bearbeiteter Plan (SharedPreferences); ohne Eintrag gilt `DefaultPlan`.
+- `data/Quests.kt`, `data/QuestStore.kt`: Extra-Quests (ID nie ändern) und gespeicherte Punkte.
+- `logic/PlanStatus.kt`: aktueller/nächster Block, Restzeit, Fortschritt, Tagessegmente, Formatierung, Minutentakt.
+- `logic/PlanCodec.kt`: Plan als Text speichern/laden, Prüfung (`validatePlan`), Uhrzeit-Eingabe (`parseClock`).
 - `logic/QuestState.kt`: Punkte, Abhaken/Rücknahme, Tageswechsel.
 - `lock/LockCardService.kt`: Vordergrunddienst (Benachrichtigung, öffnet Karte bei Bildschirm aus) und `BootReceiver`.
 - `lock/LockCardActivity.kt`: Karte über dem Sperrbildschirm (wegwischbar).
-- `lock/LockCardSetting.kt`: Schalter auf „Heute“ samt Erlaubnis-Abfrage.
 - Tests: `app/src/test/.../logic/`. Schriften: `app/src/main/res/font/`.
 
-**Standard-Tagesplan** (jeden Tag gleich):
+**Standard-Tagesplan** (jeden Tag gleich, in Optionen änderbar):
 05:00 Aufstehen und Licht an · 06:00 Daily Rewards (Petit Planet, max. 15 Min) · 06:15 Lernen · 09:00 Uni (bis 13:00) · 13:00 Mensa · 13:30 Nap (20 Min, Wecker) · 13:50 Lernen · 18:00 Discord und frei · 20:00 Licht dimmen · 21:30 Handy weg · 22:00 Schlafen (bis 05:00)
 
 **Fertig:**
-- Navigation unten: Heute, Kalender, Shop (Textlabels, feiner Strich für aktiv).
-- Heute im eigenen Design: Blockname groß in Serif, Hinweis kursiv, Leiste in Blockfarbe, die von oben abläuft, Restzeit, nächster Block, Tagesband mit Jetzt-Strich.
-- Kalender: heutiges Datum, Zeitleiste aller Blöcke mit Uhrzeiten; Vergangenes gedimmt, aktueller Block hervorgehoben und anteilig gefüllt, scrollt zum aktuellen Block.
-- Shop: Punktestand (Währung „P“), 6 Extra-Quests (Gym 30, Liegestütze 10, Spaziergang 10, Kapitel lesen 10, Aufräumen 15, Kalt duschen 5). Einmal pro Tag abhakbar, nochmal tippen nimmt zurück, am neuen Tag wieder offen. Punkte bleiben gespeichert.
-- Sperrbildschirm-Karte (Schalter unten auf „Heute“): Uhrzeit oben links, große Karte mit aktuellem Block (seit), Restzeit, Danach mit Uhrzeit; Sanduhr-Leiste in Blockfarbe; zur Seite wischen schließt, Entsperren schließt auch. Ein Vordergrunddienst zeigt dazu eine ruhige Benachrichtigung (Block, Restzeit, Danach) und öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs). Startet nach Neustart wieder.
+- Navigation unten: Heute, Kalender, Shop, Optionen. Aktiver Tab mit Strich in der Farbe des laufenden Blocks.
+- Heute: Sanduhr-Leiste über die ganze Höhe am linken Rand, Blockname groß, Hinweis, Restzeit in Mono und Blockfarbe, Danach mit Uhrzeit, Tagesband 00–24 mit Jetzt-Strich.
+- Kalender: Datum, Zeitleiste aller Blöcke mit Uhrzeiten; Vergangenes gedimmt, aktueller Block hervorgehoben und anteilig gefüllt, scrollt zum aktuellen Block.
+- Shop: Punktestand (Währung „P“), 6 Extra-Quests (Gym 30, Liegestütze 10, Spaziergang 10, Kapitel lesen 10, Aufräumen 15, Kalt duschen 5). Einmal pro Tag abhakbar, nochmal tippen nimmt zurück, am neuen Tag wieder offen.
+- Optionen:
+  - Schalter für die Sperrbildschirm-Karte, Status der Erlaubnisse („Über anderen Apps anzeigen“, Benachrichtigungen) mit Sprung in die Systemeinstellungen, Xiaomi-Hinweis.
+  - Tagesplan bearbeiten: Block antippen → Startzeit, Name, Hinweis, Farbe ändern, löschen; Block hinzufügen; „Standard wiederherstellen“ (zweimal tippen). Ungültiges wird abgewiesen (leerer Name, doppelte Startzeit, letzter Block).
+  - Punktestand zurücksetzen (zweimal tippen).
+- Sperrbildschirm-Karte: Uhrzeit groß oben links, Karte mit Jetzt (seit), Restzeit, Danach mit Uhrzeit, Sanduhr-Leiste am linken Kartenrand in Blockfarbe. Zur Seite wischen oder Entsperren schließt. Vordergrunddienst mit ruhiger Benachrichtigung (Block, Restzeit, Danach) öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs), startet nach Neustart wieder, übernimmt Planänderungen sofort.
   - Braucht „Über anderen Apps anzeigen“ (sonst nur Benachrichtigung) und auf Android 13+ Benachrichtigungen. Xiaomi/HyperOS zusätzlich manuell: „Auf Sperrbildschirm anzeigen“, „Pop-up-Fenster im Hintergrund öffnen“, Autostart, Akku „Keine Einschränkungen“.
-- Aktualisierung genau zum Minutenwechsel, nur bei sichtbarer App.
-- Plan über Mitternacht, Prüfung auf doppelte Startzeiten, Unit-Tests.
-- APK-Build und Release über GitHub Actions.
+- Plan über Mitternacht, Unit-Tests für Plan-Logik, Speicherformat und Quests.
+- APK-Build und Release über GitHub Actions, feste Debug-Signatur.
 
 **Geplante Ideen** (nur auf Wunsch bauen):
 - Termin-Import (Termine sollen dann auch im Kalender erscheinen).
@@ -62,6 +67,7 @@
 
 **Offene Punkte:**
 - Kalender zeigt nur Blöcke, noch keine Termine (es gibt noch kein Termin-Modell).
-- Plan und Quests sind fest im Code; Bearbeiten in der App gibt es noch nicht.
-- Noch nicht auf einem echten Handy geprüft: Layout bei kleinen Bildschirmen und sehr langen Blocknamen, Sperrbildschirm-Karte (vor allem auf Xiaomi).
+- Extra-Quests sind fest im Code (`data/Quests.kt`).
+- Noch nicht auf einem echten Handy geprüft: neues Design, Plan-Editor (Tastatur), Layout bei kleinen Bildschirmen, Sperrbildschirm-Karte (vor allem auf Xiaomi).
 - Grenzen der Karte: Android erlaubt keine echte Sperrbildschirm-Erweiterung; die Karte ist eine eigene Activity über dem Sperrbildschirm. Bei sehr starkem Akku-Sparen kann der Hersteller den Dienst beenden.
+- Wechsel auf den festen Schlüssel: die zuvor installierte Version (alter, zufälliger CI-Schlüssel) muss einmal deinstalliert werden; danach gehen Updates drüber.

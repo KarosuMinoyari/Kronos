@@ -18,6 +18,17 @@ android {
         versionName = "0.1.0"
     }
 
+    // Fester Debug-Schlüssel im Repo (kein Geheimnis): jede APK, lokal oder aus GitHub Actions,
+    // hat dieselbe Signatur und lässt sich ohne Deinstallation drüberinstallieren.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,6 +29,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.data.ExtraQuests
 import de.oscar.tagesplan.data.Quest
+import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
 
@@ -68,9 +69,10 @@ fun ShopScreen(points: Int, doneToday: Set<String>, onToggle: (Quest) -> Unit) {
 private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit) {
     Column(Modifier.toggleable(value = done, role = Role.Checkbox, onValueChange = { onToggle() })) {
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            val ring = Modifier.size(18.dp)
+            val box = Modifier.size(18.dp)
+            val shape = RoundedCornerShape(3.dp)
             Box(
-                if (done) ring.background(Ink.Primary, CircleShape) else ring.border(1.5.dp, Ink.Tertiary, CircleShape),
+                if (done) box.background(BlockColors.Green, shape) else box.border(1.5.dp, Ink.Tertiary, shape),
             )
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {

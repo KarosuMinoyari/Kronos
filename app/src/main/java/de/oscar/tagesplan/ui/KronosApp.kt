@@ -22,37 +22,61 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.data.QuestStore
+import de.oscar.tagesplan.lock.LockCardService
+import de.oscar.tagesplan.logic.QuestState
 import de.oscar.tagesplan.logic.millisToNextMinute
+import de.oscar.tagesplan.logic.planStatusAt
 import de.oscar.tagesplan.ui.theme.Ink
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 
-private enum class Tab(val label: String) { Heute("Heute"), Kalender("Kalender"), Shop("Shop") }
+// "Optionen" statt "Einstellungen": vier Tabs, das lange Wort passt nicht in die Leiste.
+private enum class Tab(val label: String) { Heute("Heute"), Kalender("Kalender"), Shop("Shop"), Optionen("Optionen") }
 
 /**
  * Rahmen der App: Inhalt plus schlichte Leiste unten.
  * @param active nur solange true, läuft die Uhr – genau zum Minutenwechsel.
  */
 @Composable
-fun KronosApp(active: Boolean, store: QuestStore) {
+fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore) {
+    val context = LocalContext.current
     val now = rememberNow(active)
     var tab by rememberSaveable { mutableStateOf(Tab.Heute) }
-    var quests by remember { mutableStateOf(store.load()) }
+    var quests by remember { mutableStateOf(questStore.load()) }
+    var plan by remember { mutableStateOf(planStore.load()) }
+    val accent = planStatusAt(now.toLocalTime(), plan).current.color
 
     Column(Modifier.fillMaxSize().background(Ink.Background).safeDrawingPadding()) {
         Box(Modifier.weight(1f)) {
             when (tab) {
-                Tab.Heute -> StartScreen(now.toLocalTime(), active)
-                Tab.Kalender -> CalendarScreen(now)
+                Tab.Heute -> StartScreen(now.toLocalTime(), plan)
+                Tab.Kalender -> CalendarScreen(now, plan)
                 Tab.Shop -> ShopScreen(quests.points, quests.doneOn(now.toLocalDate())) { quest ->
                     // Datum frisch holen: die Uhr steht still, solange die App im Hintergrund war.
                     quests = quests.toggle(quest, LocalDateTime.now().toLocalDate())
-                    store.save(quests)
+                    questStore.save(quests)
                 }
+                Tab.Optionen -> SettingsScreen(
+                    active = active,
+                    plan = plan,
+                    onPlanChange = { changed ->
+                        if (changed == null) planStore.reset() else planStore.save(changed)
+                        plan = planStore.load()
+                        LockCardService.refresh(context)
+                    },
+                    points = quests.points,
+                    onResetPoints = {
+                        quests = QuestState()
+                        questStore.save(quests)
+                    },
+                )
             }
         }
-        TabBar(tab) { tab = it }
+        TabBar(tab, accent) { tab = it }
     }
 }
 
@@ -74,7 +98,7 @@ fun rememberNow(active: Boolean): LocalDateTime {
 }
 
 @Composable
-private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) {
+private fun TabBar(selected: Tab, accent: Color, onSelect: (Tab) -> Unit) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
     Row(Modifier.fillMaxWidth().height(64.dp)) {
         Tab.entries.forEach { t ->
@@ -83,8 +107,8 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) {
                 Modifier.weight(1f).height(64.dp).selectable(isSelected, role = Role.Tab) { onSelect(t) },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Feiner Strich oben markiert den aktiven Bereich.
-                Box(Modifier.width(20.dp).height(1.dp).background(if (isSelected) Ink.Primary else Ink.Background))
+                // Strich oben in der Farbe des laufenden Blocks markiert den aktiven Bereich.
+                Box(Modifier.width(24.dp).height(2.dp).background(if (isSelected) accent else Ink.Background))
                 Spacer(Modifier.weight(1f))
                 Label(t.label, color = if (isSelected) Ink.Primary else Ink.Tertiary)
                 Spacer(Modifier.weight(1f))

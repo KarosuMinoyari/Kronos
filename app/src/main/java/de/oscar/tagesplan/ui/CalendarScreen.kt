@@ -18,13 +18,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import de.oscar.tagesplan.data.DefaultPlan
+import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.logic.DaySegment
 import de.oscar.tagesplan.logic.daySegments
 import de.oscar.tagesplan.logic.formatClock
@@ -39,8 +39,8 @@ private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GE
 
 /** Der heutige Tag als Zeitleiste; Höhe der Zeilen folgt der Dauer der Blöcke. */
 @Composable
-fun CalendarScreen(now: LocalDateTime) {
-    val segments = daySegments(DefaultPlan)
+fun CalendarScreen(now: LocalDateTime, plan: List<PlanBlock>) {
+    val segments = daySegments(plan)
     val nowSec = now.toLocalTime().toSecondOfDay()
     val currentIndex = segments.indexOfFirst { nowSec < it.endSec }
     // Startet einen Block vor dem aktuellen (Item 0 ist die Überschrift).
@@ -67,32 +67,29 @@ fun CalendarScreen(now: LocalDateTime) {
 @Composable
 private fun TimelineRow(s: DaySegment, fill: Float, current: Boolean, past: Boolean) {
     val hours = (s.endSec - s.startSec) / 3600f
-    val titleColor = when {
-        current -> Ink.Primary
-        past -> Ink.Tertiary
-        else -> Ink.Secondary
-    }
-    Row(Modifier.fillMaxWidth().height(maxOf(64f, 56f + hours * 22f).dp)) {
+    val color = s.block.color
+    Row(Modifier.fillMaxWidth().height(maxOf(60f, 52f + hours * 22f).dp)) {
         Text(
             formatClock(LocalTime.ofSecondOfDay(s.startSec.toLong())),
             style = Type.Clock,
             color = if (current) Ink.Primary else Ink.Tertiary,
             modifier = Modifier.width(52.dp).padding(top = 3.dp),
         )
-        // Linie: vergangener Teil in Blockfarbe, Rest als Haarlinie; Punkt am Start.
-        Box(Modifier.width(20.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+        // Spur: vergangener Teil in Blockfarbe, Rest dunkel; eckige Marke am Start.
+        Box(Modifier.width(16.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.width(2.dp).fillMaxHeight().background(Ink.Hairline))
-            Box(Modifier.width(2.dp).fillMaxHeight(fill.coerceIn(0f, 1f)).background(s.block.color.copy(alpha = if (past) 0.35f else 1f)))
-            val dot = Modifier.offset(y = 6.dp).size(if (current) 11.dp else 9.dp)
+            Box(Modifier.width(2.dp).fillMaxHeight(fill.coerceIn(0f, 1f)).background(color.copy(alpha = if (past) 0.3f else 1f)))
+            val mark = Modifier.offset(y = 5.dp).size(if (current) 10.dp else 8.dp)
+            val shape = RoundedCornerShape(2.dp)
             Box(
-                if (past) dot.background(Ink.Background, CircleShape).border(1.5.dp, s.block.color.copy(alpha = 0.45f), CircleShape)
-                else dot.background(s.block.color, CircleShape),
+                if (current) mark.background(color, shape)
+                else mark.background(Ink.Background, shape).border(1.5.dp, color.copy(alpha = if (past) 0.35f else 1f), shape),
             )
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.padding(bottom = 16.dp)) {
-            Text(s.block.title, style = Type.RowTitle, color = titleColor)
-            s.block.hint?.let { Text(it, style = Type.RowHint, color = if (past) Ink.Tertiary else Ink.Secondary) }
+            Text(s.block.title, style = Type.RowTitle, color = if (current) Ink.Primary else if (past) Ink.Tertiary else Ink.Secondary)
+            s.block.hint?.let { Text(it, style = Type.RowHint, color = Ink.Tertiary) }
         }
     }
 }

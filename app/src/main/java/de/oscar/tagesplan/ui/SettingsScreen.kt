@@ -1,0 +1,350 @@
+package de.oscar.tagesplan.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import de.oscar.tagesplan.data.PlanBlock
+import de.oscar.tagesplan.lock.LockCardService
+import de.oscar.tagesplan.logic.formatClock
+import de.oscar.tagesplan.logic.parseClock
+import de.oscar.tagesplan.logic.validatePlan
+import de.oscar.tagesplan.ui.theme.BlockColors
+import de.oscar.tagesplan.ui.theme.Ink
+import de.oscar.tagesplan.ui.theme.Type
+import java.time.LocalTime
+
+/**
+ * Einstellungen: Sperrbildschirm-Karte samt Erlaubnissen, Tagesplan bearbeiten, Punkte zurücksetzen.
+ * [onPlanChange] bekommt nur gültige Pläne; null heißt „Standard wiederherstellen“.
+ */
+@Composable
+fun SettingsScreen(
+    active: Boolean,
+    plan: List<PlanBlock>,
+    onPlanChange: (List<PlanBlock>?) -> Unit,
+    points: Int,
+    onResetPoints: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 40.dp),
+    ) {
+        Label("Einstellungen")
+        Spacer(Modifier.height(40.dp))
+
+        Section("Sperrbildschirm")
+        LockCardSection(active)
+        Spacer(Modifier.height(44.dp))
+
+        Section("Tagesplan")
+        PlanEditor(plan, onPlanChange)
+        Spacer(Modifier.height(44.dp))
+
+        Section("Punkte")
+        ConfirmRow(
+            label = "Punktestand zurücksetzen",
+            detail = "$points P",
+            confirmText = "Wirklich auf 0 setzen? Nochmal tippen.",
+            onConfirm = onResetPoints,
+        )
+    }
+}
+
+@Composable
+private fun Section(title: String) {
+    Label(title, color = Ink.Secondary)
+    Spacer(Modifier.height(10.dp))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
+}
+
+/** Zeile mit Text links, kurzem Wert rechts, darunter Trennlinie. */
+@Composable
+private fun SettingRow(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier, hint: String? = null) {
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = Type.RowTitle, color = Ink.Primary)
+                hint?.let { Text(it, style = Type.RowHint, color = Ink.Tertiary) }
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(value, style = Type.Clock, color = valueColor)
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
+    }
+}
+
+// --- Sperrbildschirm ---
+
+@Composable
+private fun LockCardSection(active: Boolean) {
+    val context = LocalContext.current
+    var enabled by remember { mutableStateOf(LockCardService.isEnabled(context)) }
+    // Bei Rückkehr aus den Systemeinstellungen ([active] wird wieder true) neu prüfen.
+    var recheck by remember { mutableIntStateOf(0) }
+    val overlayOk = remember(active, recheck) { Settings.canDrawOverlays(context) }
+    val notifyOk = remember(active, recheck) {
+        Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { recheck++ }
+    val openOverlay = { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) }
+    val openAppInfo = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }
+
+    SettingRow(
+        label = "Sperrbildschirm-Karte",
+        hint = "Erscheint, wenn der Bildschirm ausgeht. Zur Seite wischen schließt sie.",
+        value = if (enabled) "AN" else "AUS",
+        valueColor = if (enabled) BlockColors.Green else Ink.Tertiary,
+        modifier = Modifier.toggleable(enabled, role = Role.Switch) { on ->
+            enabled = on
+            LockCardService.setEnabled(context, on)
+            if (on && !notifyOk && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            if (on && !overlayOk) openOverlay()
+        },
+    )
+    SettingRow(
+        label = "Über anderen Apps anzeigen",
+        hint = "Nötig, damit die Karte über dem Sperrbildschirm erscheint.",
+        value = if (overlayOk) "OK" else "FEHLT",
+        valueColor = if (overlayOk) BlockColors.Green else BlockColors.Red,
+        modifier = Modifier.clickable(onClick = openOverlay),
+    )
+    SettingRow(
+        label = "Benachrichtigungen",
+        hint = "Zeigt Block und Restzeit dauerhaft an.",
+        value = if (notifyOk) "OK" else "FEHLT",
+        valueColor = if (notifyOk) BlockColors.Green else BlockColors.Red,
+        modifier = Modifier.clickable {
+            if (Build.VERSION.SDK_INT >= 33 && !notifyOk) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else openAppInfo()
+        },
+    )
+    SettingRow(
+        label = "Xiaomi / HyperOS",
+        hint = "Unter App-Info → Weitere Berechtigungen: „Auf Sperrbildschirm anzeigen“ und „Pop-up-Fenster im Hintergrund öffnen“ erlauben. Autostart an, Akku „Keine Einschränkungen“.",
+        value = "ÖFFNEN",
+        valueColor = Ink.Secondary,
+        modifier = Modifier.clickable(onClick = openAppInfo),
+    )
+}
+
+// --- Tagesplan ---
+
+@Composable
+private fun PlanEditor(plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>?) -> Unit) {
+    val blocks = plan.sortedBy { it.start }
+    // Index des geöffneten Blocks; blocks.size = neuer Block.
+    var editing by remember { mutableStateOf<Int?>(null) }
+
+    blocks.forEachIndexed { i, block ->
+        if (editing == i) {
+            BlockEditor(
+                initial = block,
+                canDelete = blocks.size > 1,
+                onSave = { edited -> validated(blocks.toMutableList().apply { set(i, edited) }) { onPlanChange(it); editing = null } },
+                onDelete = { onPlanChange(blocks.filterIndexed { j, _ -> j != i }); editing = null },
+                onCancel = { editing = null },
+            )
+        } else {
+            PlanRow(block) { editing = i }
+        }
+    }
+    if (editing == blocks.size) {
+        BlockEditor(
+            initial = PlanBlock("", freeTime(blocks), color = BlockColors.All[blocks.size % BlockColors.All.size]),
+            canDelete = false,
+            onSave = { new -> validated(blocks + new) { onPlanChange(it); editing = null } },
+            onDelete = {},
+            onCancel = { editing = null },
+        )
+    } else {
+        TextAction("+ Block hinzufügen", Ink.Primary) { editing = blocks.size }
+    }
+    ConfirmRow(
+        label = "Standard wiederherstellen",
+        detail = "",
+        confirmText = "Eigene Änderungen gehen verloren. Nochmal tippen.",
+        onConfirm = { onPlanChange(null); editing = null },
+    )
+}
+
+/** Ruft [ok] nur mit gültigem Plan auf; sonst Fehlertext. Rückgabe: Fehler oder null. */
+private fun validated(plan: List<PlanBlock>, ok: (List<PlanBlock>) -> Unit): String? {
+    val error = validatePlan(plan)
+    if (error == null) ok(plan)
+    return error
+}
+
+/** Erste volle halbe Stunde ab 12:00, die noch frei ist. */
+private fun freeTime(blocks: List<PlanBlock>): LocalTime {
+    val taken = blocks.map { it.start }.toSet()
+    return (0 until 48).map { LocalTime.NOON.plusMinutes(30L * it) }.first { it !in taken }
+}
+
+@Composable
+private fun PlanRow(block: PlanBlock, onClick: () -> Unit) {
+    Column(Modifier.clickable(onClick = onClick)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(formatClock(block.start), style = Type.Clock, color = Ink.Secondary, modifier = Modifier.width(52.dp))
+            Box(Modifier.size(8.dp).background(block.color, RoundedCornerShape(2.dp)))
+            Spacer(Modifier.width(14.dp))
+            Text(block.title, style = Type.RowTitle, color = Ink.Primary, modifier = Modifier.weight(1f))
+            Text("›", style = Type.RowTitle, color = Ink.Tertiary)
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
+    }
+}
+
+/** Aufgeklappter Editor für einen Block. [onSave] gibt einen Fehlertext zurück oder null. */
+@Composable
+private fun BlockEditor(
+    initial: PlanBlock,
+    canDelete: Boolean,
+    onSave: (PlanBlock) -> String?,
+    onDelete: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    var title by remember { mutableStateOf(initial.title) }
+    var hint by remember { mutableStateOf(initial.hint.orEmpty()) }
+    var time by remember { mutableStateOf(formatClock(initial.start)) }
+    var color by remember { mutableStateOf(initial.color) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(title, hint, time, color) { error = null }
+
+    Column(
+        Modifier
+            .padding(vertical = 12.dp)
+            .fillMaxWidth()
+            .background(Ink.Surface, RoundedCornerShape(16.dp))
+            .border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+            .padding(18.dp),
+    ) {
+        Field("Start", time, { time = it }, KeyboardType.Number, mono = true)
+        Field("Name", title, { title = it })
+        Field("Hinweis (optional)", hint, { hint = it })
+        Label("Farbe")
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            BlockColors.All.forEachIndexed { i, c ->
+                val selected = c == color
+                Box(
+                    Modifier
+                        .size(26.dp)
+                        .semantics { contentDescription = "Farbe ${i + 1}" }
+                        .selectable(selected, role = Role.RadioButton) { color = c }
+                        .then(if (selected) Modifier.border(2.dp, Ink.Primary, RoundedCornerShape(6.dp)) else Modifier)
+                        .padding(4.dp)
+                        .background(c, RoundedCornerShape(3.dp)),
+                )
+            }
+        }
+        error?.let {
+            Spacer(Modifier.height(14.dp))
+            Text(it, style = Type.RowHint, color = BlockColors.Red)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextAction("Übernehmen", BlockColors.Green) {
+                val start = parseClock(time)
+                error = if (start == null) {
+                    "Startzeit als HH:MM eingeben, z. B. 06:15."
+                } else {
+                    onSave(PlanBlock(title.trim(), start, hint.trim().ifBlank { null }, color))
+                }
+            }
+            Spacer(Modifier.width(24.dp))
+            TextAction("Abbrechen", Ink.Secondary, onCancel)
+            Spacer(Modifier.weight(1f))
+            if (canDelete) TextAction("Löschen", BlockColors.Red, onDelete)
+        }
+    }
+}
+
+@Composable
+private fun Field(label: String, value: String, onChange: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text, mono: Boolean = false) {
+    Label(label)
+    Spacer(Modifier.height(6.dp))
+    val style: TextStyle = (if (mono) Type.Countdown.copy(fontSize = Type.RowTitle.fontSize) else Type.RowTitle).copy(color = Ink.Primary)
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = style,
+        cursorBrush = SolidColor(Ink.Primary),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+    )
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Track))
+    Spacer(Modifier.height(18.dp))
+}
+
+@Composable
+private fun TextAction(text: String, color: Color, onClick: () -> Unit) {
+    Box(Modifier.heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
+        Label(text, color = color)
+    }
+}
+
+/** Gefährliche Aktion: erster Tipp fragt nach, zweiter führt aus. */
+@Composable
+private fun ConfirmRow(label: String, detail: String, confirmText: String, onConfirm: () -> Unit) {
+    var armed by remember { mutableStateOf(false) }
+    SettingRow(
+        label = label,
+        hint = if (armed) confirmText else null,
+        value = detail,
+        valueColor = Ink.Secondary,
+        modifier = Modifier.clickable {
+            if (armed) onConfirm()
+            armed = !armed
+        },
+    )
+}

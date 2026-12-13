@@ -19,7 +19,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import de.oscar.tagesplan.MainActivity
 import de.oscar.tagesplan.R
-import de.oscar.tagesplan.data.DefaultPlan
+import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.formatRemaining
 import de.oscar.tagesplan.logic.millisToNextMinute
@@ -73,7 +73,12 @@ class LockCardService : Service() {
         handler.postDelayed(tick, millisToNextMinute(LocalTime.now()))
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Auch Aufruf von refresh(): Plan kann sich geändert haben.
+        handler.removeCallbacks(tick)
+        tick.run()
+        return START_STICKY
+    }
 
     override fun onDestroy() {
         handler.removeCallbacks(tick)
@@ -96,7 +101,7 @@ class LockCardService : Service() {
     }
 
     private fun buildNotification(): Notification {
-        val s = planStatusAt(LocalTime.now(), DefaultPlan)
+        val s = planStatusAt(LocalTime.now(), PlanStore(this).load())
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_kronos)
@@ -124,6 +129,11 @@ class LockCardService : Service() {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, enabled).apply()
             val intent = Intent(context, LockCardService::class.java)
             if (enabled) context.startForegroundService(intent) else context.stopService(intent)
+        }
+
+        /** Benachrichtigung sofort neu zeichnen, z. B. nach Änderung des Plans. */
+        fun refresh(context: Context) {
+            if (isEnabled(context)) context.startForegroundService(Intent(context, LockCardService::class.java))
         }
     }
 }
