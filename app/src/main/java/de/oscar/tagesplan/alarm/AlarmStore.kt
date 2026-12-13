@@ -1,7 +1,9 @@
 package de.oscar.tagesplan.alarm
 
 import android.content.Context
+import de.oscar.tagesplan.logic.DEFAULT_ALARM_VOLUME
 import de.oscar.tagesplan.logic.ScreenSession
+import de.oscar.tagesplan.logic.alarmVolume
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -26,6 +28,11 @@ class AlarmStore(context: Context) {
     /** Gewählter Weckton als URI (null = Standard-Weckton des Handys) und sein Name für die Anzeige. */
     var tone: String? get() = prefs.getString("tone", null); set(v) = put("tone", v)
     var toneName: String? get() = prefs.getString("toneName", null); set(v) = put("toneName", v)
+
+    /** Lautstärke in Prozent der System-Alarmlautstärke, 10–100, Standard 80. */
+    var volume: Int
+        get() = alarmVolume(if (prefs.contains("volume")) prefs.getInt("volume", DEFAULT_ALARM_VOLUME) else null)
+        set(v) = prefs.edit().putInt("volume", alarmVolume(v)).apply()
 
     /** Weckzeit des laufenden Morgens (für Aufsteh-Punkte und Grenze der Wiederholungen). */
     var morning: LocalDateTime? get() = time("morning"); set(v) = put("morning", v)

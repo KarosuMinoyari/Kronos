@@ -35,6 +35,24 @@ class AlarmToneTest {
     }
 
     @Test
+    fun lautstaerke_standardUndGrenzen() {
+        assertEquals(80, alarmVolume(null))
+        assertEquals(10, alarmVolume(0)) // nie stumm
+        assertEquals(10, alarmVolume(-5))
+        assertEquals(100, alarmVolume(150))
+        assertEquals(55, alarmVolume(55))
+    }
+
+    @Test
+    fun lautstaerke_rampeEndetBeimEingestelltenAnteil() {
+        assertEquals(0.05f * 0.8f, rampVolume(0, 80), 1e-4f)
+        assertEquals(0.8f, rampVolume(ALARM_RAMP_MS, 80), 1e-4f)
+        assertEquals(0.8f, rampVolume(10 * ALARM_RAMP_MS, 80), 1e-4f)
+        assertEquals(1f, rampVolume(ALARM_RAMP_MS, 100), 1e-4f)
+        assertEquals(0.1f, rampVolume(ALARM_RAMP_MS, 0), 1e-4f) // Grenze greift auch hier
+    }
+
+    @Test
     fun reihenfolge_gewaehltZuerstDannStandard_ohneDoppelte() {
         assertEquals(listOf(bell, default), toneCandidates(bell, listOf(default, null, default)))
         assertEquals(listOf(default), toneCandidates(null, listOf(null, default)))

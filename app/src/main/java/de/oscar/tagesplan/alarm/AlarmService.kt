@@ -25,6 +25,10 @@ import de.oscar.tagesplan.data.QuestStore
 import de.oscar.tagesplan.logic.RING_MINUTES
 import de.oscar.tagesplan.logic.breakfastDone
 import de.oscar.tagesplan.logic.toneCandidates
+import de.oscar.tagesplan.logic.ALARM_RAMP_MS
+import de.oscar.tagesplan.logic.DEFAULT_ALARM_VOLUME
+import de.oscar.tagesplan.logic.alarmVolume
+import de.oscar.tagesplan.logic.rampVolume
 import android.net.Uri
 import de.oscar.tagesplan.logic.wakeBlock
 import de.oscar.tagesplan.data.PlanStore
@@ -42,11 +46,14 @@ class AlarmService : Service() {
     private var vibrator: Vibrator? = null
     private var startedAt = 0L
 
+    private var volumePercent = DEFAULT_ALARM_VOLUME
+
     private val ramp = object : Runnable {
         override fun run() {
-            val volume = (RAMP_START + (System.currentTimeMillis() - startedAt) / RAMP_MS.toFloat()).coerceAtMost(1f)
+            val elapsed = System.currentTimeMillis() - startedAt
+            val volume = rampVolume(elapsed, volumePercent)
             player?.setVolume(volume, volume)
-            if (volume < 1f) handler.postDelayed(this, 1000)
+            if (elapsed < ALARM_RAMP_MS) handler.postDelayed(this, 1000)
         }
     }
     private val timeout = Runnable { stop(dismissed = false) }
@@ -97,30 +104,8 @@ class AlarmService : Service() {
     }
 
     private fun startSound() {
-        // Gewählter Ton zuerst; ist er weg oder kaputt, der Standard-Weckton.
-        val candidates = toneCandidates(
-            AlarmStore(this).tone,
-            listOf(
-                RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)?.toString(),
-                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)?.toString(),
-                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)?.toString(),
-            ),
-        )
-        player = candidates.firstNotNullOfOrNull { uri ->
-            runCatching {
-                MediaPlayer().apply {
-                    runCatching {
-                        setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                        setDataSource(this@AlarmService, Uri.parse(uri))
-                        setWakeMode(this@AlarmService, PowerManager.PARTIAL_WAKE_LOCK)
-                        isLooping = true
-                        setVolume(RAMP_START, RAMP_START)
-                        prepare()
-                        start()
-                    }.onFailure { release(); throw it }
-                }
-            }.onFailure { Log.w("Kronos", "Wecker-Ton $uri nicht abspielbar", it) }.getOrNull()
-        }
+        volumePercent = AlarmStore(this).volume
+        player = openTone(this, looping = true, volume = rampVolume(0, volumePercent))
         if (player == null) Log.w("Kronos", "Kein Wecker-Ton abspielbar, nur Vibration")
         handler.post(ramp)
     }
@@ -188,8 +173,49 @@ class AlarmService : Service() {
         private const val CHANNEL_ID = "alarm"
         private const val NOTIFICATION_ID = 2
         private const val ACTION_DISMISS = "dismiss"
-        private const val RAMP_START = 0.05f
-        private const val RAMP_MS = 60_000 // in einer Minute auf volle Lautstärke
+
+        /**
+         * Gewählten Weckton über den Alarm-Kanal öffnen und starten; ist er weg oder kaputt, der Standard-Weckton.
+         * [volume] 0..1 ist der Anteil an der System-Alarmlautstärke. null = nichts abspielbar.
+         */
+        fun openTone(context: Context, looping: Boolean, volume: Float): MediaPlayer? {
+            val candidates = toneCandidates(
+                AlarmStore(context).tone,
+                listOf(
+                    RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM)?.toString(),
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)?.toString(),
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)?.toString(),
+                ),
+            )
+            return candidates.firstNotNullOfOrNull { uri ->
+                runCatching {
+                    MediaPlayer().apply {
+                        runCatching {
+                            setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                            setDataSource(context, Uri.parse(uri))
+                            if (looping) setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
+                            isLooping = looping
+                            setVolume(volume, volume)
+                            prepare()
+                            start()
+                        }.onFailure { release(); throw it }
+                    }
+                }.onFailure { Log.w("Kronos", "Wecker-Ton $uri nicht abspielbar", it) }.getOrNull()
+            }
+        }
+
+        private var sample: MediaPlayer? = null
+
+        /** Probe in der eingestellten Lautstärke (ohne Anstieg), 3 Sekunden; eine neue Probe beendet die vorige. */
+        fun playSample(context: Context, percent: Int) {
+            sample?.runCatching { stop(); release() }
+            val player = openTone(context.applicationContext, looping = false, volume = alarmVolume(percent) / 100f) ?: return
+            sample = player
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (sample === player) sample = null
+                player.runCatching { stop(); release() }
+            }, 3000)
+        }
 
         private val ringingKind = MutableStateFlow<AlarmKind?>(null)
         /** Was gerade klingelt (null = nichts); die Activity schließt sich, wenn es endet. */

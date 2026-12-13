@@ -31,6 +31,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import de.oscar.tagesplan.alarm.AlarmService
+import de.oscar.tagesplan.logic.MIN_ALARM_VOLUME
+import de.oscar.tagesplan.ui.theme.Type
+import kotlin.math.roundToInt
 import androidx.core.content.ContextCompat
 import de.oscar.tagesplan.alarm.Alarm
 import de.oscar.tagesplan.alarm.AlarmKind
@@ -140,6 +160,41 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
         valueColor = Ink.Secondary,
         modifier = Modifier.clickable { pickFile.launch(arrayOf("audio/*")) },
     )
+    // Lautstärke: Anteil an der System-Alarmlautstärke; beim Loslassen speichern und kurz vorspielen.
+    var volume by remember { mutableFloatStateOf(store.volume.toFloat()) }
+    Column(Modifier.padding(vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Lautstärke", style = Type.RowTitle, color = Ink.Primary, modifier = Modifier.weight(1f))
+            Text("${volume.roundToInt()} %", style = Type.Clock, color = Ink.Primary)
+        }
+        Text(
+            "Anteil an der Wecker-Lautstärke des Handys (Systemeinstellung). 100 % = so laut wie dort eingestellt. " +
+                "Der Wecker startet leise und erreicht diesen Wert nach 1 Minute. Nie unter $MIN_ALARM_VOLUME %, damit er nicht stumm ist." +
+                if (!status.volume) " Achtung: Die Wecker-Lautstärke des Handys steht auf 0." else "",
+            style = Type.RowHint,
+            color = if (status.volume) Ink.Tertiary else BlockColors.Red,
+        )
+        Slider(
+            value = volume,
+            onValueChange = { volume = it },
+            onValueChangeFinished = {
+                store.volume = volume.roundToInt()
+                volume = store.volume.toFloat()
+                AlarmService.playSample(context, store.volume)
+            },
+            valueRange = MIN_ALARM_VOLUME.toFloat()..100f,
+            steps = (100 - MIN_ALARM_VOLUME) / 5 - 1, // 5-%-Schritte
+            colors = SliderDefaults.colors(
+                thumbColor = Ink.Primary,
+                activeTrackColor = Ink.Primary,
+                inactiveTrackColor = Ink.Track,
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
+            ),
+            modifier = Modifier.semantics { contentDescription = "Wecker-Lautstärke" },
+        )
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
     SettingRow(
         label = "Probe-Wecker in 1 Minute",
         hint = "Testet Ton, Vollbild und Sperrbildschirm. Bildschirm ausschalten und warten. Ohne Punkte, ohne Wiederholung.",
@@ -164,7 +219,7 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
     PermissionRow("Akku ohne Einschränkungen", "Sonst kann das System Wecker und Schlaf-Erfassung beenden. Dort „Nicht optimieren“ bzw. „Keine Einschränkungen“.", status.battery) {
         context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
     }
-    PermissionRow("Wecker-Lautstärke", "Steht sie auf 0, bleibt der Wecker stumm (nur Vibration).", status.volume) {
+    PermissionRow("Wecker-Lautstärke des Handys", "Systemwert für alle Wecker. Steht er auf 0, bleibt der Wecker stumm (nur Vibration). Der Regler oben ist der Anteil davon.", status.volume) {
         context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
     }
     SettingRow(
