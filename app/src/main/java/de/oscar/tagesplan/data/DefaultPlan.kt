@@ -20,7 +20,7 @@ val DefaultPlan: List<PlanBlock> = listOf(
     PlanBlock("Lernen", LocalTime.of(13, 50), color = BlockColors.Green, points = 20),
     PlanBlock("Kochen und Abendessen", LocalTime.of(18, 0), hint = "30 Minuten", color = BlockColors.Coral),
     PlanBlock("Discord und frei", LocalTime.of(18, 30), color = BlockColors.Lime),
-    PlanBlock("Licht dimmen", LocalTime.of(20, 0), color = BlockColors.Purple),
+    PlanBlock("Licht dimmen", LocalTime.of(21, 0), color = BlockColors.Purple),
     PlanBlock("Handy weg", LocalTime.of(21, 30), color = BlockColors.Rose),
     PlanBlock("Schlafen", LocalTime.of(22, 0), color = BlockColors.Indigo, points = 30),
 )

@@ -69,7 +69,7 @@ class PlanEditTest {
         assertEquals("Mensa", planStatusAt(LocalTime.of(13, 40), p).current.title)
         assertEquals("Nap", planStatusAt(LocalTime.of(19, 10), p).current.title)
         assertEquals("Discord und frei", planStatusAt(LocalTime.of(19, 20), p).current.title)
-        assertEquals("Licht dimmen", planStatusAt(LocalTime.of(20, 0), p).current.title)
+        assertEquals("Licht dimmen", planStatusAt(LocalTime.of(21, 0), p).current.title)
     }
 
     @Test
