@@ -32,19 +32,19 @@ class PlanStatusTest {
     @Test
     fun at0530_nochSchlafen() = assertStatus(
         at(5, 30), "Schlafen", Duration.ofMinutes(15), 450f / 465f,
-        "Aufstehen und Licht an", LocalTime.of(5, 45),
+        "Aufstehen und Frühstück", LocalTime.of(5, 45),
     )
 
     @Test
     fun at0550_aufstehen() = assertStatus(
-        at(5, 50), "Aufstehen und Licht an", Duration.ofMinutes(10), 5f / 15f,
-        "Daily Rewards", LocalTime.of(6, 0),
+        at(5, 50), "Aufstehen und Frühstück", Duration.ofMinutes(10), 5f / 15f,
+        "Freizeit", LocalTime.of(6, 0),
     )
 
     @Test
-    fun at0610_dailyRewards() = assertStatus(
-        at(6, 10), "Daily Rewards", Duration.ofMinutes(5), 10f / 15f,
-        "Lernen", LocalTime.of(6, 15),
+    fun at0610_freizeit() = assertStatus(
+        at(6, 10), "Freizeit", Duration.ofMinutes(5), 10f / 15f,
+        "Vorbereitung", LocalTime.of(6, 15),
     )
 
     @Test
@@ -62,13 +62,13 @@ class PlanStatusTest {
     @Test
     fun at2330_schlafenVorMitternacht() = assertStatus(
         at(23, 30), "Schlafen", Duration.ofMinutes(375), 90f / 465f,
-        "Aufstehen und Licht an", LocalTime.of(5, 45),
+        "Aufstehen und Frühstück", LocalTime.of(5, 45),
     )
 
     @Test
     fun at0200_schlafenNachMitternacht() = assertStatus(
         at(2, 0), "Schlafen", Duration.ofMinutes(225), 240f / 465f,
-        "Aufstehen und Licht an", LocalTime.of(5, 45),
+        "Aufstehen und Frühstück", LocalTime.of(5, 45),
     )
 
     // --- Grenzen ---
@@ -76,7 +76,7 @@ class PlanStatusTest {
     @Test
     fun at2200_schlafenBeginnt() = assertStatus(
         at(22, 0), "Schlafen", Duration.ofMinutes(465), 0f,
-        "Aufstehen und Licht an", LocalTime.of(5, 45),
+        "Aufstehen und Frühstück", LocalTime.of(5, 45),
     )
 
     @Test
@@ -87,25 +87,25 @@ class PlanStatusTest {
 
     @Test
     fun at0545_aufstehenBeginnt() = assertStatus(
-        at(5, 45), "Aufstehen und Licht an", Duration.ofMinutes(15), 0f,
-        "Daily Rewards", LocalTime.of(6, 0),
+        at(5, 45), "Aufstehen und Frühstück", Duration.ofMinutes(15), 0f,
+        "Freizeit", LocalTime.of(6, 0),
     )
 
     @Test
     fun at054459_schlafenLetzteSekunde() = assertStatus(
         at(5, 44, 59), "Schlafen", Duration.ofSeconds(1), 27899f / 27900f,
-        "Aufstehen und Licht an", LocalTime.of(5, 45),
+        "Aufstehen und Frühstück", LocalTime.of(5, 45),
     )
 
     @Test
     fun atMitternacht_schlafenLaeuftWeiter() = assertStatus(
         at(0, 0), "Schlafen", Duration.ofMinutes(345), 120f / 465f,
-        "Aufstehen und Licht an", LocalTime.of(5, 45),
+        "Aufstehen und Frühstück", LocalTime.of(5, 45),
     )
 
     @Test
-    fun at0900_uniBisMensa() = assertStatus(
-        at(9, 0), "Uni", Duration.ofMinutes(240), 0f,
+    fun at0800_uniBisMensa() = assertStatus(
+        at(8, 0), "Uni", Duration.ofMinutes(300), 0f,
         "Mensa", LocalTime.of(13, 0),
     )
 
@@ -143,7 +143,7 @@ class PlanStatusTest {
     @Test
     fun daySegments_deckenDenTagLueckenlosAb() {
         val segments = daySegments(DefaultPlan)
-        assertEquals(12, segments.size)
+        assertEquals(16, segments.size) // 15 Blöcke, Schlafen über Mitternacht geteilt
         assertEquals(0, segments.first().startSec)
         assertEquals(24 * 3600, segments.last().endSec)
         segments.zipWithNext().forEach { (a, b) -> assertEquals(a.endSec, b.startSec) }

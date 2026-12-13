@@ -10,17 +10,18 @@ import java.time.LocalTime
 
 class BlockPointsTest {
     private val today = LocalDate.of(2026, 12, 13)
-    private val lernenMorgens = DefaultPlan.first { it.title == "Lernen" && it.start == LocalTime.of(6, 15) }
+    private val lernen = DefaultPlan.first { it.title == "Lernen" }
 
     @Test
     fun standardplan_punkte() {
-        assertEquals(mapOf("Aufstehen und Licht an" to 20, "Lernen" to 20, "Schlafen" to 30), DefaultPlan.filter { it.points > 0 }.associate { it.title to it.points })
-        assertEquals(2, DefaultPlan.count { it.title == "Lernen" && it.points == 20 })
+        assertEquals(mapOf("Aufstehen und Frühstück" to 20, "Lernen" to 20, "Schlafen" to 30), DefaultPlan.filter { it.points > 0 }.associate { it.title to it.points })
+        assertEquals(listOf(LocalTime.of(13, 50)), DefaultPlan.filter { it.title == "Lernen" }.map { it.start }) // nur noch ein Lernblock
+        assertEquals(0, DefaultPlan.first { it.title == "Vorbereitung" }.points)
     }
 
     @Test
     fun erledigt_gibtPunkte_einmalProTag_ruecknahme() {
-        val q = blockQuest(lernenMorgens)
+        val q = blockQuest(lernen)
         val s1 = QuestState(points = 5).toggle(q, today)
         assertEquals(25, s1.points)
         assertTrue(q.id in s1.doneOn(today))
@@ -30,7 +31,7 @@ class BlockPointsTest {
 
     @Test
     fun neuerTag_blockWiederOffen_punkteBleiben() {
-        val q = blockQuest(lernenMorgens)
+        val q = blockQuest(lernen)
         val s1 = QuestState().toggle(q, today)
         val tomorrow = today.plusDays(1)
         assertTrue(s1.doneOn(tomorrow).isEmpty())
@@ -38,17 +39,17 @@ class BlockPointsTest {
     }
 
     @Test
-    fun beideLernbloeckeGetrennt() {
-        val (a, b) = DefaultPlan.filter { it.title == "Lernen" }.map(::blockQuest)
+    fun zweiLernbloeckeGetrennt() {
+        val (a, b) = listOf(lernen, lernen.copy(start = LocalTime.of(19, 0))).map(::blockQuest)
         assertTrue(a.id != b.id)
         assertEquals(40, QuestState().toggle(a, today).toggle(b, today).points)
     }
 
     @Test
     fun knoepfe_nurFuerBegonneneBloeckeMitPunkten() {
-        assertEquals(emptyList<PlanBlock>(), blocksToConfirm(DefaultPlan, LocalTime.of(6, 0)))
-        assertEquals(listOf(LocalTime.of(6, 15)), blocksToConfirm(DefaultPlan, LocalTime.of(6, 15)).map { it.start })
-        assertEquals(2, blocksToConfirm(DefaultPlan, LocalTime.of(23, 0)).size) // Aufstehen und Schlafen zählt der Wecker
+        assertEquals(emptyList<PlanBlock>(), blocksToConfirm(DefaultPlan, LocalTime.of(13, 49)))
+        assertEquals(listOf(LocalTime.of(13, 50)), blocksToConfirm(DefaultPlan, LocalTime.of(13, 50)).map { it.start })
+        assertEquals(1, blocksToConfirm(DefaultPlan, LocalTime.of(23, 0)).size) // Aufstehen und Schlafen zählt der Wecker
     }
 
     @Test

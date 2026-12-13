@@ -46,9 +46,9 @@ class PlanEditTest {
     @Test
     fun grenzeZiehen_ueberMitternacht() {
         // Aufstehen (05:45) früher auf 05:00: Schlafen (seit 22:00) wird kürzer.
-        val p = resizeBoundary(plan, idx("Aufstehen und Licht an"), 5 * 60)
+        val p = resizeBoundary(plan, idx("Aufstehen und Frühstück"), 5 * 60)
         assertEquals("Schlafen", planStatusAt(LocalTime.of(4, 59), p).current.title)
-        assertEquals("Aufstehen und Licht an", planStatusAt(LocalTime.of(5, 0), p).current.title)
+        assertEquals("Aufstehen und Frühstück", planStatusAt(LocalTime.of(5, 0), p).current.title)
     }
 
     // --- Verschieben ---
@@ -94,7 +94,7 @@ class PlanEditTest {
     fun einsetzen_zuLang_endetAmNaechstenBlock_nichtsUeberschrieben() {
         val p = ok(placeBlock(plan, sport, 17 * 60 + 30, 120))
         assertEquals("Sport", planStatusAt(LocalTime.of(17, 55), p).current.title)
-        assertEquals("Discord und frei", planStatusAt(LocalTime.of(18, 0), p).current.title)
+        assertEquals("Kochen", planStatusAt(LocalTime.of(18, 0), p).current.title)
         assertEquals(plan.size + 1, p.size)
     }
 
@@ -126,9 +126,9 @@ class PlanEditTest {
         // Lückenlos ist der Plan per Aufbau (nur Startzeiten); hier zählt: keine doppelten Starts, Tag voll abgedeckt.
         listOf(
             resizeBoundary(plan, idxAt(6, 0), 6 * 60 + 10),
-            ok(moveBlock(plan, idx("Uni"), 8 * 60)),
+            ok(moveBlock(plan, idx("Uni"), 8 * 60 + 10)),
             ok(moveBlock(plan, idxAt(22, 0), 3 * 60)),
-            ok(placeBlock(plan, sport, 7 * 60, 45)),
+            ok(placeBlock(plan, sport, 7 * 60 + 10, 45)),
         ).forEach { p ->
             assertNull(p.show().toString(), validatePlan(p))
             assertEquals(DAY_MINUTES * 60, daySegments(p).sumOf { it.endSec - it.startSec })

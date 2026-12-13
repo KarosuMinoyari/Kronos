@@ -37,7 +37,13 @@ object BlockColors {
     val Yellow = Color(0xFFFFD60A)
     val Cyan = Color(0xFF22D3EE)
     val Indigo = Color(0xFF6C7BFF)
-    val All = listOf(Orange, Yellow, Lime, Green, Cyan, Blue, Indigo, Violet, Magenta, Red)
+    // Seit 1.11.1: fünf Zwischentöne, damit jeder Block des Standardplans einen eigenen Farbton hat.
+    val Coral = Color(0xFFFF7A5C)
+    val Spring = Color(0xFF5EEA7A)
+    val Teal = Color(0xFF14C8B4)
+    val Purple = Color(0xFFD06CFF)
+    val Rose = Color(0xFFFF6B9A)
+    val All = listOf(Coral, Orange, Yellow, Lime, Spring, Green, Teal, Cyan, Blue, Indigo, Violet, Purple, Magenta, Rose, Red)
 }
 
 // Space Grotesk (variable): Text und Beschriftungen.

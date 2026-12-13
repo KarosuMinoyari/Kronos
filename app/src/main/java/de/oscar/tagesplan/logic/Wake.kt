@@ -22,7 +22,7 @@ const val SLEEP_TOLERANCE_SECONDS = 60L
 /** Ab so vielen Minuten Bildschirmzeit in der Schlafzeit gibt es 0 Punkte; davor zieht jede Minute anteilig ab. */
 const val SLEEP_ZERO_MINUTES = 60L
 
-// Am Namensanfang erkannt: „Aufstehen und Licht an“ ist der Aufsteh-Block.
+// Am Namensanfang erkannt: „Aufstehen und Frühstück“ ist der Aufsteh-Block.
 private fun PlanBlock.isTitled(title: String) = this.title.trim().startsWith(title, ignoreCase = true)
 
 /** Blöcke, deren Punkte automatisch vergeben werden (Wecker, Schlaf); sie bekommen keinen „Erledigt“-Knopf. */

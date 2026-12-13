@@ -16,9 +16,9 @@ const val BreakfastId = "breakfast"
 const val MAX_TODO_POINTS = 10
 
 val DefaultTodos: List<TodoItem> = listOf(
-    TodoItem(BreakfastId, "Frühstück", LocalTime.of(6, 30), 5),
+    TodoItem(BreakfastId, "Frühstück", LocalTime.of(5, 45), 5),
     TodoItem("lunch", "Mittagessen", LocalTime.of(13, 0), 5),
-    TodoItem("dinner", "Abendessen", LocalTime.of(19, 0), 5),
+    TodoItem("dinner", "Abendessen", LocalTime.of(18, 30), 5),
 )
 
 /**
