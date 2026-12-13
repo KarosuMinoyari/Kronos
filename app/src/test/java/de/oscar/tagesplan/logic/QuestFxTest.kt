@@ -41,13 +41,17 @@ class QuestFxTest {
     }
 
     @Test
-    fun balken_easeIn_nacheinander() {
+    fun balken_easeInOut_ueberlappend() {
         assertEquals(0f, barProgress(0, 0), 0f)
         assertEquals(1f, barProgress(0, FX_BAR_MS), 0f)
         assertEquals(0f, barProgress(1, FX_BAR_STAGGER_MS), 0f) // zweiter startet später
         assertEquals(1f, barProgress(2, 2 * FX_BAR_STAGGER_MS + FX_BAR_MS), 0f)
-        // Ease-in: in der ersten Hälfte weniger als die Hälfte des Wegs
-        assertTrue(barProgress(0, FX_BAR_MS / 2) < 0.5f)
+        // Ease-in-out: langsamer Anfang und langsames Ende, Mitte genau halb
+        assertTrue(barProgress(0, FX_BAR_MS / 4) < 0.25f)
+        assertTrue(barProgress(0, FX_BAR_MS * 3 / 4) > 0.75f)
+        assertEquals(0.5f, barProgress(0, FX_BAR_MS / 2), 1e-4f)
+        assertTrue(FX_ROW_MS < 1000) // knackig: unter einer Sekunde
+        assertTrue(FX_BAR_STAGGER_MS < FX_BAR_MS) // Balken überlappen
         assertEquals(1f, barAlpha(0), 0f)
         assertEquals(0f, barAlpha(FX_ROW_MS), 0f)
     }

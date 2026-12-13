@@ -3,15 +3,15 @@ package de.oscar.tagesplan.logic
 import kotlin.math.roundToInt
 
 /*
- * Abhak-Animation einer Quest: drei Balken (hell, mittel, dunkel) fahren mit Ease-in über die Zeile,
+ * Abhak-Animation einer Quest: drei Balken (hell, mittel, dunkel) fahren stark überlappend mit Ease-in-out über die Zeile,
  * der erste verwandelt die Punktezahl in eine Münze, die zum Guthaben fliegt. Gutgeschrieben wird sofort,
  * das hier ist nur die Darstellung.
  */
 
-const val FX_BAR_MS = 520L
-const val FX_BAR_STAGGER_MS = 160L
-const val FX_FADE_MS = 220L
-/** Ganze Zeilen-Animation: drei Balken nacheinander, dann ausblenden. */
+const val FX_BAR_MS = 480L
+const val FX_BAR_STAGGER_MS = 70L // stark überlappend: Welle statt Abfolge
+const val FX_FADE_MS = 180L
+/** Ganze Zeilen-Animation: drei überlappende Balken, dann ausblenden (800 ms). */
 const val FX_ROW_MS = 2 * FX_BAR_STAGGER_MS + FX_BAR_MS + FX_FADE_MS
 const val FX_FLIGHT_MS = 650L
 const val FX_ARRIVE_MS = 420L // Aufleuchten und Wackeln
@@ -22,12 +22,15 @@ const val FX_TAP_LOCK_MS = 400L
 /** Ease-in (kubisch): langsam los, zum Ende hin schneller. */
 fun easeIn(t: Float): Float = t.coerceIn(0f, 1f).let { it * it * it }
 
+/** Ease-in-out (kubisch) für die Balken: anziehen, dann sanft auslaufen. */
+fun easeInOut(t: Float): Float = t.coerceIn(0f, 1f).let { if (it < 0.5f) 4 * it * it * it else 1f - 4 * (1 - it) * (1 - it) * (1 - it) }
+
 /** Ease-out (kubisch) fürs Zählen: schnell los, sanft ankommen. */
 fun easeOut(t: Float): Float = 1f - easeIn(1f - t)
 
-/** Fortschritt 0..1 von Balken [bar] (0, 1, 2) nach [elapsedMs]. */
+/** Fortschritt 0..1 von Balken [bar] (0, 1, 2) nach [elapsedMs], mit Ease-in-out. */
 fun barProgress(bar: Int, elapsedMs: Long): Float =
-    easeIn((elapsedMs - bar * FX_BAR_STAGGER_MS) / FX_BAR_MS.toFloat())
+    easeInOut((elapsedMs - bar * FX_BAR_STAGGER_MS) / FX_BAR_MS.toFloat())
 
 /** Deckkraft der Balken: voll, in den letzten [FX_FADE_MS] ausblenden. */
 fun barAlpha(elapsedMs: Long): Float =
