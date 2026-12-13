@@ -346,6 +346,7 @@ private fun PlanEditor(plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>?) -
     // Index des geöffneten Blocks; blocks.size = neuer Block.
     var editing by remember { mutableStateOf<Int?>(null) }
 
+    Text("Verschieben per Ziehen: Kalender → Bearbeiten, Griff ≡ rechts am Block.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
     blocks.forEachIndexed { i, block ->
         if (editing == i) {
             BlockEditor(

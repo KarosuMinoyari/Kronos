@@ -36,13 +36,27 @@ import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.newTodoId
 import de.oscar.tagesplan.logic.parseClock
 import de.oscar.tagesplan.logic.todoQuest
-import java.time.LocalTime
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.zIndex
+import de.oscar.tagesplan.logic.moveTodo
 import de.oscar.tagesplan.data.Quest
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
@@ -64,6 +78,11 @@ fun QuestsScreen(
 ) {
     var editing by remember { mutableStateOf(false) }
     var edited by remember { mutableStateOf<TodoItem?>(null) }
+    // Ziehen am Griff: Vorschau-Reihenfolge und Versatz des gezogenen Eintrags; gespeichert wird beim Loslassen.
+    var draft by remember { mutableStateOf<List<TodoItem>?>(null) }
+    var dragId by remember { mutableStateOf<String?>(null) }
+    var dragDy by remember { mutableFloatStateOf(0f) }
+    val haptic = LocalHapticFeedback.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 32.dp)) {
         item {
             PointsHeader(points, "Kein Muss. Nur Bonus.")
@@ -89,17 +108,47 @@ fun QuestsScreen(
             Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
         }
-        items(todos.sortedBy { it.time ?: LocalTime.MAX }, key = { "todo:" + it.id }) { item ->
-            when {
-                edited?.id == item.id -> TodoEditor(
-                    initial = item,
-                    canDelete = item.id != BreakfastId,
-                    onSave = { changed -> onTodosChange(todos.map { if (it.id == changed.id) changed else it }); edited = null },
-                    onDelete = { onTodosChange(todos.filter { it.id != item.id }); edited = null },
-                    onCancel = { edited = null },
+        items(draft ?: todos, key = { "todo:" + it.id }) { item ->
+            val dragging = dragId == item.id
+            var rowHeight by remember { mutableIntStateOf(0) }
+            val grip = @Composable {
+                DragGrip(
+                    onStart = { dragId = item.id; draft = todos; dragDy = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                    onDrag = { dy ->
+                        val list = draft
+                        if (list != null) {
+                            dragDy += dy
+                            val i = list.indexOfFirst { it.id == dragId }
+                            val half = rowHeight / 2f
+                            // Über die halbe Zeilenhöhe hinaus: Platz mit dem Nachbarn tauschen, Versatz zurückrechnen.
+                            if (dragDy > half && i < list.lastIndex) { draft = moveTodo(list, i, i + 1); dragDy -= rowHeight; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                            else if (dragDy < -half && i > 0) { draft = moveTodo(list, i, i - 1); dragDy += rowHeight; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                        }
+                    },
+                    onEnd = {
+                        draft?.takeIf { it != todos }?.let(onTodosChange)
+                        draft = null; dragId = null; dragDy = 0f
+                    },
                 )
-                editing -> TodoEditRow(item) { edited = item }
-                else -> QuestRow(todoQuest(item).copy(hint = todoHint(item)), done = todoQuest(item).id in doneToday, onToggle = { onToggleTodo(item) })
+            }
+            Box(
+                Modifier
+                    .zIndex(if (dragging) 1f else 0f)
+                    .onSizeChanged { rowHeight = it.height }
+                    .graphicsLayer { translationY = if (dragging) dragDy else 0f }
+                    .background(if (dragging) Ink.Surface else Color.Transparent),
+            ) {
+                when {
+                    edited?.id == item.id -> TodoEditor(
+                        initial = item,
+                        canDelete = item.id != BreakfastId,
+                        onSave = { changed -> onTodosChange(todos.map { if (it.id == changed.id) changed else it }); edited = null },
+                        onDelete = { onTodosChange(todos.filter { it.id != item.id }); edited = null },
+                        onCancel = { edited = null },
+                    )
+                    editing -> TodoEditRow(item, grip) { edited = item }
+                    else -> QuestRow(todoQuest(item).copy(hint = todoHint(item)), done = todoQuest(item).id in doneToday, onToggle = { onToggleTodo(item) }, grip = grip)
+                }
             }
         }
         if (editing) item {
@@ -145,9 +194,10 @@ internal fun PointsHeader(points: Int, note: String) {
 }
 
 @Composable
-private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit) {
+private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@Composable () -> Unit)? = null) {
     Column(Modifier.toggleable(value = done, role = Role.Checkbox, onValueChange = { onToggle() })) {
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            grip?.invoke()
             val box = Modifier.size(18.dp)
             val shape = RoundedCornerShape(3.dp)
             Box(
@@ -168,14 +218,43 @@ private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit) {
     }
 }
 
+/**
+ * Griff (drei Striche) zum Verschieben: sofort senkrecht ziehen, ohne langes Drücken.
+ * Schluckt Antippen, damit ein Tipp auf den Griff nichts abhakt.
+ */
+@Composable
+private fun DragGrip(onStart: () -> Unit, onDrag: (Float) -> Unit, onEnd: () -> Unit) {
+    val start by rememberUpdatedState(onStart)
+    val drag by rememberUpdatedState(onDrag)
+    val end by rememberUpdatedState(onEnd)
+    Box(
+        Modifier
+            .size(width = 40.dp, height = 44.dp)
+            .semantics { contentDescription = "Verschieben" }
+            .pointerInput(Unit) { detectTapGestures { } }
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = { start() },
+                    onVerticalDrag = { change, dy -> change.consume(); drag(dy) },
+                    onDragEnd = { end() },
+                    onDragCancel = { end() },
+                )
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        GripLines(Ink.Tertiary)
+    }
+}
+
 private fun todoHint(item: TodoItem): String? =
     listOfNotNull(item.time?.let(::formatClock), "beendet den Wecker".takeIf { item.id == BreakfastId }).joinToString(" · ").ifEmpty { null }
 
 /** Zeile im Bearbeiten-Modus: Uhrzeit, Name, Punkte, Pfeil. Antippen öffnet den Editor. */
 @Composable
-private fun TodoEditRow(item: TodoItem, onClick: () -> Unit) {
+private fun TodoEditRow(item: TodoItem, grip: @Composable () -> Unit, onClick: () -> Unit) {
     Column(Modifier.clickable(role = Role.Button, onClick = onClick)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            grip()
             Text(item.time?.let(::formatClock) ?: "--:--", style = Type.Clock, color = Ink.Secondary, modifier = Modifier.width(52.dp))
             Spacer(Modifier.width(14.dp))
             Text(item.name, style = Type.RowTitle, color = Ink.Primary, modifier = Modifier.weight(1f))

@@ -8,7 +8,11 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
@@ -203,7 +207,7 @@ fun PlanBuilder(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<P
             Column(Modifier.weight(1f)) {
                 Label("Baukasten")
                 Spacer(Modifier.height(4.dp))
-                Text("Lange drücken und ziehen. Griffe links ändern die Länge.", style = Type.RowHint, color = Ink.Tertiary)
+                Text("Griff ≡ rechts ziehen verschiebt. Bausteine lange drücken. Griffe links ändern die Länge.", style = Type.RowHint, color = Ink.Tertiary)
             }
             Box(Modifier.heightIn(min = 48.dp).clickable(onClick = onDone).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                 Label("Fertig", color = Ink.Primary)
@@ -376,7 +380,7 @@ private fun DayTile(
         Box(Modifier.width(3.dp).fillMaxHeight().background(block.color))
         val minutes = endMin - startMin
         if (minutes >= 12) {
-            Column(Modifier.padding(start = 8.dp, top = 3.dp, end = 4.dp)) {
+            Column(Modifier.weight(1f).padding(start = 8.dp, top = 3.dp, end = 4.dp)) {
                 Text(block.title, style = TileTitle, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (minutes >= 30) {
                     Text(
@@ -386,7 +390,40 @@ private fun DayTile(
                     )
                 }
             }
+        } else {
+            Spacer(Modifier.weight(1f))
         }
+        // Griff rechts: sofort ziehen verschiebt den Block (ohne langes Drücken).
+        val gripAt = remember { arrayOfNulls<LayoutCoordinates>(1) }
+        Box(
+            Modifier
+                .width(40.dp)
+                .fillMaxHeight()
+                .onGloballyPositioned { gripAt[0] = it }
+                .semantics { contentDescription = "${block.title} verschieben" }
+                .pointerInput(gestureKey) {
+                    detectDragGestures(
+                        onDragStart = { onPickUp(areas.toRoot(gripAt[0], it)) },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            onMove(amount)
+                        },
+                        onDragEnd = onDrop,
+                        onDragCancel = onCancel,
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            GripLines(Ink.Secondary)
+        }
+    }
+}
+
+/** Drei kurze Striche: Zeichen für „hier anfassen und ziehen“ (Baukasten, To-do-Liste). */
+@Composable
+internal fun GripLines(color: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        repeat(3) { Box(Modifier.width(14.dp).height(2.dp).background(color)) }
     }
 }
 

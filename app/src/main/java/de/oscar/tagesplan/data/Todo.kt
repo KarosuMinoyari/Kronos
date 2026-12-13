@@ -3,6 +3,7 @@ package de.oscar.tagesplan.data
 import android.content.Context
 import de.oscar.tagesplan.logic.decodeTodos
 import de.oscar.tagesplan.logic.encodeTodos
+import de.oscar.tagesplan.logic.legacyTodoOrder
 import java.time.LocalTime
 
 /**
@@ -31,9 +32,13 @@ enum class TodoProof { Tap, Photo }
 class TodoStore(context: Context) {
     private val prefs = context.getSharedPreferences("todo", Context.MODE_PRIVATE)
 
-    fun load(): List<TodoItem> = prefs.getString("items", null)?.let(::decodeTodos) ?: DefaultTodos
+    /** Gespeicherte Reihenfolge = Anzeige (seit 1.14.0, per Griff änderbar). Ältere Listen einmalig nach Uhrzeit. */
+    fun load(): List<TodoItem> {
+        val items = prefs.getString("items", null)?.let(::decodeTodos) ?: return DefaultTodos
+        return if (prefs.getBoolean("ordered", false)) items else legacyTodoOrder(items)
+    }
 
     fun save(items: List<TodoItem>) {
-        prefs.edit().putString("items", encodeTodos(items)).apply()
+        prefs.edit().putString("items", encodeTodos(items)).putBoolean("ordered", true).apply()
     }
 }

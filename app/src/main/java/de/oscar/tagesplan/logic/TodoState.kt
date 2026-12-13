@@ -6,6 +6,7 @@ import de.oscar.tagesplan.data.Quest
 import de.oscar.tagesplan.data.TodoItem
 import de.oscar.tagesplan.data.TodoProof
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** Ein To-do als Quest: gleiche Punkte- und Tageslogik (einmal pro Tag, Rücknahme, am neuen Tag wieder offen). */
 fun todoQuest(item: TodoItem) = Quest("todo:${item.id}", item.name, item.points)
@@ -24,6 +25,15 @@ fun completeTodo(quests: QuestState, item: TodoItem, day: LocalDate, proof: Todo
 /** Neue, eindeutige ID für einen eigenen Eintrag. */
 fun newTodoId(items: List<TodoItem>): String =
     generateSequence(1) { it + 1 }.map { "todo$it" }.first { id -> items.none { it.id == id } }
+
+/** Eintrag von Platz [from] nach [to] verschieben (Ziehen am Griff); Ziel wird in die Liste begrenzt, ungültiges [from] ändert nichts. */
+fun moveTodo(items: List<TodoItem>, from: Int, to: Int): List<TodoItem> {
+    if (from !in items.indices) return items
+    return items.toMutableList().apply { add(to.coerceIn(indices), removeAt(from)) }
+}
+
+/** Listen von vor 1.14.0 wurden nach Uhrzeit angezeigt: einmalig so übernehmen, Einträge ohne Uhrzeit ans Ende. */
+fun legacyTodoOrder(items: List<TodoItem>): List<TodoItem> = items.sortedBy { it.time ?: LocalTime.MAX }
 
 /** Eine Zeile pro Eintrag: ID, Uhrzeit (leer = keine), Punkte, Name. */
 fun encodeTodos(items: List<TodoItem>): String = items.joinToString("\n") {
