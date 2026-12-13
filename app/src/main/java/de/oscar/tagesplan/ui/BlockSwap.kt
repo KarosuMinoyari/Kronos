@@ -1,7 +1,6 @@
 package de.oscar.tagesplan.ui
 
 import android.os.SystemClock
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -9,56 +8,136 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import de.oscar.tagesplan.data.ViewStore
 import de.oscar.tagesplan.logic.SWAP_MS
+import de.oscar.tagesplan.logic.SwapStyle
 import de.oscar.tagesplan.logic.blockSwapProgress
+import de.oscar.tagesplan.logic.stripeProgress
+import kotlin.math.hypot
 
-/** Stand eines Blockwechsels: [previous] nur während des Übergangs, [progress] 0..1 (1 = fertig). */
-internal class BlockSwap<T>(val current: T, val previous: T?, val progress: Float)
-
-private class SwapHolder<T>(var shown: T) {
-    var previous: T? = null
+private class SwapHolder(var key: Any?) {
     var startedAt = 0L
+    var running = false
+    var snapshot: GraphicsLayer? = null
+    var recordIndex = 0
+    var style = SwapStyle.Fade
 }
 
 /**
- * Weicher Wechsel, wenn sich [block] ändert: Ease-in-out in [SWAP_MS], gezeichnet im Takt von [fps].
- * Ohne [animate] (Bewegung aus, App mitten im Block geöffnet) sofort der neue Stand. Das erste Erscheinen hat nie einen Übergang.
+ * Übergang beim Blockwechsel über die ganze Fläche: Das letzte Bild des alten Blocks wird festgehalten und mit dem
+ * Stil der Phase bzw. der Optionen (sonst Zufall) über den neuen Block gelegt, [SWAP_MS] Ease-in-out im Takt von [fps].
+ * Ohne [animate] (Bewegung aus, App mitten im Block geöffnet) sofort der neue Stand; das erste Erscheinen nie animiert.
+ * [key] = der aktuelle Block, [title] und [seed] bestimmen den Stil.
  */
 @Composable
-internal fun <T> rememberBlockSwap(block: T, animate: Boolean, fps: Int): BlockSwap<T> {
-    val h = remember { SwapHolder(block) }
-    if (block != h.shown) {
-        // Synchron beim Zeichnen des neuen Blocks, damit er nie kurz ohne Übergang aufblitzt.
-        h.previous = h.shown.takeIf { animate }
-        h.startedAt = SystemClock.uptimeMillis()
-        h.shown = block
-    }
+internal fun Modifier.blockTransition(key: Any, title: String, seed: Long, animate: Boolean, fps: Int, accent: Color): Modifier {
+    val context = LocalContext.current
+    val layerA = rememberGraphicsLayer()
+    val layerB = rememberGraphicsLayer()
+    val h = remember { SwapHolder(key) }
     var frame by remember { mutableLongStateOf(0L) }
-    val running = h.previous != null
-    LaunchedEffect(h.startedAt, running) {
-        if (!running) return@LaunchedEffect
-        ticker(fps) { now ->
-            frame = now
-            now - h.startedAt < SWAP_MS
+    if (key != h.key) {
+        h.key = key
+        if (animate) {
+            // Die Ebene, in die zuletzt gezeichnet wurde, hält das alte Bild; ab jetzt in die andere aufnehmen.
+            h.snapshot = if (h.recordIndex == 0) layerA else layerB
+            h.recordIndex = 1 - h.recordIndex
+            h.startedAt = SystemClock.uptimeMillis()
+            h.style = ViewStore(context).swapStyleFor(title, seed)
+            h.running = true
+        } else {
+            h.running = false
+            h.snapshot = null
         }
-        h.previous = null
-        frame = SystemClock.uptimeMillis()
     }
-    val previous = h.previous
-    val progress = if (previous == null) 1f else blockSwapProgress((frame - h.startedAt).coerceAtLeast(0))
-    return BlockSwap(h.shown, previous, progress)
+    LaunchedEffect(h.startedAt, h.running) {
+        if (!h.running) return@LaunchedEffect
+        try {
+            ticker(fps) { now ->
+                frame = now
+                now - h.startedAt < SWAP_MS
+            }
+        } finally {
+            h.running = false
+            h.snapshot = null
+            frame = SystemClock.uptimeMillis()
+        }
+    }
+    return drawWithContent {
+        val snap = h.snapshot
+        if (h.running && snap != null) {
+            drawSwap(h.style, blockSwapProgress((frame - h.startedAt).coerceAtLeast(0)), snap, accent)
+        } else {
+            val layer = if (h.recordIndex == 0) layerA else layerB
+            layer.record { this@drawWithContent.drawContent() }
+            drawLayer(layer)
+        }
+    }
 }
 
-/** Alter Inhalt blendet aus und gleitet nach oben, neuer blendet ein und kommt von unten. */
-@Composable
-internal fun <T> SwapBox(swap: BlockSwap<T>, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
-    Box(modifier) {
-        val p = swap.progress
-        swap.previous?.let { old ->
-            Box(Modifier.graphicsLayer { alpha = 1f - p; translationY = -18.dp.toPx() * p }) { content(old) }
+/** Neuer Block (drawContent) und altes Bild ([old]) je nach Stil; [p] 0..1 bereits geglättet. */
+private fun ContentDrawScope.drawSwap(style: SwapStyle, p: Float, old: GraphicsLayer, accent: Color) {
+    val w = size.width
+    val h = size.height
+    val line = 1.5f * density
+    clipRect {
+        when (style) {
+            SwapStyle.Fade -> {
+                this@drawSwap.drawContent()
+                old.alpha = 1f - p
+                drawLayer(old)
+            }
+            SwapStyle.SlideUp -> {
+                translate(top = -h * p) { old.alpha = 1f; drawLayer(old) }
+                translate(top = h * (1f - p)) { this@drawSwap.drawContent() }
+            }
+            SwapStyle.Wipe -> {
+                this@drawSwap.drawContent()
+                val x = w * p
+                clipRect(left = x) { old.alpha = 1f; drawLayer(old) }
+                drawLine(accent, Offset(x, 0f), Offset(x, h), strokeWidth = line)
+            }
+            SwapStyle.Zoom -> {
+                scale(0.92f + 0.08f * p) { this@drawSwap.drawContent() }
+                scale(1f + 0.12f * p) { old.alpha = 1f - p; drawLayer(old) }
+            }
+            SwapStyle.Circle -> {
+                // Kreis öffnet sich vom unteren linken Rand (wo die Sanduhr ausläuft) zum neuen Block.
+                this@drawSwap.drawContent()
+                val origin = Offset(0f, h)
+                val r = hypot(w, h) * p
+                val hole = Path().apply { addOval(androidx.compose.ui.geometry.Rect(origin, r)) }
+                clipPath(hole, ClipOp.Difference) { old.alpha = 1f; drawLayer(old) }
+                if (p in 0.001f..0.999f) drawCircle(accent, r, origin, style = Stroke(line))
+            }
+            SwapStyle.Stripes -> {
+                this@drawSwap.drawContent()
+                val n = 6
+                old.alpha = 1f
+                for (i in 0 until n) {
+                    val s = stripeProgress(p, i, n)
+                    val top = h * i / n
+                    val bottom = h * (i + 1) / n
+                    // Gerade Streifen ziehen nach rechts ab, ungerade nach links.
+                    if (i % 2 == 0) clipRect(left = w * s, top = top, right = w, bottom = bottom) { drawLayer(old) }
+                    else clipRect(left = 0f, top = top, right = w * (1f - s), bottom = bottom) { drawLayer(old) }
+                }
+            }
         }
-        Box(Modifier.graphicsLayer { alpha = if (swap.previous == null) 1f else p; translationY = 18.dp.toPx() * (1f - p) }) { content(swap.current) }
     }
 }

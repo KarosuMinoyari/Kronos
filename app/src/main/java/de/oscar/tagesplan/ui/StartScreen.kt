@@ -1,6 +1,8 @@
 package de.oscar.tagesplan.ui
 
-import androidx.compose.ui.graphics.lerp
+import java.time.LocalDate
+import de.oscar.tagesplan.logic.DAY_MINUTES
+import de.oscar.tagesplan.logic.minuteOf
 import de.oscar.tagesplan.logic.freshSwitch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,15 +78,19 @@ fun StartScreen(
     cookHint: String? = null,
 ) {
     val status = planStatusAt(now, plan)
-    // Blockwechsel: Farbe, Sanduhr (füllt sich neu), Name und Hinweis gehen weich über, nur beim echten Wechsel.
-    val swap = rememberBlockSwap(status.current, animate && freshSwitch(status.current.start, now), fps)
-    val block = swap.current
-    val p = swap.progress
-    val color = swap.previous?.let { lerp(it.color, block.color, p) } ?: block.color
+    val block = status.current
+    val color = block.color
+    // Blockwechsel: Übergang über die ganze Fläche (Stil je Phase, fest oder Zufall), nur beim echten Wechsel.
+    val swapSeed = LocalDate.now().toEpochDay() * DAY_MINUTES + minuteOf(block.start)
 
-    Row(Modifier.fillMaxSize().backdrop(backgroundId, color, animate, fps)) {
+    Row(
+        Modifier
+            .fillMaxSize()
+            .blockTransition(block, block.title, swapSeed, animate && freshSwitch(block.start, now), fps, block.color)
+            .backdrop(backgroundId, color, animate, fps),
+    ) {
         // Sanduhr am linken Rand über die ganze Höhe.
-        DrainingBar((1f - status.progress) * p, color, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight())
+        DrainingBar(1f - status.progress, color, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight())
 
         Column(Modifier.fillMaxSize().padding(start = 22.dp, end = 28.dp, top = 24.dp, bottom = 24.dp)) {
             // Oberer Teil rollt, falls ein langer Name viel Platz braucht; „Danach“ und Tagesband bleiben unten stehen.
@@ -97,18 +103,14 @@ fun StartScreen(
                     Text(formatClock(now), style = Type.Clock, color = Ink.Secondary)
                 }
                 Spacer(Modifier.height(24.dp))
-                SwapBox(swap) { b ->
-                    Column {
-                        ActivityTitle(b.title)
-                        b.hint?.let {
-                            Spacer(Modifier.height(12.dp))
-                            Text(it, style = Type.Hint, color = Ink.Secondary)
-                        }
-                        cookHint?.takeIf { isCookBlock(b) }?.let {
-                            Spacer(Modifier.height(6.dp))
-                            Text(it, style = Type.Hint, color = b.color)
-                        }
-                    }
+                ActivityTitle(block.title)
+                block.hint?.let {
+                    Spacer(Modifier.height(12.dp))
+                    Text(it, style = Type.Hint, color = Ink.Secondary)
+                }
+                cookHint?.takeIf { isCookBlock(block) }?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, style = Type.Hint, color = block.color)
                 }
                 Spacer(Modifier.height(28.dp))
                 Label("Restzeit")

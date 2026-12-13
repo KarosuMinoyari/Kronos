@@ -57,6 +57,8 @@ import de.oscar.tagesplan.data.CardColors
 import de.oscar.tagesplan.data.Frames
 import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.logic.FpsChoices
+import de.oscar.tagesplan.logic.SwapStyle
+import de.oscar.tagesplan.data.ViewStore
 import de.oscar.tagesplan.logic.ShopState
 import de.oscar.tagesplan.lock.LockCardService
 import de.oscar.tagesplan.logic.formatClock
@@ -70,7 +72,7 @@ import java.time.LocalTime
 /** Seiten der Optionen: Startseite mit Kacheln, jede Kachel öffnet eine eigene Seite. */
 enum class SettingsPage(val title: String, val hint: String, internal val icon: LineIcon) {
     Home("Optionen", "", LineIcon.Gear),
-    Graphics("Grafik", "Rahmen, Farbe, Hintergrund, Bewegung, Flüssigkeit", LineIcon.Graphics),
+    Graphics("Grafik", "Rahmen, Farbe, Hintergrund, Bewegung, Übergänge", LineIcon.Graphics),
     Alarm("Wecker", "Weckton, Probe-Wecker, Erlaubnisse", LineIcon.Alarm),
     Lock("Sperrbildschirm", "Karte, Erlaubnisse, Xiaomi", LineIcon.Lock),
     Plan("Tagesplan", "Blöcke, Punkte, Standard", LineIcon.Calendar),
@@ -108,7 +110,12 @@ fun SettingsScreen(
         }
         when (page) {
             SettingsPage.Home -> SettingsTiles(onOpen)
-            SettingsPage.Graphics -> CardDesignSection(shop, active, onShopChange)
+            SettingsPage.Graphics -> {
+                CardDesignSection(shop, active, onShopChange)
+                Spacer(Modifier.height(44.dp))
+                Section("Übergang beim Blockwechsel")
+                SwapSettings(plan)
+            }
             SettingsPage.Alarm -> AlarmSection(active, plan)
             SettingsPage.Lock -> LockCardSection(active)
             SettingsPage.Plan -> PlanEditor(plan, onPlanChange)
@@ -557,4 +564,53 @@ internal fun ConfirmRow(label: String, detail: String, confirmText: String, onCo
             armed = !armed
         },
     )
+}
+
+// --- Übergang beim Blockwechsel ---
+
+/**
+ * Übergang beim Blockwechsel: Zufall (Standard) oder ein fester Stil; darunter pro Phase (Blockname) ein eigener Stil,
+ * Antippen wechselt reihum (wie oben → Überblenden → … → wie oben). Gilt für Heute und die Karte, nur mit „Bewegung“.
+ */
+@Composable
+private fun SwapSettings(plan: List<PlanBlock>) {
+    val context = LocalContext.current
+    val view = remember { ViewStore(context) }
+    var fixed by remember { mutableStateOf(view.swapFixed) }
+    var perPhase by remember { mutableStateOf(view.swapPerPhase) }
+    Text(
+        "Wenn ein Block endet, wechselt die Anzeige mit einem kurzen Übergang (gut eine halbe Sekunde). Nur mit „Bewegung“.",
+        style = Type.RowHint,
+        color = Ink.Tertiary,
+        modifier = Modifier.padding(vertical = 12.dp),
+    )
+    val options: List<SwapStyle?> = listOf(null) + SwapStyle.entries
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        options.forEach { o ->
+            val on = o == fixed
+            Column(Modifier.heightIn(min = 44.dp).selectable(on, role = Role.RadioButton) { fixed = o; view.swapFixed = o }, verticalArrangement = Arrangement.Center) {
+                Label(o?.label ?: "Zufall", color = if (on) Ink.Primary else Ink.Secondary)
+                Spacer(Modifier.height(4.dp))
+                Box(Modifier.width(18.dp).height(2.dp).background(if (on) Ink.Primary else Color.Transparent))
+            }
+        }
+    }
+    Spacer(Modifier.height(18.dp))
+    Label("Pro Phase")
+    Spacer(Modifier.height(4.dp))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
+    plan.sortedBy { it.start }.map { it.title }.distinct().forEach { title ->
+        val own = perPhase[title]
+        SettingRow(
+            label = title,
+            value = (own?.label ?: "wie oben").uppercase(),
+            valueColor = if (own != null) Ink.Primary else Ink.Tertiary,
+            modifier = Modifier.clickable {
+                // Reihum: wie oben → jeder Stil → wie oben.
+                val next = options.getOrNull(options.indexOf(own) + 1)
+                perPhase = if (next == null) perPhase - title else perPhase + (title to next)
+                view.swapPerPhase = perPhase
+            },
+        )
+    }
 }

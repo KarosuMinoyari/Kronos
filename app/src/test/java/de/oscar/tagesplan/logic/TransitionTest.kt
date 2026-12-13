@@ -49,6 +49,33 @@ class TransitionTest {
     }
 
     @Test
+    fun stil_phaseVorFestVorZufall() {
+        val phase = mapOf("Schlafen" to SwapStyle.Circle)
+        assertEquals(SwapStyle.Circle, pickSwapStyle(SwapStyle.Fade, phase, "Schlafen", 1))
+        assertEquals(SwapStyle.Fade, pickSwapStyle(SwapStyle.Fade, phase, "Uni", 1))
+        // Zufall: gleicher Wechsel → gleicher Stil; über viele Wechsel kommen alle vor
+        assertEquals(pickSwapStyle(null, emptyMap(), "Uni", 42), pickSwapStyle(null, emptyMap(), "Uni", 42))
+        val seen = (0L until 200L).map { pickSwapStyle(null, emptyMap(), "Uni", it) }.toSet()
+        assertEquals(SwapStyle.entries.toSet(), seen)
+    }
+
+    @Test
+    fun streifen_versetztUndAlleFertig() {
+        assertEquals(0f, stripeProgress(0f, 0, 6), 0f)
+        assertEquals(1f, stripeProgress(1f, 5, 6), 0f)
+        assertTrue(stripeProgress(0.3f, 0, 6) > stripeProgress(0.3f, 5, 6))
+        (0 until 6).forEach { assertEquals(1f, stripeProgress(1f, it, 6), 1e-4f) }
+    }
+
+    @Test
+    fun phasen_speichernUndLaden() {
+        val m = mapOf("Lernen" to SwapStyle.Wipe, "Schlafen" to SwapStyle.Circle)
+        assertEquals(m, decodePerPhase(encodePerPhase(m)))
+        assertEquals(mapOf("Uni" to SwapStyle.Zoom), decodePerPhase("Uni\tZoom\nKaputt\tGibtsNicht\nohneTab"))
+        assertTrue(decodePerPhase(null).isEmpty())
+    }
+
+    @Test
     fun blockwechsel_nurBeimEchtenWechsel() {
         assertTrue(freshSwitch(LocalTime.of(13, 0), LocalTime.of(13, 0)))
         assertTrue(freshSwitch(LocalTime.of(13, 0), LocalTime.of(13, 1)))

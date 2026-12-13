@@ -5,6 +5,10 @@ import de.oscar.tagesplan.logic.DishSort
 import de.oscar.tagesplan.logic.QuestSort
 import de.oscar.tagesplan.logic.TodoSort
 import de.oscar.tagesplan.logic.enumOr
+import de.oscar.tagesplan.logic.SwapStyle
+import de.oscar.tagesplan.logic.decodePerPhase
+import de.oscar.tagesplan.logic.encodePerPhase
+import de.oscar.tagesplan.logic.pickSwapStyle
 
 /** Gewählte Sortierungen (SharedPreferences „view“). Unbekannte Werte fallen auf den Standard zurück. */
 class ViewStore(context: Context) {
@@ -15,4 +19,16 @@ class ViewStore(context: Context) {
     // Standard seit 1.17.1: erledigte Quests unten (Offen zuerst); „Standard“ = bleiben an ihrem Platz.
     var questSort: QuestSort get() = enumOr(prefs.getString("questSort", null), QuestSort.Open); set(v) = put("questSort", v)
     var dishSort: DishSort get() = enumOr(prefs.getString("dishSort", null), DishSort.Ready); set(v) = put("dishSort", v)
+
+    /** Fester Übergang beim Blockwechsel; null = Zufall (Standard). */
+    var swapFixed: SwapStyle?
+        get() = prefs.getString("swapFixed", null)?.let { n -> SwapStyle.entries.firstOrNull { it.name == n } }
+        set(v) = prefs.edit().putString("swapFixed", v?.name).apply()
+
+    /** Eigener Übergang je Phase (Blockname). */
+    var swapPerPhase: Map<String, SwapStyle>
+        get() = decodePerPhase(prefs.getString("swapPerPhase", null))
+        set(v) = prefs.edit().putString("swapPerPhase", encodePerPhase(v)).apply()
+
+    fun swapStyleFor(title: String, seed: Long): SwapStyle = pickSwapStyle(swapFixed, swapPerPhase, title, seed)
 }
