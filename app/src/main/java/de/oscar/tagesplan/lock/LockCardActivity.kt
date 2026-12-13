@@ -56,7 +56,9 @@ import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.data.ShopStore
 import de.oscar.tagesplan.logic.ShopState
+import de.oscar.tagesplan.ui.CardPaint
 import de.oscar.tagesplan.ui.cardFrame
+import de.oscar.tagesplan.ui.cardPaint
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.planStatusAt
 import de.oscar.tagesplan.logic.swipeTarget
@@ -103,7 +105,7 @@ class LockCardActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
         setContent {
             TagesplanTheme {
-                LockCard(rememberNow(shown), plan, shop.frameItem.id, motion = shown && shop.motion, onDismiss = ::finish)
+                LockCard(rememberNow(shown), plan, shop.frameItem.id, cardPaint(shop.colorItem.id), motion = shown && shop.motion, onDismiss = ::finish)
             }
         }
     }
@@ -131,6 +133,7 @@ internal fun LockCard(
     now: LocalDateTime,
     plan: List<PlanBlock>,
     frameId: String,
+    paint: CardPaint,
     motion: Boolean,
     onDismiss: () -> Unit,
     footer: @Composable () -> Unit = { Label("←  Zur Seite wischen  →") },
@@ -179,11 +182,11 @@ internal fun LockCard(
                 }
                 .background(Ink.Background)
                 .safeDrawingPadding()
-                // Gewählter Rahmen (Shop) in Blockfarbe, knapp innerhalb der sicheren Fläche; Sanduhr liegt innen.
-                .cardFrame(frameId, block.color, motion),
+                // Gewählter Rahmen in der Rahmenfarbe (fest, nicht die Blockfarbe), knapp innerhalb der sicheren Fläche; Sanduhr liegt innen.
+                .cardFrame(frameId, paint, motion, rebuildKey = block.start),
         ) {
             // Sanduhr am linken Rand über die ganze Höhe: Restzeit in Blockfarbe, läuft von oben nach unten ab.
-            DrainingBar(1f - status.progress, block.color, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight())
+            DrainingBar(1f - status.progress, paint.accent, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight(), paint.vertical)
             Column(Modifier.fillMaxSize().padding(start = 22.dp, end = 28.dp, top = 20.dp, bottom = 24.dp)) {
                 Text(formatClock(now.toLocalTime()), style = Type.Countdown.copy(fontSize = 76.sp), color = Ink.Primary)
                 Label(now.format(DATE_FORMAT), color = Ink.Secondary)
@@ -191,7 +194,7 @@ internal fun LockCard(
                 Spacer(Modifier.weight(1f))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(6.dp).background(block.color))
+                    Box(Modifier.size(6.dp).background(paint.accent))
                     Spacer(Modifier.width(10.dp))
                     Label("Jetzt · seit ${formatClock(block.start)}")
                 }
@@ -200,14 +203,14 @@ internal fun LockCard(
                 Spacer(Modifier.height(28.dp))
                 Label("Restzeit")
                 Spacer(Modifier.height(6.dp))
-                Text(countdown(status.remaining), style = Type.Countdown, color = block.color)
+                Text(countdown(status.remaining), style = Type.Countdown, color = paint.accent)
 
                 Spacer(Modifier.weight(1f))
 
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(6.dp).background(status.next.color))
+                    Box(Modifier.size(6.dp).background(paint.accent.copy(alpha = 0.45f)))
                     Spacer(Modifier.width(10.dp))
                     Label("Danach")
                     Spacer(Modifier.weight(1f))

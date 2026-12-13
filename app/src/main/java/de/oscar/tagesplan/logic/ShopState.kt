@@ -1,15 +1,18 @@
 package de.oscar.tagesplan.logic
 
+import de.oscar.tagesplan.data.CardColors
+import de.oscar.tagesplan.data.DefaultColorId
 import de.oscar.tagesplan.data.DefaultFrameId
 import de.oscar.tagesplan.data.Frames
 import de.oscar.tagesplan.data.RetiredItems
 import de.oscar.tagesplan.data.ShopCategory
 import de.oscar.tagesplan.data.ShopItem
 
-/** Gekaufte Artikel-IDs, gewählter Kartenrahmen, ob höhere Rahmen sich bewegen dürfen. */
+/** Gekaufte Artikel-IDs, gewählter Kartenrahmen und Rahmenfarbe, ob höhere Rahmen sich bewegen dürfen. */
 data class ShopState(
     val owned: Set<String> = emptySet(),
     val frame: String = DefaultFrameId,
+    val color: String = DefaultColorId,
     val motion: Boolean = true,
 ) {
     fun owns(item: ShopItem) = item.price == 0 || item.id in owned
@@ -19,9 +22,13 @@ data class ShopState(
         if (owns(item) || quests.points < item.price) null
         else copy(owned = owned + item.id) to quests.copy(points = quests.points - item.price)
 
-    /** Nur gekaufte Rahmen lassen sich wählen; sonst bleibt alles, wie es ist. */
-    fun select(item: ShopItem): ShopState =
-        if (item.category == ShopCategory.Frame && owns(item)) copy(frame = item.id) else this
+    /** Nur Gekauftes lässt sich wählen (Rahmen oder Farbe); sonst bleibt alles, wie es ist. */
+    fun select(item: ShopItem): ShopState = when {
+        !owns(item) -> this
+        item.category == ShopCategory.Frame -> copy(frame = item.id)
+        item.category == ShopCategory.Color -> copy(color = item.id)
+        else -> this
+    }
 
     /** Entfernte Artikel ([RetiredItems]) erstatten und austragen; Auswahl eines nicht mehr vorhandenen Rahmens zurück auf Gratis. */
     fun withoutRetired(quests: QuestState): Pair<ShopState, QuestState> {
@@ -34,4 +41,8 @@ data class ShopState(
     /** Gewählter Rahmen; unbekannte oder nicht (mehr) gekaufte IDs fallen auf den Gratis-Rahmen zurück. */
     val frameItem: ShopItem
         get() = Frames.firstOrNull { it.id == frame && owns(it) } ?: Frames.first { it.id == DefaultFrameId }
+
+    /** Gewählte Rahmenfarbe; unbekannte oder nicht gekaufte IDs fallen auf die Standardfarbe zurück. */
+    val colorItem: ShopItem
+        get() = CardColors.firstOrNull { it.id == color && owns(it) } ?: CardColors.first { it.id == DefaultColorId }
 }

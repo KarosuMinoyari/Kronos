@@ -1,6 +1,11 @@
 package de.oscar.tagesplan.logic
 
+import de.oscar.tagesplan.data.CardColors
+import de.oscar.tagesplan.data.DefaultColorId
 import de.oscar.tagesplan.data.DefaultFrameId
+import de.oscar.tagesplan.ui.CardPaintIds
+import de.oscar.tagesplan.ui.cardPaint
+import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.data.Frames
 import de.oscar.tagesplan.data.RetiredItems
 import org.junit.Assert.assertEquals
@@ -83,5 +88,46 @@ class ShopStateTest {
         val (shop, quests) = ShopState().buy(holo, QuestState(points = holo.price))!!
         assertEquals(0, quests.points)
         assertEquals(holo, shop.select(holo).frameItem)
+    }
+
+    // --- Rahmenfarben ---
+
+    private val cyan = CardColors.first { it.id == DefaultColorId }
+    private val violet = CardColors.first { it.id == "color_violet" }
+    private val rainbow = CardColors.first { it.id == "grad_rainbow" }
+
+    @Test
+    fun farbe_standardIstCyanUndGratis() {
+        assertEquals(0, cyan.price)
+        assertEquals(cyan, ShopState().colorItem)
+        assertEquals(BlockColors.Cyan, cardPaint(ShopState().colorItem.id).accent)
+    }
+
+    @Test
+    fun farbe_kaufenZiehtPunkteAb_auswahlNurGekauft() {
+        assertEquals(DefaultColorId, ShopState().select(violet).color) // nicht gekauft
+        assertNull(ShopState().buy(violet, QuestState(points = violet.price - 1)))
+        val (shop, quests) = ShopState().buy(violet, QuestState(points = 100))!!
+        assertEquals(100 - violet.price, quests.points)
+        val chosen = shop.select(violet)
+        assertEquals(violet, chosen.colorItem)
+        assertEquals(shop.frame, chosen.frame) // Farbwahl lässt den Rahmen in Ruhe
+    }
+
+    @Test
+    fun farbe_unbekannteOderUngekaufteIdFaelltAufStandardZurueck() {
+        assertEquals(cyan, ShopState(color = "gibt_es_nicht").colorItem)
+        assertEquals(cyan, ShopState(color = "grad_rainbow").colorItem)
+        assertEquals(BlockColors.Cyan, cardPaint("gibt_es_nicht").accent)
+    }
+
+    @Test
+    fun farben_jedeHatFarbton_einfarbigGuenstiger_regenbogenAmTeuersten() {
+        assertEquals(CardColors.map { it.id }.toSet(), CardPaintIds)
+        val (gradients, solids) = CardColors.partition { cardPaint(it.id).isGradient }
+        assertTrue(solids.size >= 5 && gradients.size >= 6)
+        assertTrue(solids.maxOf { it.price } < gradients.minOf { it.price })
+        assertEquals(rainbow, CardColors.maxBy { it.price })
+        assertEquals(1, CardColors.count { it.price == rainbow.price })
     }
 }

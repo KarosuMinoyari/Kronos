@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import de.oscar.tagesplan.data.CardColors
 import de.oscar.tagesplan.data.Frames
 import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.logic.ShopState
@@ -73,7 +75,6 @@ fun SettingsScreen(
     onPlanChange: (List<PlanBlock>?) -> Unit,
     points: Int,
     shop: ShopState,
-    accent: Color,
     onShopChange: (ShopState) -> Unit,
     onResetPoints: () -> Unit,
 ) {
@@ -91,7 +92,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(44.dp))
 
         Section("Karte gestalten")
-        CardDesignSection(shop, accent, onShopChange)
+        CardDesignSection(shop, active, onShopChange)
         Spacer(Modifier.height(44.dp))
 
         Section("Tagesplan")
@@ -192,25 +193,65 @@ private fun LockCardSection(active: Boolean) {
 
 // --- Karte gestalten ---
 
-/** Gekaufte Rahmen zur Auswahl (Vorschau in Blockfarbe) und Schalter für die Bewegung. */
+/** Live-Vorschau, gekaufte Rahmen, gekaufte Rahmenfarben und Schalter für die Bewegung. */
 @Composable
-private fun CardDesignSection(shop: ShopState, accent: Color, onShopChange: (ShopState) -> Unit) {
-    val selected = shop.frameItem
-    Frames.filter(shop::owns).forEach { frame ->
-        val isSelected = frame == selected
-        Column(Modifier.selectable(isSelected, role = Role.RadioButton) { onShopChange(shop.select(frame)) }) {
+private fun CardDesignSection(shop: ShopState, active: Boolean, onShopChange: (ShopState) -> Unit) {
+    val frame = shop.frameItem
+    val color = shop.colorItem
+    val paint = cardPaint(color.id)
+
+    // Live: zeigt genau die aktuelle Kombination, bewegt sich wie auf der Karte (wenn Bewegung an).
+    Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        FramePreview(frame.id, paint, motion = active && shop.motion, width = 76.dp, height = 112.dp)
+        Spacer(Modifier.width(22.dp))
+        Column(Modifier.weight(1f)) {
+            Label("Auf der Karte")
+            Spacer(Modifier.height(6.dp))
+            Text(frame.name, style = Type.RowTitle, color = Ink.Primary)
+            Text(color.name, style = Type.RowHint, color = paint.accent)
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
+
+    Spacer(Modifier.height(18.dp))
+    Label("Rahmen")
+    Frames.filter(shop::owns).forEach { item ->
+        val isSelected = item == frame
+        Column(Modifier.selectable(isSelected, role = Role.RadioButton) { onShopChange(shop.select(item)) }) {
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                FramePreview(frame.id, if (isSelected) accent else Ink.Tertiary)
+                FramePreview(item.id, if (isSelected) paint else CardPaint(listOf(Ink.Tertiary)))
                 Spacer(Modifier.width(18.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(frame.name, style = Type.RowTitle, color = if (isSelected) Ink.Primary else Ink.Secondary)
-                    frame.hint?.let { Text(it, style = Type.RowHint, color = Ink.Tertiary) }
+                    Text(item.name, style = Type.RowTitle, color = if (isSelected) Ink.Primary else Ink.Secondary)
+                    item.hint?.let { Text(it, style = Type.RowHint, color = Ink.Tertiary) }
                 }
-                if (isSelected) Label("Aktiv", color = accent)
+                if (isSelected) Label("Aktiv", color = paint.accent)
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
         }
     }
+
+    Spacer(Modifier.height(22.dp))
+    Label("Farbe")
+    Spacer(Modifier.height(12.dp))
+    // Farbfelder: senkrechter Verlauf bzw. Vollfarbe, gewähltes Feld mit heller Kontur.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        CardColors.filter(shop::owns).forEach { item ->
+            val isSelected = item == color
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .semantics { contentDescription = item.name }
+                    .selectable(isSelected, role = Role.RadioButton) { onShopChange(shop.select(item)) }
+                    .then(if (isSelected) Modifier.border(1.5.dp, Ink.Primary, RoundedCornerShape(4.dp)) else Modifier)
+                    .padding(5.dp)
+                    .background(cardPaint(item.id).vertical, RoundedCornerShape(2.dp)),
+            )
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
+
     SettingRow(
         label = "Bewegung",
         hint = "Pulsieren und Glanz der höheren Rahmen, nur solange die Karte sichtbar ist. Aus spart Akku.",
@@ -218,9 +259,9 @@ private fun CardDesignSection(shop: ShopState, accent: Color, onShopChange: (Sho
         valueColor = if (shop.motion) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(shop.motion, role = Role.Switch) { onShopChange(shop.copy(motion = it)) },
     )
-    if (Frames.any { !shop.owns(it) }) {
+    if ((Frames + CardColors).any { !shop.owns(it) }) {
         Spacer(Modifier.height(12.dp))
-        Text("Weitere Rahmen gibt es im Shop.", style = Type.RowHint, color = Ink.Tertiary)
+        Text("Weitere Rahmen und Farben gibt es im Shop.", style = Type.RowHint, color = Ink.Tertiary)
     }
 }
 

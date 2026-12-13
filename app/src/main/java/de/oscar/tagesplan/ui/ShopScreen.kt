@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.data.ShopCategory
 import de.oscar.tagesplan.data.ShopItem
@@ -36,7 +37,9 @@ import de.oscar.tagesplan.ui.theme.Type
 
 /** Shop: Punkte gegen Artikel tauschen, nach Kategorie gruppiert. Kauf mit zweitem Tipp bestätigt. */
 @Composable
-fun ShopScreen(points: Int, shop: ShopState, accent: Color, onPreview: (ShopItem) -> Unit, onBuy: (ShopItem) -> Unit) {
+fun ShopScreen(points: Int, shop: ShopState, onPreview: (ShopItem) -> Unit, onBuy: (ShopItem) -> Unit) {
+    val myPaint = cardPaint(shop.colorItem.id)
+    val myFrame = shop.frameItem.id
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 32.dp)) {
         item { PointsHeader(points, "Punkte aus Quests hier eintauschen.") }
         ShopCategory.entries.forEach { category ->
@@ -49,23 +52,39 @@ fun ShopScreen(points: Int, shop: ShopState, accent: Color, onPreview: (ShopItem
                     Label("${items.count(shop::owns)}/${items.size}")
                 }
                 Spacer(Modifier.height(4.dp))
-                Text("Lange drücken: Vorschau auf der Karte.", style = Type.RowHint, color = Ink.Tertiary)
+                val hint = if (category == ShopCategory.Color) "Lange drücken: Karte mit deinem Rahmen in dieser Farbe." else "Lange drücken: Vorschau auf der Karte."
+                Text(hint, style = Type.RowHint, color = Ink.Tertiary)
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
             }
             items(items, key = { it.id }) { item ->
-                ShopRow(item, tier = items.indexOf(item) + 1, owned = shop.owns(item), points = points, accent = accent, onPreview = { onPreview(item) }) { onBuy(item) }
+                val owned = shop.owns(item)
+                // Rahmen: in deiner Farbe (ungekauft grau). Farben: dein Rahmen in dieser Farbe.
+                val (frame, paint, kicker) = when (category) {
+                    ShopCategory.Frame -> Triple(item.id, if (owned) myPaint else CardPaint(listOf(Ink.Secondary)), "Stufe ${items.indexOf(item) + 1}")
+                    ShopCategory.Color -> cardPaint(item.id).let { Triple(myFrame, it, if (it.isGradient) "Verlauf" else "Einfarbig") }
+                }
+                ShopRow(item, kicker, frame, paint, owned, points, onPreview = { onPreview(item) }) { onBuy(item) }
             }
         }
         item {
             Spacer(Modifier.height(20.dp))
-            Text("Gekaufte Rahmen wählst du unter Optionen → Karte gestalten.", style = Type.RowHint, color = Ink.Tertiary)
+            Text("Gekaufte Rahmen und Farben wählst du unter Optionen → Karte gestalten.", style = Type.RowHint, color = Ink.Tertiary)
         }
     }
 }
 
 @Composable
-private fun ShopRow(item: ShopItem, tier: Int, owned: Boolean, points: Int, accent: Color, onPreview: () -> Unit, onBuy: () -> Unit) {
+private fun ShopRow(
+    item: ShopItem,
+    kicker: String,
+    previewFrame: String,
+    previewPaint: CardPaint,
+    owned: Boolean,
+    points: Int,
+    onPreview: () -> Unit,
+    onBuy: () -> Unit,
+) {
     var armed by remember(owned) { mutableStateOf(false) }
     val missing = item.price - points
     val note = when {
@@ -81,10 +100,10 @@ private fun ShopRow(item: ShopItem, tier: Int, owned: Boolean, points: Int, acce
         ) { if (!owned) { if (armed && missing <= 0) onBuy() else armed = !armed } },
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            FramePreview(item.id, if (owned) accent else Ink.Secondary)
+            FramePreview(previewFrame, previewPaint)
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
-                Label("Stufe $tier")
+                Label(kicker)
                 Spacer(Modifier.height(2.dp))
                 Text(item.name, style = Type.RowTitle, color = Ink.Primary)
                 note?.let { Text(it, style = Type.RowHint, color = if (armed && missing > 0) BlockColors.Red else Ink.Tertiary) }
@@ -100,8 +119,8 @@ private fun ShopRow(item: ShopItem, tier: Int, owned: Boolean, points: Int, acce
     }
 }
 
-/** Kleine Hochformat-Karte mit dem Rahmen, statisch (Vorschau soll keinen Akku kosten). */
+/** Kleine Hochformat-Karte mit Rahmen und Farbe; in Listen statisch (Vorschau soll keinen Akku kosten). */
 @Composable
-internal fun FramePreview(frameId: String, color: Color) {
-    Box(Modifier.size(width = 38.dp, height = 56.dp).background(Ink.Surface).cardFrame(frameId, color, motion = false, scale = 0.35f))
+internal fun FramePreview(frameId: String, paint: CardPaint, motion: Boolean = false, width: Dp = 38.dp, height: Dp = 56.dp) {
+    Box(Modifier.size(width = width, height = height).background(Ink.Surface).cardFrame(frameId, paint, motion, scale = width / 38.dp * 0.35f))
 }

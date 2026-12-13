@@ -9,7 +9,7 @@
   - MINOR: wichtige neue Funktion oder neuer Tab (PATCH auf 0).
   - PATCH: Bugfix oder kleine Designänderung.
   - Reine Doku-/Workflow-Änderungen ohne Wirkung auf die App: Version bleibt.
-  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.5.1.
+  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.6.0.
 
 ## Bauen
 
@@ -37,14 +37,15 @@
 - `ui/CalendarScreen.kt`: Zeitleiste des Tages; Zeilenhöhe folgt der Dauer.
 - `ui/QuestsScreen.kt`: Punktestand und Extra-Quests (enthält `PointsHeader`).
 - `ui/ShopScreen.kt`: Shop, Artikel nach Kategorie, Kauf mit zweitem Tipp (enthält `FramePreview`).
-- `ui/CardFrame.kt`: Kartenrahmen als Modifier `cardFrame` (Canvas-Formen, Schein, Glanz-Komet `sheen`, Bewegung mit ca. 12 fps im gemeinsamen 60-s-Takt, Aufbau-Animation).
+- `ui/CardPaint.kt`: Rahmenfarben (`CardPaint`: Farbstopps + Akzent, `cardPaint(id)` mit Rückfall auf Cyan, `DefaultCardAccent`).
+- `ui/CardFrame.kt`: Kartenrahmen als Modifier `cardFrame` (Canvas-Formen, Verläufe per Ebene + Kreisverlauf um die Kartenmitte eingefärbt und mit dem Glanz gedreht, Schein, Glanz-Komet `sheen`, Bewegung mit ca. 12 fps im gemeinsamen 60-s-Takt, Aufbau-Animation).
 - `ui/SettingsScreen.kt`: Optionen (Sperrbildschirm, Erlaubnisse, Karte gestalten, Plan-Editor, Punkte zurücksetzen).
 - `ui/theme/Theme.kt`: `Ink`, `BlockColors`, `Type`, `TagesplanTheme`.
 - `data/PlanBlock.kt`, `data/DefaultPlan.kt`: Block-Modell, Standard-Tagesplan.
 - `data/PlanStore.kt`: bearbeiteter Plan (SharedPreferences); ohne Eintrag gilt `DefaultPlan`.
 - `data/Quests.kt`, `data/QuestStore.kt`: Extra-Quests (ID nie ändern) und gespeicherte Punkte.
-- `data/Shop.kt`: Shop-Artikel `ShopItems` (ID nie ändern; Name, Preis, Kategorie), `ShopStore` (gekauft, gewählter Rahmen, Bewegung an/aus).
-- `logic/ShopState.kt`: Kauf (zieht Punkte ab, zu wenig Punkte → kein Kauf), Rahmenwahl, Rückfall auf Gratis-Rahmen, Erstattung entfernter Artikel.
+- `data/Shop.kt`: Shop-Artikel `ShopItems` (ID nie ändern; Name, Preis, Kategorie Rahmen oder Rahmenfarbe), `Frames`, `CardColors`, `ShopStore` (gekauft, gewählter Rahmen, gewählte Farbe, Bewegung an/aus).
+- `logic/ShopState.kt`: Kauf (zieht Punkte ab, zu wenig Punkte → kein Kauf), Rahmen- und Farbwahl, Rückfall auf Gratis-Rahmen bzw. Cyan, Erstattung entfernter Artikel.
 - `logic/PlanStatus.kt`: aktueller/nächster Block, Restzeit, Fortschritt, Tagessegmente, Formatierung, Minutentakt.
 - `logic/PlanCodec.kt`: Plan als Text speichern/laden, Prüfung (`validatePlan`), Uhrzeit-Eingabe (`parseClock`).
 - `logic/QuestState.kt`: Punkte, Abhaken/Rücknahme, Tageswechsel.
@@ -63,15 +64,16 @@
 - Quests (früher „Shop“): Punktestand (Währung „P“), 6 Extra-Quests (Gym 30, Liegestütze 10, Spaziergang 10, Kapitel lesen 10, Aufräumen 15, Kalt duschen 5). Einmal pro Tag abhakbar, nochmal tippen nimmt zurück, am neuen Tag wieder offen.
 - Shop: Punkte gegen Artikel tauschen, nach Kategorie gruppiert, Kauf mit zweitem Tipp bestätigt (zu wenig Punkte → Hinweis „Noch X P sammeln“). Erste Kategorie Kartenrahmen, 9 Stufen mit eigener Canvas-Form: Linie (gratis), Fase 40, Doppel 150 (Schein), Segment 250 (gestrichelte Kontur, pulsiert), Prisma 400 (doppelte Fase, Eckwinkel, umlaufender Glanz), Gegenlauf 600 (zwei Konturen, Glanz außen im und innen gegen den Uhrzeigersinn), Funken 800 (Lichtpunkte wandern in zwei Richtungen und funkeln, Eckakzente pulsieren), Spektrum 1100 (Glanz als Verlauf von der Nachbarfarbe zur Blockfarbe, Innenlinie in Nachbarfarbe), Hologramm 1500 (baut sich beim Erscheinen und Blockwechsel in 1,4 s auf, Scanband hellt nur den Rahmen auf, feine Skala rechts, leichtes Flimmern). Bewegung nur bei sichtbarer Karte, ca. 12 fps, in Optionen abschaltbar. Vorschauen in Listen statisch.
   - Lange drücken auf einen Rahmen (auch ungekauft, kostenlos): Vollbild-Vorschau über der App, nutzt dieselbe `LockCard` wie der Sperrbildschirm (Uhrzeit, Block, Restzeit, Sanduhr, Rahmen); Bewegung dort immer an (unabhängig von der Option), Hologramm baut sich auf. Unten „Vorschau · Name · Preis“. Tippen, Wischen oder Zurück schließt. Hinweis „Lange drücken: Vorschau auf der Karte.“ unter der Kategorie. „Winkel“ (80) wurde in 1.4.0 entfernt: Besitzer bekommen beim App-Start 80 P zurück, Auswahl fällt auf „Linie“ (`RetiredItems` in `data/Shop.kt`, `ShopState.withoutRetired`).
+  - Zweite Kategorie Rahmenfarben (gelten für Rahmen und Sanduhr der Karte): einfarbig Cyan (Standard, gratis), Weiß, Violett, Orange, Grün, Rot je 30; Verläufe Lagune (Blau–Türkis–Grün) 120, Bonbon (Hellblau–Pink) 120, Sonnenuntergang (Rot–Orange–Gelb) 160, Nebel (Violett–Magenta) 160, Frühling (Grün–Gelb) 160, Chrom (Silber–Weiß) 200, Regenbogen 350. Verlauf läuft entlang der Kontur und dreht sich bei bewegten Rahmen mit dem Glanz (6 s). Shop-Zeilen zeigen bei Farben deinen Rahmen in dieser Farbe; lange drücken auf eine Farbe zeigt die Karte mit deinem Rahmen in dieser Farbe (auch ungekauft).
 - Optionen:
   - Schalter für die Sperrbildschirm-Karte, Status der Erlaubnisse („Über anderen Apps anzeigen“, Benachrichtigungen) mit Sprung in die Systemeinstellungen, Xiaomi-Hinweis.
   - Tagesplan bearbeiten: Block antippen → Startzeit, Name, Hinweis, Farbe ändern, löschen; Block hinzufügen; „Standard wiederherstellen“ (zweimal tippen). Ungültiges wird abgewiesen (leerer Name, doppelte Startzeit, letzter Block).
-  - Karte gestalten: gekaufte Rahmen mit Vorschau in Blockfarbe auswählen, Schalter „Bewegung“.
+  - Karte gestalten: große Live-Vorschau der aktuellen Kombination (bewegt sich, wenn Bewegung an), gekaufte Rahmen auswählen, gekaufte Rahmenfarben als Farbfelder auswählen, Schalter „Bewegung“.
   - Punktestand zurücksetzen (zweimal tippen; Käufe bleiben).
-- Sperrbildschirm-Karte: Vollbild (auch hinter Status-/Navigationsleiste und Kamera-Aussparung), Uhrzeit groß oben links mit Datum, Jetzt (seit), Blockname groß, Restzeit, Danach mit Uhrzeit, Sanduhr-Leiste über die ganze Höhe am linken Rand, gewählter Kartenrahmen in Blockfarbe 3 dp innerhalb der sicheren Fläche (Sanduhr liegt innen). Wischen: die ganze Fläche folgt dem Finger, schließt ab 20 % der Breite oder bei schnellem Wisch (≥ 400 dp/s), sonst federt sie zurück; schneller Wisch zurück zur Mitte bricht ab (Logik in `logic/SwipeDismiss.kt`, getestet). Mittleres 200-dp-Band ist von der Zurück-Geste ausgenommen. Entsperren schließt ebenfalls. Vordergrunddienst mit ruhiger Benachrichtigung (Block, Restzeit, Danach) öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs), startet nach Neustart wieder, übernimmt Planänderungen sofort.
+- Sperrbildschirm-Karte: Vollbild (auch hinter Status-/Navigationsleiste und Kamera-Aussparung), Uhrzeit groß oben links mit Datum, Jetzt (seit), Blockname groß, Restzeit, Danach mit Uhrzeit, Sanduhr-Leiste über die ganze Höhe am linken Rand, gewählter Kartenrahmen 3 dp innerhalb der sicheren Fläche (Sanduhr liegt innen). Seit 1.6.0 nutzt die Karte keine Blockfarben mehr, sondern die gewählte Rahmenfarbe (Standard Cyan, `DefaultCardAccent` in `ui/CardPaint.kt`) für Rahmen, Sanduhr (bei Verlauf senkrechter Verlauf), Restzeit und Marken; Hologramm baut sich bei Blockwechsel trotzdem neu auf (`rebuildKey`). Wischen: die ganze Fläche folgt dem Finger, schließt ab 20 % der Breite oder bei schnellem Wisch (≥ 400 dp/s), sonst federt sie zurück; schneller Wisch zurück zur Mitte bricht ab (Logik in `logic/SwipeDismiss.kt`, getestet). Mittleres 200-dp-Band ist von der Zurück-Geste ausgenommen. Entsperren schließt ebenfalls. Vordergrunddienst mit ruhiger Benachrichtigung (Block, Restzeit, Danach) öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs), startet nach Neustart wieder, übernimmt Planänderungen sofort.
   - Braucht „Über anderen Apps anzeigen“ (sonst nur Benachrichtigung) und auf Android 13+ Benachrichtigungen. Xiaomi/HyperOS zusätzlich manuell: „Auf Sperrbildschirm anzeigen“, „Pop-up-Fenster im Hintergrund öffnen“, Autostart, Akku „Keine Einschränkungen“.
 - Plan über Mitternacht, Unit-Tests für Plan-Logik, Speicherformat, Quests sowie Kauf und Rahmenwahl.
-- Versionsnummer zentral in `version.properties`, in den Optionen ganz unten angezeigt („Kronos 1.5.1“).
+- Versionsnummer zentral in `version.properties`, in den Optionen ganz unten angezeigt („Kronos 1.6.0“).
 - APK-Build über GitHub Actions, pro Push auf `main` ein Release `v<Version>` mit `kronos-<Version>.apk` (plus `kronos-debug.apk` für den festen Link), feste Debug-Signatur.
 
 **Geplante Ideen** (nur auf Wunsch bauen):

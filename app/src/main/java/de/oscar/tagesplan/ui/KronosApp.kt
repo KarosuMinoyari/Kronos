@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.data.QuestStore
+import de.oscar.tagesplan.data.ShopCategory
 import de.oscar.tagesplan.data.ShopItem
 import de.oscar.tagesplan.data.ShopStore
 import de.oscar.tagesplan.lock.LockCard
@@ -80,7 +81,7 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                         quests = quests.toggle(quest, LocalDateTime.now().toLocalDate())
                         questStore.save(quests)
                     }
-                    Tab.Shop -> ShopScreen(quests.points, shop, accent, onPreview = { preview = it }) { item ->
+                    Tab.Shop -> ShopScreen(quests.points, shop, onPreview = { preview = it }) { item ->
                         shop.buy(item, quests)?.let { (s, q) ->
                             shop = s
                             quests = q
@@ -98,7 +99,6 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                         },
                         points = quests.points,
                         shop = shop,
-                        accent = accent,
                         onShopChange = {
                             shop = it
                             shopStore.save(it)
@@ -118,7 +118,11 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
             val close = { preview = null }
             BackHandler(onBack = close)
             Box(Modifier.fillMaxSize().pointerInput(item) { detectTapGestures { close() } }) {
-                LockCard(now, plan, item.id, motion = active, onDismiss = close) {
+                // Rahmen: diesen Rahmen in deiner Farbe. Farbe: deinen Rahmen in dieser Farbe. Auch Ungekauftes.
+                val isColor = item.category == ShopCategory.Color
+                val frameId = if (isColor) shop.frameItem.id else item.id
+                val paint = cardPaint(if (isColor) item.id else shop.colorItem.id)
+                LockCard(now, plan, frameId, paint, motion = active, onDismiss = close) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Label("Vorschau")
                         Spacer(Modifier.width(10.dp))

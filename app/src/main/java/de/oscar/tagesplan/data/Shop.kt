@@ -3,12 +3,13 @@ package de.oscar.tagesplan.data
 import android.content.Context
 import de.oscar.tagesplan.logic.ShopState
 
-enum class ShopCategory(val title: String) { Frame("Kartenrahmen") }
+enum class ShopCategory(val title: String) { Frame("Kartenrahmen"), Color("Rahmenfarben") }
 
 /** Artikel im Shop. Die [id] nie ändern (gespeichert). Preis 0 = gratis, gilt immer als gekauft. */
 data class ShopItem(val id: String, val name: String, val price: Int, val category: ShopCategory, val hint: String? = null)
 
 const val DefaultFrameId = "frame_line"
+const val DefaultColorId = "color_cyan"
 
 /** Alle Artikel. Erweitern: Zeile hinzufügen (neue Kategorie in [ShopCategory]). Rahmen nach Stufe sortiert. */
 val ShopItems: List<ShopItem> = listOf(
@@ -21,20 +22,36 @@ val ShopItems: List<ShopItem> = listOf(
     ShopItem("frame_sparks", "Funken", 800, ShopCategory.Frame, "Lichtpunkte wandern, Ecken pulsieren"),
     ShopItem("frame_spectrum", "Spektrum", 1100, ShopCategory.Frame, "Glanz im Verlauf zur Nachbarfarbe"),
     ShopItem("frame_holo", "Hologramm", 1500, ShopCategory.Frame, "Baut sich auf, Scanlinie, leichtes Flimmern"),
+    // Rahmenfarben: Farbtöne stehen in ui/CardPaint.kt (gleiche IDs). Einfarbig günstig, Verläufe teurer, Regenbogen zuletzt.
+    ShopItem(DefaultColorId, "Cyan", 0, ShopCategory.Color, "Einfarbig, Standard"),
+    ShopItem("color_white", "Weiß", 30, ShopCategory.Color, "Einfarbig"),
+    ShopItem("color_violet", "Violett", 30, ShopCategory.Color, "Einfarbig"),
+    ShopItem("color_orange", "Orange", 30, ShopCategory.Color, "Einfarbig"),
+    ShopItem("color_green", "Grün", 30, ShopCategory.Color, "Einfarbig"),
+    ShopItem("color_red", "Rot", 30, ShopCategory.Color, "Einfarbig"),
+    ShopItem("grad_lagoon", "Lagune", 120, ShopCategory.Color, "Verlauf Blau – Türkis – Grün"),
+    ShopItem("grad_candy", "Bonbon", 120, ShopCategory.Color, "Verlauf Hellblau – Pink"),
+    ShopItem("grad_sunset", "Sonnenuntergang", 160, ShopCategory.Color, "Verlauf Rot – Orange – Gelb"),
+    ShopItem("grad_nebula", "Nebel", 160, ShopCategory.Color, "Verlauf Violett – Magenta"),
+    ShopItem("grad_spring", "Frühling", 160, ShopCategory.Color, "Verlauf Grün – Gelb"),
+    ShopItem("grad_chrome", "Chrom", 200, ShopCategory.Color, "Verlauf Silber – Weiß"),
+    ShopItem("grad_rainbow", "Regenbogen", 350, ShopCategory.Color, "Alle Farben, läuft mit dem Glanz"),
 )
 
 /** Aus dem Shop entfernte Artikel mit ihrem Kaufpreis: wer sie besitzt, bekommt die Punkte zurück. */
 val RetiredItems: Map<String, Int> = mapOf("frame_bracket" to 80)
 
 val Frames: List<ShopItem> = ShopItems.filter { it.category == ShopCategory.Frame }
+val CardColors: List<ShopItem> = ShopItems.filter { it.category == ShopCategory.Color }
 
-/** Gekaufte Artikel, gewählter Rahmen und Bewegungs-Schalter, lokal gespeichert. */
+/** Gekaufte Artikel, gewählter Rahmen, gewählte Rahmenfarbe und Bewegungs-Schalter, lokal gespeichert. */
 class ShopStore(context: Context) {
     private val prefs = context.getSharedPreferences("shop", Context.MODE_PRIVATE)
 
     fun load() = ShopState(
         owned = prefs.getStringSet("owned", null).orEmpty().toSet(),
         frame = prefs.getString("frame", null) ?: DefaultFrameId,
+        color = prefs.getString("color", null) ?: DefaultColorId,
         motion = prefs.getBoolean("motion", true),
     )
 
@@ -42,6 +59,7 @@ class ShopStore(context: Context) {
         prefs.edit()
             .putStringSet("owned", state.owned)
             .putString("frame", state.frame)
+            .putString("color", state.color)
             .putBoolean("motion", state.motion)
             .apply()
     }

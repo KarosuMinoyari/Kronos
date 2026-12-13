@@ -11,7 +11,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import android.graphics.SweepGradient
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathMeasure
@@ -35,12 +41,15 @@ private const val HOLO = "frame_holo"
 private val MovingFrames = setOf("frame_segment", "frame_prism", "frame_counter", "frame_sparks", "frame_spectrum", HOLO)
 
 /**
- * Kartenrahmen als Modifier: zeichnet die Form [frameId] hinter den Inhalt, Akzent [color].
+ * Kartenrahmen als Modifier: zeichnet die Form [frameId] hinter den Inhalt in der Rahmenfarbe [paint].
+ * Verläufe laufen als Kreisverlauf um die Kartenmitte entlang der Kontur und drehen sich bei bewegten Rahmen mit dem Glanz (6 s).
+ * [rebuildKey]: wechselt er (z. B. neuer Block), baut sich das Hologramm neu auf.
  * Animiert nur, solange [motion] true ist (Karte sichtbar und in den Optionen erlaubt), mit niedriger Bildrate.
  * [scale] verkleinert Linien und Abstände für Vorschauen.
  */
 @Composable
-fun Modifier.cardFrame(frameId: String, color: Color, motion: Boolean, scale: Float = 1f): Modifier {
+fun Modifier.cardFrame(frameId: String, paint: CardPaint, motion: Boolean, scale: Float = 1f, rebuildKey: Any? = null): Modifier {
+    val color = paint.accent
     var time by remember { mutableFloatStateOf(0.9f) } // Sekunden im 60-s-Takt; Standbild für Vorschauen
     var build by remember { mutableFloatStateOf(1f) } // Aufbau 0..1, nur Hologramm
     val animate = motion && frameId in MovingFrames
@@ -50,9 +59,9 @@ fun Modifier.cardFrame(frameId: String, color: Color, motion: Boolean, scale: Fl
             delay(MOTION_FRAME_MS)
         }
     }
-    // Hologramm baut sich beim Erscheinen und bei jedem Blockwechsel (neue Farbe) kurz auf.
+    // Hologramm baut sich beim Erscheinen und bei jedem Blockwechsel kurz auf.
     val builds = animate && frameId == HOLO
-    LaunchedEffect(builds, color) {
+    LaunchedEffect(builds, rebuildKey) {
         if (!builds) {
             build = 1f
             return@LaunchedEffect
@@ -73,16 +82,31 @@ fun Modifier.cardFrame(frameId: String, color: Color, motion: Boolean, scale: Fl
         val bright = lerp(color, Color.White, 0.55f)
         val outer = Rect(Offset.Zero, size).deflate(w(3f))
         val inner = outer.deflate(w(3.5f))
+        val center = outer.center
+        val stops = (paint.stops + paint.stops.first()).map { it.toArgb() }.toIntArray() // geschlossen, ohne Naht
+        val rotation = android.graphics.Matrix()
+        val layer = Paint()
+        /** Zeichnet [block]; bei Verlauf in einer Ebene, die anschließend mit dem Kreisverlauf eingefärbt wird (Deckkraft bleibt). */
+        fun paintBehind(block: DrawScope.() -> Unit) = onDrawBehind {
+            if (!paint.isGradient) return@onDrawBehind block()
+            val shader = SweepGradient(center.x, center.y, stops, null)
+            rotation.setRotate(360f * cycle(6f) - 90f, center.x, center.y)
+            shader.setLocalMatrix(rotation)
+            drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), layer) }
+            block()
+            drawRect(ShaderBrush(shader), blendMode = BlendMode.SrcIn)
+            drawIntoCanvas { it.restore() }
+        }
 
         when (frameId) {
             "frame_bevel" -> {
                 val p = chamfer(outer, 16 * u)
-                onDrawBehind { drawPath(p, color.copy(alpha = 0.85f), style = Stroke(w(1.5f))) }
+                paintBehind { drawPath(p, color.copy(alpha = 0.85f), style = Stroke(w(1.5f))) }
             }
             "frame_double" -> {
                 val o = chamfer(outer, 18 * u)
                 val i = chamfer(inner, 15 * u)
-                onDrawBehind {
+                paintBehind {
                     glow(o, color, w(1.5f), 1f)
                     drawPath(o, color, style = Stroke(w(1.5f)))
                     drawPath(i, color.copy(alpha = 0.4f), style = Stroke(w(1f)))
@@ -92,7 +116,7 @@ fun Modifier.cardFrame(frameId: String, color: Color, motion: Boolean, scale: Fl
                 val o = chamfer(outer, 18 * u)
                 val b = brackets(outer, 30 * u, cut = 18 * u)
                 val dashes = PathEffect.dashPathEffect(floatArrayOf(22 * u, 6 * u))
-                onDrawBehind {
+                paintBehind {
                     val pulse = 0.55f + 0.45f * sin(cycle(6f) * tau) // sanftes Atmen, 6 s je Zyklus
                     glow(o, color, w(2f), pulse)
                     drawPath(o, color.copy(alpha = 0.7f), style = Stroke(w(1.5f), pathEffect = dashes))
@@ -104,7 +128,7 @@ fun Modifier.cardFrame(frameId: String, color: Color, motion: Boolean, scale: Fl
                 val i = chamfer(inner, 17 * u)
                 val b = brackets(outer, 34 * u, cut = 20 * u)
                 val measure = measureOf(o)
-                onDrawBehind {
+                paintBehind {
                     glow(o, color, w(1.5f), 0.8f)
                     drawPath(o, color.copy(alpha = 0.8f), style = Stroke(w(1.5f)))
                     drawPath(i, color.copy(alpha = 0.3f), style = Stroke(w(1f)))
@@ -118,7 +142,7 @@ fun Modifier.cardFrame(frameId: String, color: Color, motion: Boolean, scale: Fl
                 val i = chamfer(inner, 17 * u)
                 val mo = measureOf(o)
                 val mi = measureOf(i)
-                onDrawBehind {
+                paintBehind {
                     glow(o, color, w(1.5f), 0.6f)
                     drawPath(o, color.copy(alpha = 0.75f), style = Stroke(w(1.5f)))
                     drawPath(i, color.copy(alpha = 0.35f), style = Stroke(w(1f)))
@@ -131,7 +155,7 @@ fun Modifier.cardFrame(frameId: String, color: Color, motion: Boolean, scale: Fl
                 val o = chamfer(outer, 18 * u)
                 val b = brackets(outer, 14 * u, cut = 18 * u)
                 val m = measureOf(o)
-                onDrawBehind {
+                paintBehind {
                     drawPath(o, color.copy(alpha = 0.45f), style = Stroke(w(1f)))
                     val p = 0.5f + 0.5f * sin(cycle(4f) * tau) // Ecken atmen
                     glow(b, color, w(2f), p)
@@ -155,7 +179,7 @@ fun Modifier.cardFrame(frameId: String, color: Color, motion: Boolean, scale: Fl
                 val all = BlockColors.All
                 val next = if (color in all) all[(all.indexOf(color) + 1) % all.size] else Color.White
                 val head = lerp(color, Color.White, 0.45f)
-                onDrawBehind {
+                paintBehind {
                     glow(o, color, w(1.5f), 0.7f)
                     drawPath(o, color.copy(alpha = 0.75f), style = Stroke(w(1.5f)))
                     drawPath(i, next.copy(alpha = 0.25f), style = Stroke(w(1f)))
@@ -190,7 +214,7 @@ fun Modifier.cardFrame(frameId: String, color: Color, motion: Boolean, scale: Fl
                     }
                 }
                 val band = 36 * u
-                onDrawBehind {
+                paintBehind {
                     val flicker = 0.9f + 0.1f * sin(time * 31f) * sin(time * 7.7f) // kaum merkliches Flimmern
                     val k = build
                     val op = if (k >= 1f) o else segment(mo, 0f, k * mo.length)
@@ -216,7 +240,7 @@ fun Modifier.cardFrame(frameId: String, color: Color, motion: Boolean, scale: Fl
                     }
                 }
             }
-            else -> onDrawBehind { // frame_line, gratis
+            else -> paintBehind { // frame_line, gratis
                 drawRect(color.copy(alpha = 0.55f), outer.topLeft, outer.size, style = Stroke(w(1f)))
             }
         }

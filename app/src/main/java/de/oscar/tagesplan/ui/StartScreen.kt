@@ -20,7 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -115,10 +117,10 @@ internal fun countdown(remaining: Duration): AnnotatedString {
 val DrainingBarWidth = 15.dp
 
 @Composable
-internal fun DrainingBar(remainingFraction: Float, color: Color, modifier: Modifier) {
+internal fun DrainingBar(remainingFraction: Float, color: Color, modifier: Modifier, brush: Brush = SolidColor(color)) {
     val shape = RoundedCornerShape(50)
     Box(modifier.width(DrainingBarWidth).background(Ink.Track, shape), contentAlignment = Alignment.BottomCenter) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(remainingFraction.coerceIn(0f, 1f)).background(color, shape))
+        Box(Modifier.fillMaxWidth().fillMaxHeight(remainingFraction.coerceIn(0f, 1f)).background(brush, shape))
     }
 }
 
