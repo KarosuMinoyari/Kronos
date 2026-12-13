@@ -1,0 +1,64 @@
+package de.oscar.tagesplan.logic
+
+import de.oscar.tagesplan.data.DefaultPlan
+import de.oscar.tagesplan.data.PlanBlock
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalTime
+
+class BlockPointsTest {
+    private val today = LocalDate.of(2026, 12, 13)
+    private val lernenMorgens = DefaultPlan.first { it.title == "Lernen" && it.start == LocalTime.of(6, 15) }
+
+    @Test
+    fun standardplan_nurLernenHatPunkte() {
+        assertEquals(listOf(20, 20), DefaultPlan.filter { it.points > 0 }.map { it.points })
+        assertTrue(DefaultPlan.filter { it.points > 0 }.all { it.title == "Lernen" })
+    }
+
+    @Test
+    fun erledigt_gibtPunkte_einmalProTag_ruecknahme() {
+        val q = blockQuest(lernenMorgens)
+        val s1 = QuestState(points = 5).toggle(q, today)
+        assertEquals(25, s1.points)
+        assertTrue(q.id in s1.doneOn(today))
+        val s2 = s1.toggle(q, today) // nochmal tippen nimmt zurück
+        assertEquals(5, s2.points)
+    }
+
+    @Test
+    fun neuerTag_blockWiederOffen_punkteBleiben() {
+        val q = blockQuest(lernenMorgens)
+        val s1 = QuestState().toggle(q, today)
+        val tomorrow = today.plusDays(1)
+        assertTrue(s1.doneOn(tomorrow).isEmpty())
+        assertEquals(40, s1.toggle(q, tomorrow).points)
+    }
+
+    @Test
+    fun beideLernbloeckeGetrennt() {
+        val (a, b) = DefaultPlan.filter { it.title == "Lernen" }.map(::blockQuest)
+        assertTrue(a.id != b.id)
+        assertEquals(40, QuestState().toggle(a, today).toggle(b, today).points)
+    }
+
+    @Test
+    fun knoepfe_nurFuerBegonneneBloeckeMitPunkten() {
+        assertEquals(emptyList<PlanBlock>(), blocksToConfirm(DefaultPlan, LocalTime.of(6, 0)))
+        assertEquals(listOf(LocalTime.of(6, 15)), blocksToConfirm(DefaultPlan, LocalTime.of(6, 15)).map { it.start })
+        assertEquals(2, blocksToConfirm(DefaultPlan, LocalTime.of(23, 0)).size)
+    }
+
+    @Test
+    fun speicherformat_punkteRundreise_undAlteZeilenBekommenStandard() {
+        val plan = listOf(PlanBlock("Sport", LocalTime.of(7, 0), points = 15), PlanBlock("Lernen", LocalTime.of(8, 0), points = 0))
+        assertEquals(plan, decodePlan(encodePlan(plan)))
+        // Vor 1.10.0 gespeichert: vier Felder, ohne Punkte.
+        val old = "06:15\tFF2BD99F\tLernen\t\n09:00\tFF3D9BFF\tUni\tbis 13:00"
+        val decoded = decodePlan(old)!!
+        assertEquals(20, decoded.first { it.title == "Lernen" }.points)
+        assertEquals(0, decoded.first { it.title == "Uni" }.points)
+    }
+}

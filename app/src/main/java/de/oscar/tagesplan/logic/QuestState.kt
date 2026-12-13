@@ -1,7 +1,9 @@
 package de.oscar.tagesplan.logic
 
+import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.data.Quest
 import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * Punktestand (die Währung) und die am Tag [day] erledigten Quest-IDs.
@@ -24,3 +26,13 @@ data class QuestState(
         }
     }
 }
+
+/**
+ * Ein Block als Quest für „Erledigt“: gleiche Punkte-Logik wie Extra-Quests (einmal pro Tag, Rücknahme, Tageswechsel).
+ * ID aus Startzeit und Name; wird der Block im Plan geändert, gilt er als neuer, offener Block.
+ */
+fun blockQuest(block: PlanBlock) = Quest("block:${formatClock(block.start)}:${block.title}", block.title, block.points)
+
+/** Blöcke mit Punkten, die heute schon begonnen haben (laufend oder vorbei), in Tagesreihenfolge. */
+fun blocksToConfirm(plan: List<PlanBlock>, now: LocalTime): List<PlanBlock> =
+    plan.sortedBy { it.start }.filter { it.points > 0 && it.start <= now }

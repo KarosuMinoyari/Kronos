@@ -56,7 +56,9 @@ import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.data.ShopStore
 import de.oscar.tagesplan.logic.ShopState
+import de.oscar.tagesplan.ui.ActivityTitle
 import de.oscar.tagesplan.ui.CardPaint
+import de.oscar.tagesplan.ui.backdrop
 import de.oscar.tagesplan.ui.cardFrame
 import de.oscar.tagesplan.ui.cardPaint
 import de.oscar.tagesplan.logic.DefaultFps
@@ -106,7 +108,10 @@ class LockCardActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
         setContent {
             TagesplanTheme {
-                LockCard(rememberNow(shown), plan, shop.frameItem.id, cardPaint(shop.colorItem.id), motion = shown && shop.motion, fps = shop.fps, onDismiss = ::finish)
+                LockCard(
+                    rememberNow(shown), plan, shop.frameItem.id, cardPaint(shop.colorItem.id), motion = shown && shop.motion, fps = shop.fps,
+                    backgroundId = shop.backgroundItem.id.takeIf { shop.backgroundOn }, onDismiss = ::finish,
+                )
             }
         }
     }
@@ -137,6 +142,7 @@ internal fun LockCard(
     paint: CardPaint,
     motion: Boolean,
     fps: Int = DefaultFps,
+    backgroundId: String? = null,
     onDismiss: () -> Unit,
     footer: @Composable () -> Unit = { Label("←  Zur Seite wischen  →") },
 ) {
@@ -183,6 +189,8 @@ internal fun LockCard(
                     alpha = 1f - (abs(offsetX) / width).coerceIn(0f, 1f) * 0.6f
                 }
                 .background(Ink.Background)
+                // Gedimmter Hintergrund über die ganze Fläche, hinter Rahmen und Text.
+                .backdrop(backgroundId, paint.accent, motion, fps)
                 .safeDrawingPadding()
                 // Gewählter Rahmen in der Rahmenfarbe (fest, nicht die Blockfarbe), knapp innerhalb der sicheren Fläche; Sanduhr liegt innen.
                 .cardFrame(frameId, paint, motion, fps, rebuildKey = block.start),
@@ -201,7 +209,7 @@ internal fun LockCard(
                     Label("Jetzt · seit ${formatClock(block.start)}")
                 }
                 Spacer(Modifier.height(18.dp))
-                Text(block.title, style = Type.Title, color = Ink.Primary)
+                ActivityTitle(block.title)
                 Spacer(Modifier.height(28.dp))
                 Label("Restzeit")
                 Spacer(Modifier.height(6.dp))

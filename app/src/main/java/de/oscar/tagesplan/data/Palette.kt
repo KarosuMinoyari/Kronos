@@ -5,8 +5,8 @@ import de.oscar.tagesplan.ui.theme.BlockColors
 import java.time.LocalTime
 
 /** Baustein in der Palette des Baukastens: Name, Standarddauer in Minuten, Farbe. */
-data class PaletteBlock(val title: String, val minutes: Int, val color: Color, val hint: String? = null) {
-    fun toBlock() = PlanBlock(title, LocalTime.MIDNIGHT, hint, color)
+data class PaletteBlock(val title: String, val minutes: Int, val color: Color, val hint: String? = null, val points: Int = 0) {
+    fun toBlock() = PlanBlock(title, LocalTime.MIDNIGHT, hint, color, points)
 }
 
 /** Titel des Bausteins, nach dessen Ablegen gleich der Editor aufgeht. */
@@ -16,7 +16,7 @@ const val CustomPaletteTitle = "Eigener Block"
 val Palette: List<PaletteBlock> = listOf(
     PaletteBlock("Schlafen", 480, BlockColors.Indigo),
     PaletteBlock("Aufstehen", 15, BlockColors.Orange),
-    PaletteBlock("Lernen", 90, BlockColors.Green),
+    PaletteBlock("Lernen", 90, BlockColors.Green, points = 20),
     PaletteBlock("Uni", 240, BlockColors.Blue),
     PaletteBlock("Mensa", 30, BlockColors.Red),
     PaletteBlock("Nap", 20, BlockColors.Magenta, hint = "Wecker stellen"),

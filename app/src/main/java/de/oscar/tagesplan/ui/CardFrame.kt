@@ -322,7 +322,7 @@ private fun DrawScope.glow(path: Path, color: Color, width: Float, strength: Flo
  * Dazwischen schläft die Coroutine; bei 15 fps wird also nur jedes vierte Display-Bild neu gezeichnet.
  * Endet, wenn [tick] false liefert oder die Karte unsichtbar wird (LaunchedEffect bricht ab).
  */
-private suspend fun ticker(fps: Int, tick: (now: Long) -> Boolean) {
+internal suspend fun ticker(fps: Int, tick: (now: Long) -> Boolean) {
     val interval = frameIntervalMs(fps)
     var planned = SystemClock.uptimeMillis()
     while (true) {

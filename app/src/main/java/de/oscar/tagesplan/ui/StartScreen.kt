@@ -1,6 +1,23 @@
 package de.oscar.tagesplan.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import de.oscar.tagesplan.logic.DefaultFps
+import de.oscar.tagesplan.logic.blockQuest
+import de.oscar.tagesplan.logic.blocksToConfirm
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -40,36 +57,55 @@ import de.oscar.tagesplan.ui.theme.Type
 import java.time.Duration
 import java.time.LocalTime
 
-/** Heute: was jetzt dran ist, wie lange noch, was danach kommt. */
+/**
+ * Heute: was jetzt dran ist, wie lange noch, was danach kommt. Darunter „Erledigt“ für begonnene Blöcke mit Punkten.
+ * [backgroundId] null = kein Hintergrund; [animate] nur, solange die App sichtbar ist und Bewegung erlaubt.
+ */
 @Composable
-fun StartScreen(now: LocalTime, plan: List<PlanBlock>) {
+fun StartScreen(
+    now: LocalTime,
+    plan: List<PlanBlock>,
+    doneToday: Set<String> = emptySet(),
+    onToggleBlock: (PlanBlock) -> Unit = {},
+    backgroundId: String? = null,
+    animate: Boolean = false,
+    fps: Int = DefaultFps,
+) {
     val status = planStatusAt(now, plan)
     val block = status.current
 
-    Row(Modifier.fillMaxSize()) {
+    Row(Modifier.fillMaxSize().backdrop(backgroundId, block.color, animate, fps)) {
         // Sanduhr am linken Rand über die ganze Höhe.
         DrainingBar(1f - status.progress, block.color, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight())
 
         Column(Modifier.fillMaxSize().padding(start = 22.dp, end = 28.dp, top = 24.dp, bottom = 24.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).background(block.color, CircleShape))
-                Spacer(Modifier.width(10.dp))
-                Label("Jetzt · seit ${formatClock(block.start)}")
-                Spacer(Modifier.weight(1f))
-                Text(formatClock(now), style = Type.Clock, color = Ink.Secondary)
-            }
-            Spacer(Modifier.height(28.dp))
-            Text(block.title, style = Type.Title, color = Ink.Primary)
-            block.hint?.let {
-                Spacer(Modifier.height(12.dp))
-                Text(it, style = Type.Hint, color = Ink.Secondary)
-            }
-            Spacer(Modifier.height(32.dp))
-            Label("Restzeit")
-            Spacer(Modifier.height(6.dp))
-            Text(countdown(status.remaining), style = Type.Countdown, color = block.color)
+            // Oberer Teil rollt, falls ein langer Name viel Platz braucht; „Danach“ und Tagesband bleiben unten stehen.
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(6.dp).background(block.color, CircleShape))
+                    Spacer(Modifier.width(10.dp))
+                    Label("Jetzt · seit ${formatClock(block.start)}")
+                    Spacer(Modifier.weight(1f))
+                    Text(formatClock(now), style = Type.Clock, color = Ink.Secondary)
+                }
+                Spacer(Modifier.height(24.dp))
+                ActivityTitle(block.title)
+                block.hint?.let {
+                    Spacer(Modifier.height(12.dp))
+                    Text(it, style = Type.Hint, color = Ink.Secondary)
+                }
+                Spacer(Modifier.height(28.dp))
+                Label("Restzeit")
+                Spacer(Modifier.height(6.dp))
+                Text(countdown(status.remaining), style = Type.Countdown, color = block.color)
 
-            Spacer(Modifier.weight(1f))
+                val confirm = blocksToConfirm(plan, now)
+                if (confirm.isNotEmpty()) {
+                    Spacer(Modifier.height(24.dp))
+                    confirm.forEach { b -> DoneRow(b, done = blockQuest(b).id in doneToday) { onToggleBlock(b) } }
+                }
+                Spacer(Modifier.height(24.dp))
+            }
 
             Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
             Spacer(Modifier.height(18.dp))
@@ -86,6 +122,61 @@ fun StartScreen(now: LocalTime, plan: List<PlanBlock>) {
             DayStrip(now, plan)
         }
     }
+}
+
+/** „Erledigt“ für einen begonnenen Block: Kästchen in Blockfarbe, Startzeit, Punkte. Nochmal tippen nimmt zurück. */
+@Composable
+private fun DoneRow(block: PlanBlock, done: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(done, role = Role.Checkbox) { onToggle() },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val box = Modifier.size(18.dp)
+        val shape = RoundedCornerShape(3.dp)
+        Box(if (done) box.background(block.color, shape) else box.border(1.5.dp, block.color.copy(alpha = 0.7f), shape))
+        Spacer(Modifier.width(14.dp))
+        Text(formatClock(block.start), style = Type.Clock, color = Ink.Tertiary)
+        Spacer(Modifier.width(10.dp))
+        Text(
+            if (done) "${block.title} erledigt" else "${block.title} erledigt?",
+            style = Type.RowTitle.copy(fontSize = 16.sp),
+            color = if (done) Ink.Secondary else Ink.Primary,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text("+${block.points} P", style = Type.Clock, color = if (done) block.color else Ink.Secondary)
+    }
+}
+
+private val ActivityTitleMax = 68f
+private val ActivityTitleMin = 34f
+
+/**
+ * Name der aktuellen Aktivität, groß. Lange Namen brechen an Wortgrenzen um (höchstens 3 Zeilen);
+ * passt es so nicht oder müsste ein Wort getrennt werden, wird die Schrift schrittweise kleiner. Nie abgeschnitten.
+ */
+@Composable
+internal fun ActivityTitle(text: String, modifier: Modifier = Modifier) {
+    var size by remember(text) { mutableFloatStateOf(ActivityTitleMax) }
+    var ready by remember(text) { mutableStateOf(false) }
+    Text(
+        text,
+        style = Type.Title.copy(fontSize = size.sp),
+        color = Ink.Primary,
+        maxLines = 3,
+        modifier = modifier.drawWithContent { if (ready) drawContent() },
+        onTextLayout = { r ->
+            val wordSplit = (0 until r.lineCount - 1).any { i ->
+                val end = r.getLineEnd(i)
+                end in 1 until text.length && !text[end - 1].isWhitespace() && !text[end].isWhitespace() && text[end - 1] != '-'
+            }
+            if ((r.hasVisualOverflow || wordSplit) && size > ActivityTitleMin) size = maxOf(size * 0.9f, ActivityTitleMin) else ready = true
+        },
+    )
 }
 
 @Composable

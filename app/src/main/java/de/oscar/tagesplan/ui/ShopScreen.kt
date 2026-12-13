@@ -53,7 +53,11 @@ fun ShopScreen(points: Int, shop: ShopState, onPreview: (ShopItem) -> Unit, onBu
                     Label("${items.count(shop::owns)}/${items.size}")
                 }
                 Spacer(Modifier.height(4.dp))
-                val hint = if (category == ShopCategory.Color) "Lange drücken: Karte mit deinem Rahmen in dieser Farbe." else "Lange drücken: Vorschau auf der Karte."
+                val hint = when (category) {
+                    ShopCategory.Frame -> "Lange drücken: Vorschau auf der Karte."
+                    ShopCategory.Color -> "Lange drücken: Karte mit deinem Rahmen in dieser Farbe."
+                    ShopCategory.Background -> "Lange drücken: Karte mit diesem Hintergrund (bewegt)."
+                }
                 Text(hint, style = Type.RowHint, color = Ink.Tertiary)
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
@@ -64,13 +68,15 @@ fun ShopScreen(points: Int, shop: ShopState, onPreview: (ShopItem) -> Unit, onBu
                 val (frame, paint, kicker) = when (category) {
                     ShopCategory.Frame -> Triple(item.id, if (owned) myPaint else CardPaint(listOf(Ink.Secondary)), "Stufe ${items.indexOf(item) + 1}")
                     ShopCategory.Color -> cardPaint(item.id).let { Triple(myFrame, it, if (it.isGradient) "Verlauf" else "Einfarbig") }
+                    ShopCategory.Background -> Triple(myFrame, myPaint, "Stufe ${items.indexOf(item) + 1}")
                 }
-                ShopRow(item, kicker, frame, paint, owned, points, onPreview = { onPreview(item) }) { onBuy(item) }
+                val background = item.id.takeIf { category == ShopCategory.Background }
+                ShopRow(item, kicker, frame, paint, background, owned, points, onPreview = { onPreview(item) }) { onBuy(item) }
             }
         }
         item {
             Spacer(Modifier.height(20.dp))
-            Text("Gekaufte Rahmen und Farben wählst du unter Optionen → Karte gestalten.", style = Type.RowHint, color = Ink.Tertiary)
+            Text("Gekaufte Rahmen, Farben und Hintergründe wählst du unter Optionen → Karte gestalten.", style = Type.RowHint, color = Ink.Tertiary)
         }
     }
 }
@@ -81,6 +87,7 @@ private fun ShopRow(
     kicker: String,
     previewFrame: String,
     previewPaint: CardPaint,
+    previewBackground: String?,
     owned: Boolean,
     points: Int,
     onPreview: () -> Unit,
@@ -101,7 +108,7 @@ private fun ShopRow(
         ) { if (!owned) { if (armed && missing <= 0) onBuy() else armed = !armed } },
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            FramePreview(previewFrame, previewPaint)
+            FramePreview(previewFrame, previewPaint, backgroundId = previewBackground)
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
                 Label(kicker)
@@ -122,6 +129,21 @@ private fun ShopRow(
 
 /** Kleine Hochformat-Karte mit Rahmen und Farbe; in Listen statisch (Vorschau soll keinen Akku kosten). */
 @Composable
-internal fun FramePreview(frameId: String, paint: CardPaint, motion: Boolean = false, fps: Int = DefaultFps, width: Dp = 38.dp, height: Dp = 56.dp) {
-    Box(Modifier.size(width = width, height = height).background(Ink.Surface).cardFrame(frameId, paint, motion, fps, scale = width / 38.dp * 0.35f))
+internal fun FramePreview(
+    frameId: String,
+    paint: CardPaint,
+    motion: Boolean = false,
+    fps: Int = DefaultFps,
+    width: Dp = 38.dp,
+    height: Dp = 56.dp,
+    backgroundId: String? = null,
+) {
+    val scale = width / 38.dp * 0.35f
+    Box(
+        Modifier
+            .size(width = width, height = height)
+            .background(Ink.Surface)
+            .backdrop(backgroundId, paint.accent, motion, fps, scale)
+            .cardFrame(frameId, paint, motion, fps, scale = scale),
+    )
 }

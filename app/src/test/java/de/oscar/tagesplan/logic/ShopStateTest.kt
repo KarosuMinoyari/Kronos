@@ -1,6 +1,8 @@
 package de.oscar.tagesplan.logic
 
+import de.oscar.tagesplan.data.Backgrounds
 import de.oscar.tagesplan.data.CardColors
+import de.oscar.tagesplan.data.DefaultBackgroundId
 import de.oscar.tagesplan.data.DefaultColorId
 import de.oscar.tagesplan.data.DefaultFrameId
 import de.oscar.tagesplan.ui.CardPaintIds
@@ -129,5 +131,30 @@ class ShopStateTest {
         assertTrue(solids.maxOf { it.price } < gradients.minOf { it.price })
         assertEquals(rainbow, CardColors.maxBy { it.price })
         assertEquals(1, CardColors.count { it.price == rainbow.price })
+    }
+
+    // --- Hintergründe ---
+
+    @Test
+    fun hintergrund_gratisStandard_kaufUndAuswahl_rueckfall() {
+        val plain = Backgrounds.first { it.id == DefaultBackgroundId }
+        val rain = Backgrounds.first { it.id == "bg_rain" }
+        assertEquals(0, plain.price)
+        assertEquals(plain, ShopState().backgroundItem)
+        assertEquals(plain, ShopState(background = "bg_rain").backgroundItem) // nicht gekauft
+        assertEquals(plain, ShopState(background = "gibt_es_nicht").backgroundItem)
+        assertNull(ShopState().buy(rain, QuestState(points = rain.price - 1)))
+        val (shop, quests) = ShopState().buy(rain, QuestState(points = rain.price + 5))!!
+        assertEquals(5, quests.points)
+        val chosen = shop.select(rain)
+        assertEquals(rain, chosen.backgroundItem)
+        assertEquals(shop.frame, chosen.frame)
+        assertEquals(shop.color, chosen.color)
+    }
+
+    @Test
+    fun hintergruende_teurerVonStufeZuStufe() {
+        assertTrue(Backgrounds.size >= 5)
+        assertTrue(Backgrounds.zipWithNext().all { (a, b) -> a.price < b.price })
     }
 }

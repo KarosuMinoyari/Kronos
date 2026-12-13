@@ -1,6 +1,8 @@
 package de.oscar.tagesplan.logic
 
+import de.oscar.tagesplan.data.Backgrounds
 import de.oscar.tagesplan.data.CardColors
+import de.oscar.tagesplan.data.DefaultBackgroundId
 import de.oscar.tagesplan.data.DefaultColorId
 import de.oscar.tagesplan.data.DefaultFrameId
 import de.oscar.tagesplan.data.Frames
@@ -17,6 +19,9 @@ data class ShopState(
     val owned: Set<String> = emptySet(),
     val frame: String = DefaultFrameId,
     val color: String = DefaultColorId,
+    val background: String = DefaultBackgroundId,
+    /** Hintergrund auf Heute und Karte überhaupt zeigen. */
+    val backgroundOn: Boolean = true,
     val motion: Boolean = true,
     val fps: Int = DefaultFps,
 ) {
@@ -32,6 +37,7 @@ data class ShopState(
         !owns(item) -> this
         item.category == ShopCategory.Frame -> copy(frame = item.id)
         item.category == ShopCategory.Color -> copy(color = item.id)
+        item.category == ShopCategory.Background -> copy(background = item.id)
         else -> this
     }
 
@@ -46,6 +52,10 @@ data class ShopState(
     /** Gewählter Rahmen; unbekannte oder nicht (mehr) gekaufte IDs fallen auf den Gratis-Rahmen zurück. */
     val frameItem: ShopItem
         get() = Frames.firstOrNull { it.id == frame && owns(it) } ?: Frames.first { it.id == DefaultFrameId }
+
+    /** Gewählter Hintergrund; unbekannte oder nicht gekaufte IDs fallen auf den Gratis-Hintergrund zurück. */
+    val backgroundItem: ShopItem
+        get() = Backgrounds.firstOrNull { it.id == background && owns(it) } ?: Backgrounds.first { it.id == DefaultBackgroundId }
 
     /** Gewählte Rahmenfarbe; unbekannte oder nicht gekaufte IDs fallen auf die Standardfarbe zurück. */
     val colorItem: ShopItem

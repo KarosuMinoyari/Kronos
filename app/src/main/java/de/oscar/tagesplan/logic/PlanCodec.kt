@@ -3,14 +3,16 @@ package de.oscar.tagesplan.logic
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import de.oscar.tagesplan.data.PlanBlock
+import de.oscar.tagesplan.data.defaultPointsFor
 import java.time.LocalTime
 
 /**
  * Plan als Text: eine Zeile pro Block, Felder durch Tab getrennt:
- * Startzeit (HH:mm), Farbe (ARGB hex), Titel, Hinweis (leer = keiner).
+ * Startzeit (HH:mm), Farbe (ARGB hex), Titel, Hinweis (leer = keiner), Punkte.
+ * Alte Zeilen ohne Punkte (vor 1.10.0) bekommen [defaultPointsFor] (Lernen = 20).
  */
 fun encodePlan(plan: List<PlanBlock>): String = plan.joinToString("\n") { b ->
-    listOf(formatClock(b.start), "%08X".format(b.color.toArgb()), clean(b.title), clean(b.hint.orEmpty())).joinToString("\t")
+    listOf(formatClock(b.start), "%08X".format(b.color.toArgb()), clean(b.title), clean(b.hint.orEmpty()), b.points.toString()).joinToString("\t")
 }
 
 /** Gegenstück zu [encodePlan]; null, wenn der Text kaputt oder der Plan ungültig ist. */
@@ -22,9 +24,13 @@ fun decodePlan(text: String): List<PlanBlock>? = runCatching {
             start = LocalTime.parse(f[0]),
             hint = f.getOrNull(3)?.ifBlank { null },
             color = Color(f[1].toLong(16).toInt()),
+            points = f.getOrNull(4)?.toIntOrNull()?.coerceIn(0, MAX_BLOCK_POINTS) ?: defaultPointsFor(f[2]),
         )
     }
 }.getOrNull()?.takeIf { validatePlan(it) == null }
+
+/** Höchste Punktzahl je Block. */
+const val MAX_BLOCK_POINTS = 999
 
 /** Fehlertext für die Oberfläche, oder null, wenn der Plan gültig ist. */
 fun validatePlan(plan: List<PlanBlock>): String? = when {

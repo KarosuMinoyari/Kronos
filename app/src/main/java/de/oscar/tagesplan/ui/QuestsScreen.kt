@@ -43,7 +43,7 @@ fun QuestsScreen(points: Int, doneToday: Set<String>, onToggle: (Quest) -> Unit)
             Row {
                 Label("Extra-Quests")
                 Spacer(Modifier.weight(1f))
-                Label("heute ${doneToday.size}/${ExtraQuests.size}")
+                Label("heute ${ExtraQuests.count { it.id in doneToday }}/${ExtraQuests.size}")
             }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))

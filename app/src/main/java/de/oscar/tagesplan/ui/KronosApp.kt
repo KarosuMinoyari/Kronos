@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import de.oscar.tagesplan.ui.theme.Type
 import de.oscar.tagesplan.lock.LockCardService
 import de.oscar.tagesplan.logic.QuestState
+import de.oscar.tagesplan.logic.blockQuest
 import de.oscar.tagesplan.logic.millisToNextMinute
 import de.oscar.tagesplan.logic.planStatusAt
 import de.oscar.tagesplan.ui.theme.Ink
@@ -81,7 +82,18 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
         Column(Modifier.fillMaxSize().background(Ink.Background).safeDrawingPadding()) {
             Box(Modifier.weight(1f)) {
                 when (tab) {
-                    Tab.Heute -> StartScreen(now.toLocalTime(), plan)
+                    Tab.Heute -> StartScreen(
+                        now = now.toLocalTime(),
+                        plan = plan,
+                        doneToday = quests.doneOn(now.toLocalDate()),
+                        onToggleBlock = { block ->
+                            quests = quests.toggle(blockQuest(block), LocalDateTime.now().toLocalDate())
+                            questStore.save(quests)
+                        },
+                        backgroundId = shop.backgroundItem.id.takeIf { shop.backgroundOn },
+                        animate = active && shop.motion,
+                        fps = shop.fps,
+                    )
                     Tab.Kalender -> CalendarScreen(now, plan, onPlanChange = changePlan)
                     Tab.Quests -> QuestsScreen(quests.points, quests.doneOn(now.toLocalDate())) { quest ->
                         // Datum frisch holen: die Uhr steht still, solange die App im Hintergrund war.
@@ -122,10 +134,11 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
             BackHandler(onBack = close)
             Box(Modifier.fillMaxSize().pointerInput(item) { detectTapGestures { close() } }) {
                 // Rahmen: diesen Rahmen in deiner Farbe. Farbe: deinen Rahmen in dieser Farbe. Auch Ungekauftes.
-                val isColor = item.category == ShopCategory.Color
-                val frameId = if (isColor) shop.frameItem.id else item.id
-                val paint = cardPaint(if (isColor) item.id else shop.colorItem.id)
-                LockCard(now, plan, frameId, paint, motion = active, fps = shop.fps, onDismiss = close) {
+                // Vorschau zeigt den gedrückten Artikel, alles andere wie gewählt. Hintergrund in der Vorschau immer sichtbar.
+                val frameId = if (item.category == ShopCategory.Frame) item.id else shop.frameItem.id
+                val paint = cardPaint(if (item.category == ShopCategory.Color) item.id else shop.colorItem.id)
+                val backgroundId = if (item.category == ShopCategory.Background) item.id else shop.backgroundItem.id.takeIf { shop.backgroundOn }
+                LockCard(now, plan, frameId, paint, motion = active, fps = shop.fps, backgroundId = backgroundId, onDismiss = close) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Label("Vorschau")
                         Spacer(Modifier.width(10.dp))

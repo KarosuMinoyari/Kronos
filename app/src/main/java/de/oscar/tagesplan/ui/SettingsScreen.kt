@@ -51,6 +51,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import de.oscar.tagesplan.data.Backgrounds
 import de.oscar.tagesplan.data.CardColors
 import de.oscar.tagesplan.data.Frames
 import de.oscar.tagesplan.data.PlanBlock
@@ -265,9 +266,36 @@ private fun CardDesignSection(shop: ShopState, active: Boolean, onShopChange: (S
         modifier = Modifier.toggleable(shop.motion, role = Role.Switch) { onShopChange(shop.copy(motion = it)) },
     )
     FpsPicker(shop.fps, enabled = shop.motion, accent = paint.accent) { onShopChange(shop.copy(fps = it)) }
-    if ((Frames + CardColors).any { !shop.owns(it) }) {
+
+    Spacer(Modifier.height(22.dp))
+    SettingRow(
+        label = "Hintergrund",
+        hint = "Sehr gedimmt hinter Heute und der Karte. Bewegt sich nur mit „Bewegung“ und nur, solange sichtbar.",
+        value = if (shop.backgroundOn) "AN" else "AUS",
+        valueColor = if (shop.backgroundOn) BlockColors.Green else Ink.Tertiary,
+        modifier = Modifier.toggleable(shop.backgroundOn, role = Role.Switch) { onShopChange(shop.copy(backgroundOn = it)) },
+    )
+    if (shop.backgroundOn) {
+        val chosen = shop.backgroundItem
+        Backgrounds.filter(shop::owns).forEach { item ->
+            val isSelected = item == chosen
+            Column(Modifier.selectable(isSelected, role = Role.RadioButton) { onShopChange(shop.select(item)) }) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FramePreview(frame.id, paint, backgroundId = item.id, motion = isSelected && active && shop.motion, fps = shop.fps)
+                    Spacer(Modifier.width(18.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(item.name, style = Type.RowTitle, color = if (isSelected) Ink.Primary else Ink.Secondary)
+                        item.hint?.let { Text(it, style = Type.RowHint, color = Ink.Tertiary) }
+                    }
+                    if (isSelected) Label("Aktiv", color = paint.accent)
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
+            }
+        }
+    }
+    if ((Frames + CardColors + Backgrounds).any { !shop.owns(it) }) {
         Spacer(Modifier.height(12.dp))
-        Text("Weitere Rahmen und Farben gibt es im Shop.", style = Type.RowHint, color = Ink.Tertiary)
+        Text("Weitere Rahmen, Farben und Hintergründe gibt es im Shop.", style = Type.RowHint, color = Ink.Tertiary)
     }
 }
 
@@ -367,6 +395,7 @@ private fun PlanRow(block: PlanBlock, onClick: () -> Unit) {
             Box(Modifier.size(8.dp).background(block.color, RoundedCornerShape(2.dp)))
             Spacer(Modifier.width(14.dp))
             Text(block.title, style = Type.RowTitle, color = Ink.Primary, modifier = Modifier.weight(1f))
+            if (block.points > 0) Text("+${block.points} P  ", style = Type.Clock, color = Ink.Tertiary)
             Text("›", style = Type.RowTitle, color = Ink.Tertiary)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
@@ -386,6 +415,7 @@ internal fun BlockEditor(
     var hint by remember { mutableStateOf(initial.hint.orEmpty()) }
     var time by remember { mutableStateOf(formatClock(initial.start)) }
     var color by remember { mutableStateOf(initial.color) }
+    var points by remember { mutableStateOf(initial.points.toString()) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(title, hint, time, color) { error = null }
 
@@ -400,6 +430,7 @@ internal fun BlockEditor(
         Field("Start", time, { time = it }, KeyboardType.Number, mono = true)
         Field("Name", title, { title = it })
         Field("Hinweis (optional)", hint, { hint = it })
+        Field("Punkte für „Erledigt“ (0 = kein Knopf)", points, { points = it.filter(Char::isDigit).take(3) }, KeyboardType.Number, mono = true)
         Label("Farbe")
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -427,7 +458,7 @@ internal fun BlockEditor(
                 error = if (start == null) {
                     "Startzeit als HH:MM eingeben, z. B. 06:15."
                 } else {
-                    onSave(PlanBlock(title.trim(), start, hint.trim().ifBlank { null }, color))
+                    onSave(PlanBlock(title.trim(), start, hint.trim().ifBlank { null }, color, points.toIntOrNull() ?: 0))
                 }
             }
             Spacer(Modifier.width(24.dp))
