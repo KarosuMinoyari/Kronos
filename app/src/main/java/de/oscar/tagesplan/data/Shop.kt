@@ -14,11 +14,17 @@ const val DefaultFrameId = "frame_line"
 val ShopItems: List<ShopItem> = listOf(
     ShopItem(DefaultFrameId, "Linie", 0, ShopCategory.Frame, "Schlichte Haarlinie"),
     ShopItem("frame_bevel", "Fase", 40, ShopCategory.Frame, "Abgeschrägte Ecken"),
-    ShopItem("frame_bracket", "Winkel", 80, ShopCategory.Frame, "Kräftige Eckwinkel"),
     ShopItem("frame_double", "Doppel", 150, ShopCategory.Frame, "Doppelte Linie, leuchtet"),
     ShopItem("frame_segment", "Segment", 250, ShopCategory.Frame, "Segmentierte Kontur, pulsiert"),
     ShopItem("frame_prism", "Prisma", 400, ShopCategory.Frame, "Umlaufender Glanz"),
+    ShopItem("frame_counter", "Gegenlauf", 600, ShopCategory.Frame, "Zwei Konturen, Glanz läuft gegeneinander"),
+    ShopItem("frame_sparks", "Funken", 800, ShopCategory.Frame, "Lichtpunkte wandern, Ecken pulsieren"),
+    ShopItem("frame_spectrum", "Spektrum", 1100, ShopCategory.Frame, "Glanz im Verlauf zur Nachbarfarbe"),
+    ShopItem("frame_holo", "Hologramm", 1500, ShopCategory.Frame, "Baut sich auf, Scanlinie, leichtes Flimmern"),
 )
+
+/** Aus dem Shop entfernte Artikel mit ihrem Kaufpreis: wer sie besitzt, bekommt die Punkte zurück. */
+val RetiredItems: Map<String, Int> = mapOf("frame_bracket" to 80)
 
 val Frames: List<ShopItem> = ShopItems.filter { it.category == ShopCategory.Frame }
 

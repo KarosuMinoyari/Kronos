@@ -51,9 +51,16 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
     val context = LocalContext.current
     val now = rememberNow(active)
     var tab by rememberSaveable { mutableStateOf(Tab.Heute) }
-    var quests by remember { mutableStateOf(questStore.load()) }
+    // Beim Start entfernte Shop-Artikel erstatten (idempotent, danach gespeichert).
+    val start = remember {
+        shopStore.load().withoutRetired(questStore.load()).also { (s, q) ->
+            shopStore.save(s)
+            questStore.save(q)
+        }
+    }
+    var quests by remember { mutableStateOf(start.second) }
     var plan by remember { mutableStateOf(planStore.load()) }
-    var shop by remember { mutableStateOf(shopStore.load()) }
+    var shop by remember { mutableStateOf(start.first) }
     val accent = planStatusAt(now.toLocalTime(), plan).current.color
 
     Column(Modifier.fillMaxSize().background(Ink.Background).safeDrawingPadding()) {

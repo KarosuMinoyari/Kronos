@@ -9,12 +9,12 @@
   - MINOR: wichtige neue Funktion oder neuer Tab (PATCH auf 0).
   - PATCH: Bugfix oder kleine Designänderung.
   - Reine Doku-/Workflow-Änderungen ohne Wirkung auf die App: Version bleibt.
-  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.3.0.
+  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.4.0.
 
 ## Bauen
 
 - Kein Gradle-Wrapper im Repo. Lokal: Android SDK unter `%LOCALAPPDATA%\Android\Sdk` (ANDROID_HOME), Gradle unter `%LOCALAPPDATA%\gradle\gradle-8.14.3\bin\gradle.bat`. Bauen und testen: `gradle.bat assembleDebug testDebugUnitTest`.
-- GitHub Actions (`.github/workflows/build.yml`, Gradle 8.14.3) baut bei jedem Push das Artifact `tagesplan-debug`, auf `main` zusätzlich bei jedem Push ein neues GitHub Release `v<Version>` (Titel „v1.3.0 - Kronos“, als „Latest“ markiert) mit `kronos-<Version>.apk` und zusätzlich `kronos-debug.apk` (gleiche Datei, für den festen Link). Gibt es das Release zur Version schon, heißt es `v<Version>-build.<Laufnummer>`; nichts wird gelöscht. Feste Download-Adresse der neuesten APK: `https://github.com/KarosuMinoyari/Kronos/releases/latest/download/kronos-debug.apk`. Rechte: `permissions: contents: write`.
+- GitHub Actions (`.github/workflows/build.yml`, Gradle 8.14.3) baut bei jedem Push das Artifact `tagesplan-debug`, auf `main` zusätzlich bei jedem Push ein neues GitHub Release `v<Version>` (Titel z. B. „v1.4.0 - Kronos“, als „Latest“ markiert) mit `kronos-<Version>.apk` und zusätzlich `kronos-debug.apk` (gleiche Datei, für den festen Link). Gibt es das Release zur Version schon, heißt es `v<Version>-build.<Laufnummer>`; nichts wird gelöscht. Feste Download-Adresse der neuesten APK: `https://github.com/KarosuMinoyari/Kronos/releases/latest/download/kronos-debug.apk`. Rechte: `permissions: contents: write`.
 - Signatur: fester Debug-Schlüssel `app/debug.keystore` (im Repo, Passwort `android`), damit Updates ohne Deinstallation gehen. Nicht ersetzen, sonst muss Oscar neu installieren.
 
 ## Git
@@ -37,14 +37,14 @@
 - `ui/CalendarScreen.kt`: Zeitleiste des Tages; Zeilenhöhe folgt der Dauer.
 - `ui/QuestsScreen.kt`: Punktestand und Extra-Quests (enthält `PointsHeader`).
 - `ui/ShopScreen.kt`: Shop, Artikel nach Kategorie, Kauf mit zweitem Tipp (enthält `FramePreview`).
-- `ui/CardFrame.kt`: Kartenrahmen als Modifier `cardFrame` (Canvas-Formen, Schein, Bewegung mit ca. 12 fps).
+- `ui/CardFrame.kt`: Kartenrahmen als Modifier `cardFrame` (Canvas-Formen, Schein, Glanz-Komet `sheen`, Bewegung mit ca. 12 fps im gemeinsamen 60-s-Takt, Aufbau-Animation).
 - `ui/SettingsScreen.kt`: Optionen (Sperrbildschirm, Erlaubnisse, Karte gestalten, Plan-Editor, Punkte zurücksetzen).
 - `ui/theme/Theme.kt`: `Ink`, `BlockColors`, `Type`, `TagesplanTheme`.
 - `data/PlanBlock.kt`, `data/DefaultPlan.kt`: Block-Modell, Standard-Tagesplan.
 - `data/PlanStore.kt`: bearbeiteter Plan (SharedPreferences); ohne Eintrag gilt `DefaultPlan`.
 - `data/Quests.kt`, `data/QuestStore.kt`: Extra-Quests (ID nie ändern) und gespeicherte Punkte.
 - `data/Shop.kt`: Shop-Artikel `ShopItems` (ID nie ändern; Name, Preis, Kategorie), `ShopStore` (gekauft, gewählter Rahmen, Bewegung an/aus).
-- `logic/ShopState.kt`: Kauf (zieht Punkte ab, zu wenig Punkte → kein Kauf), Rahmenwahl, Rückfall auf Gratis-Rahmen.
+- `logic/ShopState.kt`: Kauf (zieht Punkte ab, zu wenig Punkte → kein Kauf), Rahmenwahl, Rückfall auf Gratis-Rahmen, Erstattung entfernter Artikel.
 - `logic/PlanStatus.kt`: aktueller/nächster Block, Restzeit, Fortschritt, Tagessegmente, Formatierung, Minutentakt.
 - `logic/PlanCodec.kt`: Plan als Text speichern/laden, Prüfung (`validatePlan`), Uhrzeit-Eingabe (`parseClock`).
 - `logic/QuestState.kt`: Punkte, Abhaken/Rücknahme, Tageswechsel.
@@ -61,7 +61,7 @@
 - Heute: Sanduhr-Leiste über die ganze Höhe am linken Rand, Blockname groß, Hinweis, Restzeit in Mono und Blockfarbe, Danach mit Uhrzeit, Tagesband 00–24 mit Jetzt-Strich.
 - Kalender: Datum, Zeitleiste aller Blöcke mit Uhrzeiten; Vergangenes gedimmt, aktueller Block hervorgehoben und anteilig gefüllt, scrollt zum aktuellen Block.
 - Quests (früher „Shop“): Punktestand (Währung „P“), 6 Extra-Quests (Gym 30, Liegestütze 10, Spaziergang 10, Kapitel lesen 10, Aufräumen 15, Kalt duschen 5). Einmal pro Tag abhakbar, nochmal tippen nimmt zurück, am neuen Tag wieder offen.
-- Shop: Punkte gegen Artikel tauschen, nach Kategorie gruppiert, Kauf mit zweitem Tipp bestätigt (zu wenig Punkte → Hinweis „Noch X P sammeln“). Erste Kategorie Kartenrahmen, 6 Stufen mit eigener Canvas-Form: Linie (gratis), Fase 40, Winkel 80, Doppel 150 (Schein), Segment 250 (gestrichelte Kontur, pulsiert), Prisma 400 (doppelte Fase, Eckwinkel, umlaufender Glanz). Bewegung nur bei sichtbarer Karte, ca. 12 fps, 6-s-Zyklus, in Optionen abschaltbar. Vorschauen statisch.
+- Shop: Punkte gegen Artikel tauschen, nach Kategorie gruppiert, Kauf mit zweitem Tipp bestätigt (zu wenig Punkte → Hinweis „Noch X P sammeln“). Erste Kategorie Kartenrahmen, 9 Stufen mit eigener Canvas-Form: Linie (gratis), Fase 40, Doppel 150 (Schein), Segment 250 (gestrichelte Kontur, pulsiert), Prisma 400 (doppelte Fase, Eckwinkel, umlaufender Glanz), Gegenlauf 600 (zwei Konturen, Glanz außen im und innen gegen den Uhrzeigersinn), Funken 800 (Lichtpunkte wandern in zwei Richtungen und funkeln, Eckakzente pulsieren), Spektrum 1100 (Glanz als Verlauf von der Nachbarfarbe zur Blockfarbe, Innenlinie in Nachbarfarbe), Hologramm 1500 (baut sich beim Erscheinen und Blockwechsel in 1,4 s auf, Scanband hellt nur den Rahmen auf, feine Skala rechts, leichtes Flimmern). Bewegung nur bei sichtbarer Karte, ca. 12 fps, in Optionen abschaltbar. Vorschauen statisch. „Winkel“ (80) wurde in 1.4.0 entfernt: Besitzer bekommen beim App-Start 80 P zurück, Auswahl fällt auf „Linie“ (`RetiredItems` in `data/Shop.kt`, `ShopState.withoutRetired`).
 - Optionen:
   - Schalter für die Sperrbildschirm-Karte, Status der Erlaubnisse („Über anderen Apps anzeigen“, Benachrichtigungen) mit Sprung in die Systemeinstellungen, Xiaomi-Hinweis.
   - Tagesplan bearbeiten: Block antippen → Startzeit, Name, Hinweis, Farbe ändern, löschen; Block hinzufügen; „Standard wiederherstellen“ (zweimal tippen). Ungültiges wird abgewiesen (leerer Name, doppelte Startzeit, letzter Block).
@@ -70,7 +70,7 @@
 - Sperrbildschirm-Karte: Vollbild (auch hinter Status-/Navigationsleiste und Kamera-Aussparung), Uhrzeit groß oben links mit Datum, Jetzt (seit), Blockname groß, Restzeit, Danach mit Uhrzeit, Sanduhr-Leiste über die ganze Höhe am linken Rand, gewählter Kartenrahmen in Blockfarbe 3 dp innerhalb der sicheren Fläche (Sanduhr liegt innen). Wischen: die ganze Fläche folgt dem Finger, schließt ab 20 % der Breite oder bei schnellem Wisch (≥ 400 dp/s), sonst federt sie zurück; schneller Wisch zurück zur Mitte bricht ab (Logik in `logic/SwipeDismiss.kt`, getestet). Mittleres 200-dp-Band ist von der Zurück-Geste ausgenommen. Entsperren schließt ebenfalls. Vordergrunddienst mit ruhiger Benachrichtigung (Block, Restzeit, Danach) öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs), startet nach Neustart wieder, übernimmt Planänderungen sofort.
   - Braucht „Über anderen Apps anzeigen“ (sonst nur Benachrichtigung) und auf Android 13+ Benachrichtigungen. Xiaomi/HyperOS zusätzlich manuell: „Auf Sperrbildschirm anzeigen“, „Pop-up-Fenster im Hintergrund öffnen“, Autostart, Akku „Keine Einschränkungen“.
 - Plan über Mitternacht, Unit-Tests für Plan-Logik, Speicherformat, Quests sowie Kauf und Rahmenwahl.
-- Versionsnummer zentral in `version.properties`, in den Optionen ganz unten angezeigt („Kronos 1.3.0“).
+- Versionsnummer zentral in `version.properties`, in den Optionen ganz unten angezeigt („Kronos 1.4.0“).
 - APK-Build über GitHub Actions, pro Push auf `main` ein Release `v<Version>` mit `kronos-<Version>.apk` (plus `kronos-debug.apk` für den festen Link), feste Debug-Signatur.
 
 **Geplante Ideen** (nur auf Wunsch bauen):
