@@ -109,6 +109,10 @@ fun SettingsScreen(
         )
         Spacer(Modifier.height(44.dp))
 
+        Section("Update")
+        UpdateSection(active)
+        Spacer(Modifier.height(44.dp))
+
         val context = LocalContext.current
         val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
         Label("Kronos $version")
@@ -124,7 +128,7 @@ private fun Section(title: String) {
 
 /** Zeile mit Text links, kurzem Wert rechts, darunter Trennlinie. */
 @Composable
-private fun SettingRow(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier, hint: String? = null) {
+internal fun SettingRow(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier, hint: String? = null) {
     Column(modifier) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -453,7 +457,7 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, keyb
 }
 
 @Composable
-private fun TextAction(text: String, color: Color, onClick: () -> Unit) {
+internal fun TextAction(text: String, color: Color, onClick: () -> Unit) {
     Box(Modifier.heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
         Label(text, color = color)
     }
@@ -461,7 +465,7 @@ private fun TextAction(text: String, color: Color, onClick: () -> Unit) {
 
 /** Gefährliche Aktion: erster Tipp fragt nach, zweiter führt aus. */
 @Composable
-private fun ConfirmRow(label: String, detail: String, confirmText: String, onConfirm: () -> Unit) {
+internal fun ConfirmRow(label: String, detail: String, confirmText: String, onConfirm: () -> Unit) {
     var armed by remember { mutableStateOf(false) }
     SettingRow(
         label = label,

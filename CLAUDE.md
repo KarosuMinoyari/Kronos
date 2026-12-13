@@ -1,7 +1,7 @@
 # Kronos – Grundregeln
 
 - Android-Tagesplan-App für Oscar (Kotlin, Jetpack Compose, Material 3).
-- Läuft komplett lokal auf dem Handy: keine KI, kein API-Schlüssel, keine Abos, kein Server, keine Kosten, keine INTERNET-Berechtigung.
+- Läuft lokal auf dem Handy: keine KI, keine Abos, kein eigener Server, keine Kosten. Einzige Ausnahme (seit 1.9.0, von Oscar gewünscht): INTERNET nur für die Update-Suche auf Knopfdruck bei der GitHub API (privates Repo, Token des Nutzers, verschlüsselt nur auf dem Handy). Keine Hintergrundabfragen, keine weiteren Netzzugriffe.
 - Neue Funktionen nur auf ausdrücklichen Wunsch.
 - **App-Zusammenfassung unten immer sofort aktualisieren**, wenn neue Ideen oder Änderungen besprochen oder gebaut werden, damit jede neue Sitzung den Stand kennt.
 - **Version (MAJOR.MINOR.PATCH)** steht nur in `version.properties` (Projektwurzel). Nach jedem Auftrag selbst entscheiden und im selben Commit erhöhen:
@@ -9,7 +9,7 @@
   - MINOR: wichtige neue Funktion oder neuer Tab (PATCH auf 0).
   - PATCH: Bugfix oder kleine Designänderung.
   - Reine Doku-/Workflow-Änderungen ohne Wirkung auf die App: Version bleibt.
-  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.8.0.
+  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.9.0.
 
 ## Bauen
 
@@ -40,7 +40,11 @@
 - `ui/ShopScreen.kt`: Shop, Artikel nach Kategorie, Kauf mit zweitem Tipp (enthält `FramePreview`).
 - `ui/CardPaint.kt`: Rahmenfarben (`CardPaint`: Farbstopps + Akzent, `cardPaint(id)` mit Rückfall auf Cyan, `DefaultCardAccent`).
 - `ui/CardFrame.kt`: Kartenrahmen als Modifier `cardFrame` (Canvas-Formen, Verläufe per Ebene + Kreisverlauf um die Kartenmitte eingefärbt und mit dem Glanz gedreht, Schein, Glanz-Komet `sheen`, zeitbasierte Bewegung im gemeinsamen 60-s-Takt, Bildrate 15/30/60 über `ticker` im Display-Takt, Aufbau-Animation).
-- `ui/SettingsScreen.kt`: Optionen (Sperrbildschirm, Erlaubnisse, Karte gestalten, Plan-Editor, Punkte zurücksetzen).
+- `ui/SettingsScreen.kt`: Optionen (Sperrbildschirm, Erlaubnisse, Karte gestalten, Plan-Editor, Punkte zurücksetzen, Update).
+- `ui/UpdateSection.kt`: Update-Bereich in den Optionen (Token, Suche, Download, Installation).
+- `update/TokenStore.kt`: GitHub-Token AES-GCM-verschlüsselt mit Schlüssel im Android Keystore (SharedPreferences „update“ enthält nur den verschlüsselten Text).
+- `update/GitHubUpdater.kt`: `releases/latest` und Asset-Download (Accept octet-stream, Weiterleitung ohne Token), Fehlermeldungen, Cache-Aufräumen.
+- `logic/Version.kt`: `parseVersion`, `isNewer` (numerisch), `apkAssetName`.
 - `ui/theme/Theme.kt`: `Ink`, `BlockColors`, `Type`, `TagesplanTheme`.
 - `data/PlanBlock.kt`, `data/DefaultPlan.kt`: Block-Modell, Standard-Tagesplan.
 - `data/Palette.kt`: Bausteine des Baukastens (Name, Standarddauer, Farbe; „Eigener Block“ öffnet nach dem Ablegen den Editor).
@@ -79,7 +83,8 @@
 - Sperrbildschirm-Karte: Vollbild (auch hinter Status-/Navigationsleiste und Kamera-Aussparung), Uhrzeit groß oben links mit Datum, Jetzt (seit), Blockname groß, Restzeit, Danach mit Uhrzeit, Sanduhr-Leiste über die ganze Höhe am linken Rand, gewählter Kartenrahmen 3 dp innerhalb der sicheren Fläche (Sanduhr liegt innen). Seit 1.6.0 nutzt die Karte keine Blockfarben mehr, sondern die gewählte Rahmenfarbe (Standard Cyan, `DefaultCardAccent` in `ui/CardPaint.kt`) für Rahmen, Sanduhr (bei Verlauf senkrechter Verlauf), Restzeit und Marken; Hologramm baut sich bei Blockwechsel trotzdem neu auf (`rebuildKey`). Wischen: die ganze Fläche folgt dem Finger, schließt ab 20 % der Breite oder bei schnellem Wisch (≥ 400 dp/s), sonst federt sie zurück; schneller Wisch zurück zur Mitte bricht ab (Logik in `logic/SwipeDismiss.kt`, getestet). Mittleres 200-dp-Band ist von der Zurück-Geste ausgenommen. Entsperren schließt ebenfalls. Vordergrunddienst mit ruhiger Benachrichtigung (Block, Restzeit, Danach) öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs), startet nach Neustart wieder, übernimmt Planänderungen sofort.
   - Braucht „Über anderen Apps anzeigen“ (sonst nur Benachrichtigung) und auf Android 13+ Benachrichtigungen. Xiaomi/HyperOS zusätzlich manuell: „Auf Sperrbildschirm anzeigen“, „Pop-up-Fenster im Hintergrund öffnen“, Autostart, Akku „Keine Einschränkungen“.
 - Plan über Mitternacht, Unit-Tests für Plan-Logik, Speicherformat, Quests sowie Kauf und Rahmenwahl.
-- Versionsnummer zentral in `version.properties`, in den Optionen ganz unten angezeigt („Kronos 1.8.0“).
+- Versionsnummer zentral in `version.properties`, in den Optionen ganz unten angezeigt („Kronos 1.9.0“).
+- In-App-Update (seit 1.9.0, Optionen → Update): installierte Version, GitHub-Token (fine-grained, nur Repo Kronos, Contents: Read-only; Eingabe verdeckt, danach nur „Token gespeichert“ + Löschen mit zweitem Tipp), „Nach Update suchen“ nur auf Knopfdruck. Neuere Version (numerischer Vergleich, Build-Anhang derselben Version zählt nicht) → Tag und Release-Hinweise, „Herunterladen und installieren“ mit Fortschritt und Abbrechen, APK (kronos-<Version>.apk, sonst kronos-debug.apk) nach cache/updates, dann System-Installer über FileProvider (`${applicationId}.updates`). Ohne Erlaubnis „Aus dieser Quelle installieren“ führt ein Knopf in die Systemeinstellung. Klare Meldungen für kein Netz, kein Token, Token abgelehnt (401), kein Zugriff (403/404), fehlende APK, Abbruch. Alte APKs werden beim Öffnen, vor jedem Download und bei „Aktuell“ gelöscht. Berechtigungen dafür: INTERNET, REQUEST_INSTALL_PACKAGES. Funktioniert nur, weil alle APKs mit `app/debug.keystore` signiert sind (geprüft: lokales Build und Release-APK haben dasselbe Zertifikat). Ein Tab-Wechsel während des Downloads bricht ihn ab.
 - APK-Build über GitHub Actions, pro Push auf `main` ein Release `v<Version>` mit `kronos-<Version>.apk` (plus `kronos-debug.apk` für den festen Link), feste Debug-Signatur.
 
 **Geplante Ideen** (nur auf Wunsch bauen):
