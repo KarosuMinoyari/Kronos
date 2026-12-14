@@ -28,6 +28,11 @@ class TokenStore(context: Context) {
         prefs.edit().remove(KEY).apply()
     }
 
+    /** Schalter „Automatisch nach Updates suchen“, Standard aus. */
+    var autoCheck: Boolean
+        get() = prefs.getBoolean("autoCheck", false)
+        set(value) = prefs.edit().putBoolean("autoCheck", value).apply()
+
     private fun key(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }

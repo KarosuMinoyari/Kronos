@@ -34,6 +34,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import de.oscar.tagesplan.logic.isNewer
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import de.oscar.tagesplan.update.AutoUpdate
 import de.oscar.tagesplan.update.GitHubUpdater
 import de.oscar.tagesplan.update.Release
 import de.oscar.tagesplan.update.TokenStore
@@ -70,7 +73,9 @@ internal fun UpdateSection(active: Boolean) {
     val tokens = remember { TokenStore(context) }
     val installed = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     var hasToken by remember { mutableStateOf(tokens.load() != null) }
-    var state by remember { mutableStateOf<UpdateUi>(UpdateUi.Idle) }
+    var autoCheck by remember { mutableStateOf(tokens.autoCheck) }
+    // Hat die automatische Suche beim Start etwas gefunden, steht es hier gleich zum Herunterladen bereit.
+    var state by remember { mutableStateOf<UpdateUi>(AutoUpdate.found?.let { UpdateUi.Available(it) } ?: UpdateUi.Idle) }
     var job by remember { mutableStateOf<Job?>(null) }
     val canInstall = remember(active, state) { context.packageManager.canRequestPackageInstalls() }
 
@@ -131,6 +136,14 @@ internal fun UpdateSection(active: Boolean) {
 
     SettingRow(label = "Installiert", value = installed, valueColor = Ink.Secondary)
     TokenRows(hasToken, onSave = { tokens.save(it); hasToken = true }, onClear = { tokens.clear(); hasToken = false })
+    SettingRow(
+        label = "Automatisch nach Updates suchen",
+        hint = "Fragt beim Öffnen der App einmal bei GitHub nach (mit dem gespeicherten Token). Eine neue Version wird nur angezeigt; installiert wird erst, wenn du es bestätigst.",
+        value = if (autoCheck) "AN" else "AUS",
+        valueColor = if (autoCheck) BlockColors.Green else Ink.Tertiary,
+        modifier = Modifier.toggleable(autoCheck, role = Role.Switch) { autoCheck = it; tokens.autoCheck = it },
+    )
+    if (autoCheck) AutoUpdate.note?.let { Status(it, Ink.Tertiary) }
 
     when (val s = state) {
         UpdateUi.Idle -> Unit

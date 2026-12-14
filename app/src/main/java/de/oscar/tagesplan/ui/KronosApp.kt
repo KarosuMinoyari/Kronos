@@ -62,6 +62,8 @@ import de.oscar.tagesplan.logic.dinnerOn
 import de.oscar.tagesplan.logic.millisToNextMinute
 import de.oscar.tagesplan.logic.planStatusAt
 import de.oscar.tagesplan.logic.WeekImport
+import de.oscar.tagesplan.update.AutoUpdate
+import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.logic.planForDay
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
@@ -116,6 +118,9 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
     fx.actual = quests.points
     // Wecker (eigene Activity) kann Punkte gutgeschrieben haben, während die App verdeckt war: beim Zurückkommen neu laden.
     LaunchedEffect(active) { if (active) quests = questStore.load() }
+    // Nur mit eingeschaltetem Schalter, höchstens einmal pro App-Start; Fehler bleiben still (Hinweis nur in Optionen → App).
+    LaunchedEffect(Unit) { AutoUpdate.runOnce(context) }
+    var updateHidden by rememberSaveable { mutableStateOf(false) }
     // Eine Stelle für alle Planänderungen (Baukasten, Editor in Optionen): speichern, Karte und Benachrichtigung sofort neu. null = Standard.
     val changePlan: (List<PlanBlock>?) -> Unit = { changed ->
         if (changed == null) planStore.reset() else planStore.save(changed)
@@ -143,6 +148,9 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                     onGear = { settings = if (settings == null) SettingsPage.Home else null },
                     onBack = { settings = if (settings == SettingsPage.Home) null else SettingsPage.Home },
                 )
+                AutoUpdate.found?.takeIf { !updateHidden && settings != SettingsPage.App }?.let { release ->
+                    UpdateBanner(release.tag, onOpen = { settings = SettingsPage.App }, onHide = { updateHidden = true })
+                }
                 Box(Modifier.weight(1f)) {
                     val page = settings
                     if (page != null) {
@@ -261,6 +269,28 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
             }
         }
     }
+}
+
+/** Schmale Zeile unter der Kopfzeile: neue Version gefunden. Antippen öffnet Optionen → App (Hinweise, Download), × blendet aus. */
+@Composable
+private fun UpdateBanner(tag: String, onOpen: () -> Unit, onHide: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(44.dp).clickable(role = Role.Button, onClick = onOpen).padding(start = 22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(6.dp).background(BlockColors.Green))
+        Spacer(Modifier.width(10.dp))
+        Label("Update $tag verfügbar", color = Ink.Primary)
+        Spacer(Modifier.weight(1f))
+        Label("Ansehen", color = BlockColors.Green)
+        Box(
+            Modifier.size(44.dp).semantics { contentDescription = "Ausblenden" }.clickable(role = Role.Button, onClick = onHide),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("×", style = Type.RowTitle, color = Ink.Tertiary)
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
 }
 
 /** Kopfzeile auf allen Hauptbildschirmen: Zahnrad (bzw. Zurück in den Optionen) links, Guthaben rechts. Scrollt nicht mit. */
