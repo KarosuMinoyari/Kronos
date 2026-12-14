@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "wochenplan": {
+    "mo": {
+      "vorlage": [
+        { "start": "06:30", "titel": "Aufstehen und Frühstück", "farbe": "coral" },
+        { "start": "07:15", "titel": "Weg zur Uni", "farbe": "teal" },
+        { "start": "13:30", "titel": "Nap", "farbe": "violet", "wecker": true },
+        { "start": "14:00", "titel": "Lernen", "hinweis": "Stoff vom Tag wiederholen", "farbe": "blue", "punkte": 20 },
+        { "start": "18:00", "titel": "Kochen und Abendessen", "farbe": "orange" },
+        { "start": "19:00", "titel": "Freizeit", "farbe": "green" },
+        { "start": "22:30", "titel": "Schlafen", "farbe": "indigo" }
+      ],
+      "termine": [
+        { "von": "08:00", "bis": "09:30", "titel": "Vorlesung A", "ort": "Hörsaal 1", "typ": "uni" },
+        { "von": "09:30", "bis": "09:45", "typ": "pause" },
+        { "von": "09:45", "bis": "11:15", "titel": "Übung B", "ort": "Raum 2", "typ": "uni" },
+        { "von": "11:15", "bis": "12:00", "typ": "mensa" }
+      ]
+    },
+    "di": [
+      { "von": "10:00", "bis": "11:30", "titel": "Vorlesung C", "ort": "Hörsaal 2", "typ": "uni" },
+      { "von": "16:00", "bis": "17:00", "titel": "Nachhilfe", "typ": "nachhilfe" }
+    ],
+    "mi": [],
+    "do": [],
+    "fr": [],
+    "sa": [],
+    "so": []
+  }
+}

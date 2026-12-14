@@ -21,6 +21,8 @@ Die App nimmt automatisch den heutigen Wochentag und baut den Tag so auf:
 
 ## Aufbau (Version 2)
 
+Diese Datei gibt es auch in der App: Optionen → Tagesplan → Wochenplan → „Vorlage als Datei“ (speichern) oder „Vorlage kopieren“ (Zwischenablage).
+
 ```json
 {
   "version": 2,

@@ -1,5 +1,6 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.R
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -549,6 +550,12 @@ private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport,
             }
         }
     }
+    val template = remember { context.resources.openRawResource(R.raw.wochenplan_vorlage).use { it.readBytes().toString(Charsets.UTF_8) } }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val ok = runCatching { context.contentResolver.openOutputStream(uri)!!.use { it.write(template.toByteArray(Charsets.UTF_8)) } }.isSuccess
+        message = if (ok) "Vorlage gespeichert. Anpassen und über „Wochenplan laden“ einlesen." to false else "Vorlage ließ sich nicht speichern." to true
+    }
     Text(
         "Termine je Wochentag aus einer JSON-Datei, auf Wunsch mit eigener Tagesvorlage. Sie liegen über dem Tagesplan des Tages; an Tagen ohne Eintrag gilt der normale Tagesplan.",
         style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp),
@@ -572,6 +579,24 @@ private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport,
         value = "WÄHLEN",
         valueColor = Ink.Secondary,
         modifier = Modifier.clickable { pick.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+    )
+    SettingRow(
+        label = "Vorlage als Datei",
+        hint = "Beispiel-Wochenplan (Termine, Tagesvorlage mit Nap-Wecker) als JSON-Datei speichern, z. B. in Downloads. Format: docs/wochenplan-format.md.",
+        value = "SPEICHERN",
+        valueColor = Ink.Secondary,
+        modifier = Modifier.clickable { save.launch("kronos-wochenplan.json") },
+    )
+    SettingRow(
+        label = "Vorlage kopieren",
+        hint = "Derselbe JSON-Text in die Zwischenablage, z. B. zum Einfügen in einen KI-Chat.",
+        value = "KOPIEREN",
+        valueColor = Ink.Secondary,
+        modifier = Modifier.clickable {
+            context.getSystemService(android.content.ClipboardManager::class.java)
+                .setPrimaryClip(android.content.ClipData.newPlainText("Kronos Wochenplan", template))
+            message = "Vorlage kopiert." to false
+        },
     )
     message?.let { (text, error) ->
         Text(text, style = Type.RowHint, color = if (error) BlockColors.Red else BlockColors.Green, modifier = Modifier.padding(vertical = 8.dp))
