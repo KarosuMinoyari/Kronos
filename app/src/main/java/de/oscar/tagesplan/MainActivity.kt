@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
         LockCardService.sync(this)
         Alarm.sync(this)
         de.oscar.tagesplan.alarm.KitchenReminder.sync(this)
+        de.oscar.tagesplan.alarm.EveningReminder.sync(this)
         // Nur beim ersten Start mit diesem Intent: nach Drehen (savedInstanceState) nicht nochmal importieren.
         if (savedInstanceState == null) handleShare(intent)
         setContent {
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
             imported++
             LockCardService.refresh(this)
             Alarm.sync(this) // Block-Wecker des neuen Wochenplans
+            de.oscar.tagesplan.alarm.EveningReminder.sync(this)
         }
     }
 

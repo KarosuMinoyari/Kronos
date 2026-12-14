@@ -90,6 +90,10 @@
             android:name=".alarm.KitchenReminderReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".alarm.EveningReceiver"
+            android:exported="false" />
+
         <!-- Gibt die heruntergeladene Update-APK an den System-Installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"

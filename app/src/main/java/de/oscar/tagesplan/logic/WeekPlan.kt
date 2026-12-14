@@ -7,7 +7,9 @@ import de.oscar.tagesplan.ui.theme.BlockColors
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 /*
  * Wochenplan-Import (Format in docs/wochenplan-format.md). Jeder Wochentag hat eigene Termine; sie werden über den
@@ -18,8 +20,20 @@ import java.time.LocalDateTime
 /** Ein Termin: [fromMin] bis [toMin] in Minuten seit Mitternacht (toMin bis 1440 = 24:00). */
 data class WeekEntry(val fromMin: Int, val toMin: Int, val title: String, val place: String = "", val type: String = "")
 
-/** Ein Wochentag: Termine (nach Beginn sortiert, ohne Überschneidung) und optional ein eigener Tagesplan. */
-data class WeekDay(val entries: List<WeekEntry> = emptyList(), val template: List<PlanBlock>? = null)
+/** Ein Wochentag: Termine (nach Beginn sortiert, ohne Überschneidung), optional ein eigener Tagesplan und eine Abend-Wahl. */
+data class WeekDay(val entries: List<WeekEntry> = emptyList(), val template: List<PlanBlock>? = null, val evening: Evening? = null)
+
+/**
+ * Abend-Wahl eines Tages (Feld „abend“): ab [fromMin] gelten statt der Vorlage-Blöcke die Blöcke der gewählten Variante.
+ * Namen und Blöcke kommen komplett aus der Datei; [default] gilt ohne Wahl.
+ */
+data class Evening(val fromMin: Int, val default: String, val variants: Map<String, List<PlanBlock>>) {
+    /** Gültige Wahl, sonst [default]. */
+    fun pick(choice: String?): String = choice?.takeIf { it in variants } ?: default
+}
+
+/** Anzeigename einer Variante: Schlüssel aus der Datei mit großem Anfangsbuchstaben („zuhause“ → „Zuhause“). */
+fun variantLabel(key: String) = key.replaceFirstChar { it.titlecase() }
 
 typealias WeekPlan = Map<DayOfWeek, WeekDay>
 
@@ -90,11 +104,14 @@ private fun readWeek(text: String): WeekPlan {
             null, JSONObject.NULL -> WeekDay() // fehlender Tag = leerer Tag
             is JSONArray -> WeekDay(readEntries(raw, name, strictTypes))
             is JSONObject -> {
-                raw.keys().forEach { k -> if (k != "termine" && k != "vorlage") throw Invalid("$name: unbekanntes Feld „$k“. Erlaubt: termine, vorlage.") }
+                raw.keys().forEach { k -> if (k !in setOf("termine", "vorlage", "abend")) throw Invalid("$name: unbekanntes Feld „$k“. Erlaubt: termine, vorlage, abend.") }
                 WeekDay(
                     entries = readEntries(listOrEmpty(raw, "termine", name), name, strictTypes),
                     template = raw.opt("vorlage")?.takeIf { it != JSONObject.NULL }?.let {
-                        readTemplate(it as? JSONArray ?: throw Invalid("$name: „vorlage“ muss eine Liste [ … ] sein."), name)
+                        readTemplate(it as? JSONArray ?: throw Invalid("$name: „vorlage“ muss eine Liste [ … ] sein."), "$name, Vorlage") { i -> "$name, Vorlage-Block $i" }
+                    },
+                    evening = raw.opt("abend")?.takeIf { it != JSONObject.NULL }?.let {
+                        readEvening(it as? JSONObject ?: throw Invalid("$name: „abend“ muss ein Objekt { … } sein."), name)
                     },
                 )
             }
@@ -132,10 +149,36 @@ private fun readEntries(list: JSONArray, day: String, strictTypes: Boolean): Lis
     return entries
 }
 
+/** „abend“: { "ab": "19:00", "standard": "zuhause", "varianten": { "zuhause": [ … ], "mensa": [ … ] } }. */
+private fun readEvening(o: JSONObject, day: String): Evening {
+    val where = "$day, Abend"
+    o.keys().forEach { k -> if (k !in setOf("ab", "standard", "varianten")) throw Invalid("$where: unbekanntes Feld „$k“. Erlaubt: ab, standard, varianten.") }
+    val from = readClock(o, "ab", where, allowMidnightEnd = false)
+    val raw = o.opt("varianten") as? JSONObject ?: throw Invalid("$where: „varianten“ fehlt oder ist kein Objekt { \"name\": [ … ] }.")
+    if (raw.length() == 0) throw Invalid("$where: „varianten“ ist leer, mindestens eine Variante nötig.")
+    val variants = linkedMapOf<String, List<PlanBlock>>()
+    raw.keys().forEach { key ->
+        val name = key.trim()
+        if (name.isEmpty()) throw Invalid("$where: eine Variante hat keinen Namen.")
+        val label = "$where „$name“"
+        val list = raw.opt(key) as? JSONArray ?: throw Invalid("$label: muss eine Liste von Blöcken [ … ] sein.")
+        val blocks = readTemplate(list, label) { i -> "$label, Block $i" }
+        blocks.firstOrNull { minuteOf(it.start) < from }?.let {
+            throw Invalid("$label: „${it.title}“ beginnt um ${formatClock(it.start)}, vor „ab“ (${clock(from)}).")
+        }
+        variants[name] = blocks
+    }
+    val default = readText(o, "standard", where)
+    if (default !in variants) {
+        throw Invalid("$where: „standard“ ist „$default“, muss eine der Varianten sein: ${variants.keys.joinToString(", ")}.")
+    }
+    return Evening(from, default, variants)
+}
+
 /** Vorlage = Tagesplan wie im Editor: Blöcke mit Startzeit, jeder läuft bis zum nächsten (auch über Mitternacht). */
-private fun readTemplate(list: JSONArray, day: String): List<PlanBlock> {
+private fun readTemplate(list: JSONArray, label: String, whereOf: (Int) -> String): List<PlanBlock> {
     val blocks = (0 until list.length()).map { i ->
-        val where = "$day, Vorlage-Block ${i + 1}"
+        val where = whereOf(i + 1)
         val o = list.opt(i) as? JSONObject ?: throw Invalid("$where: muss ein Objekt { … } sein.")
         val start = timeOf(readClock(o, "start", where, allowMidnightEnd = false))
         val title = readText(o, "titel", where)
@@ -155,7 +198,7 @@ private fun readTemplate(list: JSONArray, day: String): List<PlanBlock> {
         }
         PlanBlock(title, start, readText(o, "hinweis", where).ifBlank { null }, color, points, alarm)
     }
-    validatePlan(blocks)?.let { throw Invalid("$day, Vorlage: $it") }
+    validatePlan(blocks)?.let { throw Invalid("$label: $it") }
     return blocks.sortedBy { it.start }
 }
 
@@ -179,11 +222,34 @@ private fun readText(o: JSONObject, field: String, where: String): String = when
 
 private fun clock(minute: Int) = if (minute == DAY_MINUTES) "24:00" else formatClock(timeOf(minute))
 
-/** Plan für einen Wochentag: Vorlage des Tages (sonst [base]) mit den Terminen darüber. Ohne Wochenplan = [base]. */
-fun WeekPlan?.planFor(base: List<PlanBlock>, day: DayOfWeek): List<PlanBlock> {
+/** Plan für einen Wochentag: Vorlage des Tages (sonst [base], Abend nach [choice]) mit den Terminen darüber. Ohne Wochenplan = [base]. */
+fun WeekPlan?.planFor(base: List<PlanBlock>, day: DayOfWeek, choice: String? = null): List<PlanBlock> {
     val d = this?.get(day) ?: return base
-    return planForDay(d.template ?: base, d.entries)
+    return planForDay(d.templateFor(base, choice), d.entries)
 }
+
+/** Vorlage des Tages (sonst [base]); mit Abend-Wahl ersetzen ab „ab“ die Blöcke der gewählten Variante alle Blöcke von dort an. */
+fun WeekDay.templateFor(base: List<PlanBlock>, choice: String?): List<PlanBlock> {
+    val t = template ?: base
+    val e = evening ?: return t
+    return (t.filter { minuteOf(it.start) < e.fromMin } + e.variants.getValue(e.pick(choice))).sortedBy { it.start }
+}
+
+/** Abend-Wahl, die an [date] um [now] noch offen ist (vor „ab“); null = keine Auswahl anzeigen. */
+fun WeekPlan?.openEvening(date: LocalDate, now: LocalTime): Evening? =
+    this?.get(date.dayOfWeek)?.evening?.takeIf { minuteOf(now) < it.fromMin }
+
+/** Nächste Frage „Wo isst du heute?“: [EVENING_ASK_MINUTES] vor „ab“, nur an Tagen mit Abend-Wahl und noch ohne Wahl. */
+fun nextEveningAsk(week: WeekPlan?, now: LocalDateTime, chosen: (LocalDate) -> Boolean): Pair<LocalDateTime, LocalDate>? = week?.let {
+    (0L..7L).map { now.toLocalDate().plusDays(it) }.firstNotNullOfOrNull { date ->
+        val e = week[date.dayOfWeek]?.evening ?: return@firstNotNullOfOrNull null
+        val at = date.atStartOfDay().plusMinutes((e.fromMin - EVENING_ASK_MINUTES).toLong())
+        (at to date).takeIf { at.isAfter(now) && !chosen(date) }
+    }
+}
+
+/** Frage zur Abend-Wahl so viele Minuten vor „ab“. */
+const val EVENING_ASK_MINUTES = 30
 
 /**
  * Tagesplan für einen Tag: [entries] werden über [base] gelegt. Ein Termin ersetzt in seiner Zeit den Plan;
@@ -224,10 +290,16 @@ private fun colorFor(key: String) = BlockColors.All[Math.floorMod(key.trim().low
  * Nächster Block-Wecker nach [now]: Ende (= Start des nächsten Blocks) jedes Vorlage-Blocks mit „wecker“,
  * nur an dem Wochentag, dessen Vorlage den Block hat. Der letzte Block endet am Folgetag beim ersten.
  */
-fun nextBlockAlarm(week: WeekPlan?, now: LocalDateTime): LocalDateTime? = week?.let {
+fun nextBlockAlarm(
+    week: WeekPlan?,
+    now: LocalDateTime,
+    base: List<PlanBlock> = emptyList(),
+    choiceOn: (LocalDate) -> String? = { null },
+): LocalDateTime? = week?.let {
     (-1L..7L).flatMap { offset ->
         val date = now.toLocalDate().plusDays(offset)
-        val blocks = week[date.dayOfWeek]?.template.orEmpty()
+        // Mit Abend-Wahl zählen die Blöcke der gewählten Variante dieses Tages.
+        val blocks = week[date.dayOfWeek]?.templateFor(base, choiceOn(date)).orEmpty()
         blocks.indices.filter { blocks[it].alarm }.map { i ->
             val end = blocks[(i + 1) % blocks.size].start
             date.atTime(end).let { if (end <= blocks[i].start) it.plusDays(1) else it }

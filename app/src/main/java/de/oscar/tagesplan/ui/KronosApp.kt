@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import de.oscar.tagesplan.alarm.Alarm
 import de.oscar.tagesplan.alarm.AlarmStore
+import de.oscar.tagesplan.logic.openEvening
 import de.oscar.tagesplan.data.BreakfastId
 import de.oscar.tagesplan.data.KitchenStore
 import de.oscar.tagesplan.data.PlanBlock
@@ -114,7 +115,10 @@ fun KronosApp(
     // Import über das Teilen-Menü hat den Wochenplan geändert: neu laden.
     LaunchedEffect(imported) { if (imported > 0) week = planStore.week() }
     // Angezeigt wird der Plan des heutigen Wochentags (Vorlage oder Tagesplan, plus Termine); bearbeitet wird immer der Tagesplan.
-    val dayPlan = remember(plan, week, now.toLocalDate()) { week.planFor(plan, now.dayOfWeek) }
+    // Abend-Wahl des Tages (auch aus der Benachrichtigung): bei jedem Minutentakt und nach einer Wahl neu gelesen.
+    var eveningPicked by remember { mutableStateOf(0) }
+    val eveningChoice = remember(now, eveningPicked, imported) { planStore.eveningChoice(now.toLocalDate()) }
+    val dayPlan = remember(plan, week, now.toLocalDate(), eveningChoice) { week.planFor(plan, now.dayOfWeek, eveningChoice) }
     var shop by remember { mutableStateOf(start.first) }
     var preview by remember { mutableStateOf<ShopItem?>(null) }
     val todoStore = remember { TodoStore(context) }
@@ -192,6 +196,7 @@ fun KronosApp(
                                         week = it.week
                                         LockCardService.refresh(context)
                                         Alarm.sync(context) // Block-Wecker des neuen Wochenplans ersetzen die alten
+                                        de.oscar.tagesplan.alarm.EveningReminder.sync(context)
                                     }
                                 }
                             },
@@ -200,6 +205,7 @@ fun KronosApp(
                                 week = null
                                 LockCardService.refresh(context)
                                 Alarm.sync(context)
+                                de.oscar.tagesplan.alarm.EveningReminder.sync(context)
                             },
                             points = quests.points,
                             streak = streak.count,
@@ -236,6 +242,12 @@ fun KronosApp(
                             animate = active && shop.motion,
                             fps = shop.fps,
                             cookHint = cookHint,
+                            evening = week.openEvening(now.toLocalDate(), now.toLocalTime()),
+                            eveningChoice = eveningChoice,
+                            onEvening = { name ->
+                                de.oscar.tagesplan.alarm.EveningReminder.choose(context, now.toLocalDate(), name)
+                                eveningPicked++
+                            },
                         )
                         Tab.Kalender -> CalendarScreen(now, plan, dayPlan, onPlanChange = changePlan, cookHint = cookHint)
                         Tab.Quests -> QuestsScreen(

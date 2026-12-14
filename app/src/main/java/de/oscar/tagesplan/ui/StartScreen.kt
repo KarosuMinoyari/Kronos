@@ -59,6 +59,9 @@ import de.oscar.tagesplan.logic.remainingMinutes
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.TagesplanTheme
 import de.oscar.tagesplan.ui.theme.Type
+import de.oscar.tagesplan.logic.Evening
+import de.oscar.tagesplan.logic.timeOf
+import de.oscar.tagesplan.logic.variantLabel
 import java.time.Duration
 import java.time.LocalTime
 
@@ -76,6 +79,9 @@ fun StartScreen(
     animate: Boolean = false,
     fps: Int = DefaultFps,
     cookHint: String? = null,
+    evening: Evening? = null,
+    eveningChoice: String? = null,
+    onEvening: (String) -> Unit = {},
 ) {
     val status = planStatusAt(now, plan)
     val block = status.current
@@ -116,6 +122,7 @@ fun StartScreen(
                 Label("Restzeit")
                 Spacer(Modifier.height(6.dp))
                 Text(countdown(status.remaining), style = Type.Countdown, color = color)
+                evening?.let { EveningChips(it, eveningChoice, onEvening) }
 
                 val confirm = blocksToConfirm(plan, now)
                 if (confirm.isNotEmpty()) {
@@ -260,4 +267,11 @@ private fun DayStrip(now: LocalTime, plan: List<PlanBlock>) {
 @Composable
 private fun StartScreenPreview() {
     TagesplanTheme { StartScreen(LocalTime.of(13, 40), DefaultPlan) }
+}
+
+/** Abend-Wahl vor „ab“: Varianten aus dem Wochenplan; markiert ist die Wahl des Tages, sonst „standard“. */
+@Composable
+internal fun EveningChips(evening: Evening, choice: String?, onPick: (String) -> Unit) {
+    Spacer(Modifier.height(20.dp))
+    SortChips(evening.variants.keys.toList(), evening.pick(choice), ::variantLabel, title = "Abend ab ${formatClock(timeOf(evening.fromMin))}", onSelect = onPick)
 }

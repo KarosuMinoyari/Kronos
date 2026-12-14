@@ -130,7 +130,7 @@ fun QuestsScreen(
                 it.lines().forEach { line -> Text(line, style = Type.RowHint, color = Ink.Secondary) }
             }
             SectionHeader("Extra-Quests", "heute ${ExtraQuests.count { it.id in doneToday }}/${ExtraQuests.size}")
-            SortChips(QuestSort.entries, sort, { it.label }, onSort)
+            SortChips(QuestSort.entries, sort, { it.label }, onSelect = onSort)
         }
         // Sortiert nach dem „gesetzten“ Stand: eine gerade abgehakte Quest springt erst nach ihrer Animation.
         items(sortQuests(ExtraQuests, sort, settledDone), key = { it.id }) { quest ->
@@ -217,9 +217,9 @@ internal fun SectionHeader(title: String, right: String, action: String? = null,
 
 /** Sortier-Auswahl: kleine Beschriftungen nebeneinander, die gewählte hell mit Strich darunter. */
 @Composable
-internal fun <T> SortChips(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+internal fun <T> SortChips(options: List<T>, selected: T, label: (T) -> String, title: String = "Sortierung", onSelect: (T) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-        Label("Sortierung", color = Ink.Tertiary)
+        Label(title, color = Ink.Tertiary)
         options.forEach { o ->
             val on = o == selected
             Column(Modifier.heightIn(min = 40.dp).selectable(on, role = Role.RadioButton) { onSelect(o) }, verticalArrangement = Arrangement.Center) {
@@ -263,7 +263,7 @@ internal fun LazyListScope.todoSection(
             "heute ${todos.count { todoQuest(it).id in doneToday }}/${todos.size}",
             action = if (ui.editing) "FERTIG" else "BEARBEITEN",
         ) { ui.editing = !ui.editing; ui.edited = null }
-        if (!ui.editing) SortChips(TodoSort.entries, ui.sort, { it.label }, onSort)
+        if (!ui.editing) SortChips(TodoSort.entries, ui.sort, { it.label }, onSelect = onSort)
     }
     items(shown, key = { "todo:" + it.id }) { item ->
         val haptic = LocalHapticFeedback.current

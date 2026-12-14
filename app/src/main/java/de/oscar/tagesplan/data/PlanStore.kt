@@ -8,6 +8,7 @@ import de.oscar.tagesplan.logic.WeekImport
 import de.oscar.tagesplan.logic.WeekPlan
 import de.oscar.tagesplan.logic.parseWeekPlan
 import de.oscar.tagesplan.logic.planFor
+import org.json.JSONObject
 import java.time.LocalDate
 
 /** Speichert den bearbeiteten Tagesplan lokal; ohne Eintrag gilt [DefaultPlan]. */
@@ -44,6 +45,22 @@ class PlanStore(context: Context) {
         prefs.edit().remove("week").apply()
     }
 
-    /** Plan für [date]: Vorlage des Wochentags (sonst Tagesplan) plus Termine dieses Wochentags aus dem Wochenplan. */
-    fun forDay(date: LocalDate = LocalDate.now()): List<PlanBlock> = week().planFor(load(), date.dayOfWeek)
+    /** Plan für [date]: Vorlage des Wochentags (sonst Tagesplan, Abend nach der Wahl des Tages) plus Termine aus dem Wochenplan. */
+    fun forDay(date: LocalDate = LocalDate.now()): List<PlanBlock> = week().planFor(load(), date.dayOfWeek, eveningChoice(date))
+
+    /** Abend-Wahl je Datum (nur dieser Tag; 35 Tage aufbewahrt, damit das Rating vergangene Tage richtig bewertet). */
+    fun eveningChoice(date: LocalDate): String? = eveningChoices().optString(date.toString()).ifEmpty { null }
+
+    fun chooseEvening(date: LocalDate, name: String) {
+        val all = eveningChoices().put(date.toString(), name)
+        all.keys().asSequence().toList().filter { runCatching { LocalDate.parse(it) }.getOrNull()?.isBefore(date.minusDays(35)) != false }.forEach(all::remove)
+        prefs.edit().putString("evening", all.toString()).apply()
+    }
+
+    private fun eveningChoices() = runCatching { JSONObject(prefs.getString("evening", null) ?: "{}") }.getOrElse { JSONObject() }
+
+    /** Frage „Wo isst du heute?“ vor der Abend-Wahl, Standard an. */
+    var eveningAsk: Boolean
+        get() = prefs.getBoolean("eveningAsk", true)
+        set(v) = prefs.edit().putBoolean("eveningAsk", v).apply()
 }

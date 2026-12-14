@@ -66,7 +66,7 @@ object Alarm {
             }
             nextWakeTime(PlanStore(context).load(), now)?.let { candidates += it to AlarmKind.Wake }
         }
-        if (store.napEnabled) nextBlockAlarm(PlanStore(context).week(), now)?.let { candidates += it to AlarmKind.BlockEnd }
+        if (store.napEnabled) PlanStore(context).let { p -> nextBlockAlarm(p.week(), now, p.load(), p::eveningChoice) }?.let { candidates += it to AlarmKind.BlockEnd }
         return candidates.minByOrNull { it.first }
     }
 

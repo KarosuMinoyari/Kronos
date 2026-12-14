@@ -59,6 +59,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
 import de.oscar.tagesplan.data.DefaultPlan
+import de.oscar.tagesplan.alarm.EveningReminder
+import de.oscar.tagesplan.logic.Evening
+import de.oscar.tagesplan.ui.EveningChips
 import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.data.ShopStore
@@ -104,6 +107,8 @@ class LockCardActivity : ComponentActivity() {
     private var plan by mutableStateOf(DefaultPlan)
     private var shop by mutableStateOf(ShopState())
     private var effect by mutableStateOf<LockEffect?>(null)
+    private var evening by mutableStateOf<Evening?>(null)
+    private var eveningChoice by mutableStateOf<String?>(null)
 
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = finish()
@@ -130,6 +135,11 @@ class LockCardActivity : ComponentActivity() {
                     rememberNow(shown), plan, shop.frameItem.id, cardPaint(shop.colorItem.id), motion = shown && shop.motion, fps = shop.fps,
                     backgroundId = shop.backgroundItem.id.takeIf { shop.backgroundOn }, onDismiss = ::finish,
                     effect = effect, effectLevel = effect?.let(shop::effectLevelOf) ?: 1,
+                    evening = evening, eveningChoice = eveningChoice,
+                    onEvening = { name ->
+                        EveningReminder.choose(this, LocalDate.now(), name)
+                        loadPlan()
+                    },
                 )
             }
         }
@@ -137,12 +147,20 @@ class LockCardActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        plan = PlanStore(this).forDay()
+        loadPlan()
         shop = ShopStore(this).load()
         // Vortag(e) bewerten, falls die App seitdem nicht offen war; danach gilt der Effekt der aktuellen Streak.
         val ratings = RatingStore(this).apply { catchUp() }
         effect = shop.activeEffect(ratings.streak.count, LocalDate.now())
         shown = true
+    }
+
+    private fun loadPlan() {
+        val plans = PlanStore(this)
+        val today = LocalDate.now()
+        plan = plans.forDay(today)
+        evening = plans.week()?.get(today.dayOfWeek)?.evening
+        eveningChoice = plans.eveningChoice(today)
     }
 
     override fun onStop() {
@@ -168,6 +186,9 @@ internal fun LockCard(
     effect: LockEffect? = null,
     effectLevel: Int = 1,
     onDismiss: () -> Unit,
+    evening: Evening? = null,
+    eveningChoice: String? = null,
+    onEvening: (String) -> Unit = {},
     footer: @Composable () -> Unit = { Label("←  Zur Seite wischen  →") },
 ) {
     val status = planStatusAt(now.toLocalTime(), plan)
@@ -254,6 +275,8 @@ internal fun LockCard(
                 Label("Restzeit")
                 Spacer(Modifier.height(6.dp))
                 Text(countdown(status.remaining), style = Type.Countdown, color = paint.accent)
+                // Abend-Wahl nur vor „ab“; danach zeigt die Karte nur noch die gewählte Variante (steckt im Plan).
+                evening?.takeIf { minuteOf(now.toLocalTime()) < it.fromMin }?.let { EveningChips(it, eveningChoice, onEvening) }
 
                 Spacer(Modifier.weight(1f))
 

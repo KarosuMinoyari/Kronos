@@ -57,7 +57,7 @@ Diese Datei gibt es auch in der App: Optionen → Tagesplan → Wochenplan → �
 }
 ```
 
-Ein Tag ist **entweder** eine Liste von Terminen (`"di": [ … ]`) **oder** ein Objekt mit `termine` und/oder `vorlage` (`"mo": { … }`). Ein fehlender Tag zählt als leer.
+Ein Tag ist **entweder** eine Liste von Terminen (`"di": [ … ]`) **oder** ein Objekt mit `termine`, `vorlage` und/oder `abend` (`"mo": { … }`). Ein fehlender Tag zählt als leer.
 
 ### Termine
 
@@ -83,6 +83,47 @@ Die Vorlage hat dieselbe Struktur wie der Tagesplan in der App: Blöcke mit **St
 | `farbe` | nein | eine der 15 Blockfarben: `coral`, `orange`, `yellow`, `lime`, `spring`, `green`, `teal`, `cyan`, `blue`, `indigo`, `violet`, `purple`, `magenta`, `rose`, `red`. Ohne Angabe: der Reihe nach. |
 | `punkte` | nein | Punkte für „Erledigt“, 0–999. Ohne Angabe wie im Tagesplan: Lernen 20, Aufstehen 20, Schlafen 30, sonst 0. |
 | `wecker` | nein | `true` oder `false` (ohne Anführungszeichen), Standard `false`. Bei `true` klingelt der Wecker am Ende des Blocks, also zum Start des nächsten Blocks, nur an diesem Wochentag (z. B. nach einem Nap). Gleicher Ton und gleiche Lautstärke wie der Wecker, ohne Punkte und ohne Wiederholung. Abschaltbar in Optionen → Wecker → „Nap-Wecker“. |
+
+### Abend-Wahl
+
+Optional kann ein Tag (in der Objekt-Form) eine Abend-Wahl haben. Ab einer Uhrzeit gilt dann eine von mehreren benannten Varianten, zum Beispiel „zuhause“ oder „mensa“. Namen und Blöcke kommen komplett aus der Datei.
+
+```json
+"mi": {
+  "vorlage": [
+    { "start": "06:30", "titel": "Aufstehen und Frühstück" },
+    { "start": "14:00", "titel": "Lernen", "punkte": 20 }
+  ],
+  "abend": {
+    "ab": "19:00",
+    "standard": "zuhause",
+    "varianten": {
+      "zuhause": [
+        { "start": "19:00", "titel": "Kochen und Abendessen", "farbe": "orange" },
+        { "start": "20:00", "titel": "Freizeit", "farbe": "green" },
+        { "start": "22:30", "titel": "Schlafen", "farbe": "indigo" }
+      ],
+      "mensa": [
+        { "start": "19:00", "titel": "Weg zur Mensa", "farbe": "teal" },
+        { "start": "19:20", "titel": "Mensa", "farbe": "orange" },
+        { "start": "20:30", "titel": "Freizeit", "farbe": "green" },
+        { "start": "22:30", "titel": "Schlafen", "farbe": "indigo" }
+      ]
+    }
+  }
+}
+```
+
+| Feld | Pflicht | Bedeutung |
+|------|---------|-----------|
+| `ab` | ja | Uhrzeit `"HH:MM"`, ab der die Variante gilt. |
+| `standard` | ja | Name der Variante, die gilt, wenn nichts gewählt wurde. Muss in `varianten` vorkommen. |
+| `varianten` | ja | Objekt mit mindestens einer benannten Variante. Jede ist eine Liste von Blöcken im Format der Vorlage (`start`, `titel`, `hinweis`, `farbe`, `punkte`, `wecker`). Kein Block darf vor `ab` beginnen. |
+
+- Die Blöcke der gewählten Variante ersetzen alle Vorlage-Blöcke ab `ab`. Davor gilt die Vorlage des Tages, ohne Vorlage der normale Tagesplan. Beginnt die Variante nach `ab`, läuft bis dahin der vorige Block weiter. Termine liegen wie gewohnt darüber.
+- Vor `ab` zeigen Heute und die Sperrbildschirm-Karte die Varianten als Auswahl (Anzeigename = Name mit großem Anfangsbuchstaben). Ein Tipp wählt für diesen Tag, der Plan passt sich sofort an. Ab `ab` ist die Wahl fest. Am nächsten Tag gilt wieder `standard`.
+- Optional (Optionen → Tagesplan → Wochenplan → „Frage zur Abend-Wahl“, Standard an): 30 Minuten vor `ab` die Benachrichtigung „Wo isst du heute?“ mit einem Knopf je Variante (Android zeigt höchstens drei).
+- Block-Wecker (`wecker`) und das Tages-Rating richten sich nach der gewählten Variante.
 
 ## Regeln
 

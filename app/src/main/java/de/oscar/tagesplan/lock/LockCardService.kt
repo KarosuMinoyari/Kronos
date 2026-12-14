@@ -167,5 +167,6 @@ class BootReceiver : BroadcastReceiver() {
         if (LockCardService.shouldRun(context)) context.startForegroundService(Intent(context, LockCardService::class.java))
         Alarm.sync(context)
         de.oscar.tagesplan.alarm.KitchenReminder.sync(context)
+        de.oscar.tagesplan.alarm.EveningReminder.sync(context)
     }
 }
