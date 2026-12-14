@@ -210,7 +210,7 @@ internal fun LockCard(
                 // Gedimmter Hintergrund über die ganze Fläche, hinter Rahmen und Text.
                 .backdrop(backgroundId, paint.accent, motion, fps)
                 // Effekt (Streak oder Kauf) nur an den Rändern, hinter Rahmen und Text.
-                .lockEffect(effect, effectLevel, motion, fps)
+                .lockEffect(effect, effectLevel, motion, fps, paint.accent)
                 .safeDrawingPadding()
                 // Gewählter Rahmen in der Rahmenfarbe (fest, nicht die Blockfarbe), knapp innerhalb der sicheren Fläche; Sanduhr liegt innen.
                 .cardFrame(frameId, paint, motion, fps, rebuildKey = block.start),

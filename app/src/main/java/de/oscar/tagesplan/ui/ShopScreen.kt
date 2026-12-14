@@ -156,7 +156,7 @@ internal fun FramePreview(
             .size(width = width, height = height)
             .background(Ink.Surface)
             .backdrop(backgroundId, paint.accent, motion, fps, scale)
-            .lockEffect(effect, 2, motion, fps)
+            .lockEffect(effect, 2, motion, fps, paint.accent, scale = width / 38.dp * 0.5f)
             .cardFrame(frameId, paint, motion, fps, scale = scale),
     )
 }

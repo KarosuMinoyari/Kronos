@@ -2,6 +2,9 @@ package de.oscar.tagesplan.logic
 
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import kotlin.math.floor
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Effekte auf der Sperrbildschirm-Karte. [id] nie ändern (gespeichert, gleich der Shop-ID).
@@ -62,3 +65,49 @@ fun activeEffect(choice: String, streak: Int, rentUntil: Map<String, LocalDate>,
 
 /** Preis für das nächste Upgrade von [level], oder null, wenn schon die stärkste Stufe. */
 fun upgradePrice(level: Int): Int? = EFFECT_UPGRADE_PRICES.getOrNull(level.coerceAtLeast(1) - 1)
+
+/*
+ * Stärke der Effekte je Upgrade-Stufe (seit 1.24.0): Deckkraft-Faktor, Randtiefe als Anteil der kürzeren Kartenseite,
+ * Anzahl-Faktor (Flammenzungen, Funken, Blitzbahnen, Kristalle, Störstreifen). Jede Stufe steigert alle drei.
+ */
+data class EffectStrength(val alpha: Float, val depth: Float, val count: Float)
+
+val EFFECT_STRENGTHS = listOf(
+    EffectStrength(alpha = 0.6f, depth = 0.09f, count = 1f),
+    EffectStrength(alpha = 0.8f, depth = 0.13f, count = 1.6f),
+    EffectStrength(alpha = 1f, depth = 0.17f, count = 2.3f),
+)
+
+/** Höchstens so tief (Anteil der kürzeren Seite) reicht ein Effekt vom Rand hinein; die Mitte bleibt frei. */
+const val EFFECT_MAX_DEPTH = 0.2f
+/** Flammen stehen am unteren Rand höher als der Randstreifen der anderen Effekte. */
+const val FLAME_HEIGHT_FACTOR = 1.6f
+
+fun effectStrength(level: Int) = EFFECT_STRENGTHS[level.coerceIn(1, EFFECT_MAX_LEVEL) - 1]
+
+/** Randstreifen in px für eine Karte von [w] × [h]: folgt der kürzeren Seite, sieht gedreht gleich aus. */
+fun effectBand(level: Int, w: Float, h: Float) = min(w, h) * effectStrength(level).depth
+
+fun flameHeight(level: Int, w: Float, h: Float) = effectBand(level, w, h) * FLAME_HEIGHT_FACTOR
+
+/** Anzahl der Elemente auf [level] bei [base] Elementen auf Stufe 1. */
+fun effectCount(base: Int, level: Int) = (base * effectStrength(level).count).roundToInt()
+
+/** Glattes Wertrauschen 0..1: gleiche Eingabe = gleicher Wert, stetig (für züngelnde Flammen, wandernde Blitze). */
+fun noise1(x: Float, seed: Int = 0): Float {
+    val i = floor(x).toInt()
+    val f = x - i
+    val s = f * f * (3 - 2 * f)
+    val a = hash01(i, seed)
+    return a + (hash01(i + 1, seed) - a) * s
+}
+
+/** Mehrere Rausch-Oktaven überlagert, 0..1. */
+fun fbm(x: Float, seed: Int = 0) = noise1(x, seed) * 0.6f + noise1(x * 2.13f, seed + 7) * 0.3f + noise1(x * 4.37f, seed + 13) * 0.1f
+
+private fun hash01(i: Int, seed: Int): Float {
+    var n = i * 374761393 + seed * 668265263
+    n = (n xor (n ushr 13)) * 1274126177
+    n = n xor (n ushr 16)
+    return (n and 0x7fffffff) / 2147483647f
+}
