@@ -79,7 +79,9 @@ import de.oscar.tagesplan.logic.TapGate
 import de.oscar.tagesplan.logic.TodoSort
 import de.oscar.tagesplan.logic.barAlpha
 import de.oscar.tagesplan.logic.barProgress
-import de.oscar.tagesplan.logic.barTip
+import de.oscar.tagesplan.logic.barTipInRow
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.moveTodo
 import de.oscar.tagesplan.logic.newTodoId
@@ -337,6 +339,8 @@ private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@
     var reserved by remember { mutableIntStateOf(0) }
     var reverse by remember { mutableStateOf<Float?>(null) }
     val at = remember { arrayOfNulls<LayoutCoordinates>(2) } // Zeile, Punktezahl
+    // Abstand der Zeile zum linken Bildschirmrand und Bildschirmbreite (px): die Balken laufen von Rand zu Rand.
+    var edge by remember { mutableStateOf(0f to 0f) }
 
     LaunchedEffect(startedAt) {
         val t0 = startedAt ?: return@LaunchedEffect
@@ -346,7 +350,8 @@ private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@
                 val row = at[0]
                 val points = at[1]
                 if (!coinGone && row != null && points != null && row.isAttached && points.isAttached) {
-                    val tip = barTip(barProgress(0, elapsed), row.size.width.toFloat(), row.size.height * 0.35f)
+                    val (rowLeft, screenWidth) = if (edge.second > 0f) edge else 0f to row.size.width.toFloat()
+                    val tip = barTipInRow(barProgress(0, elapsed), rowLeft, screenWidth, row.size.height * 0.35f)
                     if (tip >= row.localPositionOf(points, Offset.Zero).x) {
                         coinGone = true
                         fx?.fly(reserved, points, Offset(points.size.width / 2f, points.size.height / 2f))
@@ -398,7 +403,10 @@ private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@
     Column(
         modifier
             .toggleable(value = done, role = Role.Checkbox, onValueChange = { tap() })
-            .onGloballyPositioned { at[0] = it }
+            .onGloballyPositioned {
+                at[0] = it
+                edge = it.positionInRoot().x to it.findRootCoordinates().size.width.toFloat()
+            }
             .drawWithContent {
                 drawContent()
                 reverse?.let { r ->
@@ -408,12 +416,15 @@ private fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@
                 if (!running) return@drawWithContent
                 val alpha = barAlpha(elapsed)
                 val tip = size.height * 0.35f
+                // Noch nicht gemessen: Zeile selbst als Bildschirm.
+                val (rowLeft, screenWidth) = if (edge.second > 0f) edge else 0f to size.width
+                val left = -rowLeft // linker Bildschirmrand in Koordinaten der Zeile
                 BarColors.forEachIndexed { i, color ->
                     val p = barProgress(i, elapsed)
                     if (p <= 0f) return@forEachIndexed
-                    val x = barTip(p, size.width, tip)
+                    val x = barTipInRow(p, rowLeft, screenWidth, tip)
                     val bar = Path().apply {
-                        moveTo(0f, 0f); lineTo(x - tip, 0f); lineTo(x, size.height / 2f); lineTo(x - tip, size.height); lineTo(0f, size.height); close()
+                        moveTo(left, 0f); lineTo(x - tip, 0f); lineTo(x, size.height / 2f); lineTo(x - tip, size.height); lineTo(left, size.height); close()
                     }
                     drawPath(bar, color, alpha = alpha)
                 }

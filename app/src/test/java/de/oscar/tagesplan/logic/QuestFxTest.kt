@@ -41,6 +41,24 @@ class QuestFxTest {
     }
 
     @Test
+    fun balken_laufen_von_rand_zu_rand_und_fuellen_ganz() {
+        // Hochformat und gedreht (Querformat): Zeile 28 px vom Rand, Spitze 25 px.
+        listOf(1080f to 28f, 2400f to 28f, 720f to 50f).forEach { (screen, rowLeft) ->
+            val tip = 25f
+            // Start: Spitze am linken Bildschirmrand (in Zeilen-Koordinaten links von der Zeile).
+            assertEquals(-rowLeft, barTipInRow(0f, rowLeft, screen, tip), 1e-3f)
+            // Ende: Spitze eine Spitzenbreite hinter dem rechten Rand, der Balken davor bis zum Rand ganz gefüllt.
+            val end = barTipInRow(1f, rowLeft, screen, tip)
+            assertEquals(screen - rowLeft + tip, end, 1e-3f)
+            assertEquals(screen - rowLeft, end - tip, 1e-3f)
+        }
+        // Alle drei Balken sind vor dem Ausblenden ganz durchgelaufen (gleiche Dauer wie bisher).
+        val fadeStart = FX_ROW_MS - FX_FADE_MS
+        (0..2).forEach { assertEquals(1f, barProgress(it, fadeStart), 0f) }
+        assertEquals(800L, FX_ROW_MS)
+    }
+
+    @Test
     fun balken_easeInOut_ueberlappend() {
         assertEquals(0f, barProgress(0, 0), 0f)
         assertEquals(1f, barProgress(0, FX_BAR_MS), 0f)

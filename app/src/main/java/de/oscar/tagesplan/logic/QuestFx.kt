@@ -39,6 +39,14 @@ fun barAlpha(elapsedMs: Long): Float =
 /** Lage der Pfeilspitze in px: läuft von 0 bis über die ganze Breite samt Spitze. */
 fun barTip(progress: Float, width: Float, tip: Float): Float = progress * (width + tip)
 
+/**
+ * Pfeilspitze in Koordinaten der Zeile, wenn der Balken über den ganzen Bildschirm läuft: Start am linken
+ * Bildschirmrand ([rowLeft] px links von der Zeile), Ende eine Spitzenbreite hinter dem rechten Rand ([screenWidth]).
+ * Bei progress 1 ist der Balken bis zum rechten Rand ganz gefüllt, die Spitze liegt außerhalb.
+ * Gleiche Dauer auf jedem Bildschirm und nach dem Drehen, weil die Breiten bei jedem Layout neu gemessen werden.
+ */
+fun barTipInRow(progress: Float, rowLeft: Float, screenWidth: Float, tip: Float): Float = barTip(progress, screenWidth, tip) - rowLeft
+
 /** Angezeigtes Guthaben: Punkte, deren Münze noch fliegt, kommen erst bei der Ankunft dazu. */
 fun shownBalance(actual: Int, inFlight: Int): Int = actual - inFlight
 
