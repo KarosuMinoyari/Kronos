@@ -181,3 +181,11 @@ fun loopNoise(x: Float, period: Float, seed: Int = 0): Float {
 
 /** Flammenzungen je Kante: Stufe 1..3 steigert die Dichte (mehr, enger stehende Zungen). */
 fun flameTongues(edgeLength: Float, tongueWidth: Float, level: Int) = maxOf(2, (edgeLength / tongueWidth * effectStrength(level).count).roundToInt())
+
+/** Wellenlänge der Wellen in dp, in allen Stufen gleich (seit 1.27.1 doppelt so lang wie zuvor 44 dp). */
+const val WAVE_LENGTH_DP = 88f
+/** Bis 1.27.0 genutzte Wellenlänge (Stufe 1); Bezug, damit die Wellenberge gleich schnell wandern wie vorher. */
+const val WAVE_LENGTH_OLD_DP = 44f
+
+/** Ganzzahlige Anzahl Wellenberge rundherum (Kontur schließt sich ohne Naht) für eine Schicht mit Breitenfaktor [factor]. */
+fun waveCount(perimeterDp: Float, factor: Float) = maxOf(4, (perimeterDp / (WAVE_LENGTH_DP * factor)).roundToInt())

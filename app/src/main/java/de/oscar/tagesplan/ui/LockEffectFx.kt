@@ -51,6 +51,9 @@ import de.oscar.tagesplan.logic.fbm
 import de.oscar.tagesplan.logic.flameHeight
 import de.oscar.tagesplan.logic.flameTongues
 import de.oscar.tagesplan.logic.loopNoise
+import de.oscar.tagesplan.logic.WAVE_LENGTH_DP
+import de.oscar.tagesplan.logic.WAVE_LENGTH_OLD_DP
+import de.oscar.tagesplan.logic.waveCount
 import de.oscar.tagesplan.logic.noise1
 import kotlin.math.PI
 import kotlin.math.floor
@@ -243,8 +246,9 @@ private fun waves(w: Float, h: Float, u: Float, height: Float, s: EffectStrength
     val light = lerp(accent, Color.White, 0.7f)
     val perimeter = 2 * (w + h)
     class Layer(val scale: Float, val waves: Int, val speed: Float, val seed: Int, val alpha: Float, val tip: Color, val core: Color, val foam: Boolean)
-    val tongue = 44 * u / (0.8f + 0.2f * s.count)
-    fun count(f: Float) = max(4, (perimeter / (tongue * f)).roundToInt()) // ganzzahlig: schließt sich rundherum
+    // Wellenlänge zentral (WAVE_LENGTH_DP), in allen Stufen gleich; ganzzahlige Anzahl je Schicht, damit sich die Kontur schließt.
+    fun count(f: Float) = waveCount(perimeter / u, f)
+    val pace = WAVE_LENGTH_OLD_DP / WAVE_LENGTH_DP // Wellenberge wandern gleich schnell wie vor 1.27.1
     val layers = listOf(
         Layer(1.00f, count(1.4f), 0.9f, 3, 0.45f, dark, lerp(dark, accent, 0.5f), false),
         Layer(0.85f, count(1.15f), 1.2f, 7, 0.55f, lerp(dark, accent, 0.5f), accent, false),
@@ -255,7 +259,7 @@ private fun waves(w: Float, h: Float, u: Float, height: Float, s: EffectStrength
     val step = 6 * u
     val clips = miters(w, h)
     val path = Path()
-    val noiseScale = tongue * 2.5f
+    val noiseScale = WAVE_LENGTH_OLD_DP * u * 2.5f // Höhenverlauf wie vorher
     val foamStroke = Stroke(max(1f, 1.1f * u), join = StrokeJoin.Round)
     return { t ->
         edgeGlow(accent.copy(alpha = 0.30f * s.alpha), height * 1.2f, w, h)
@@ -265,7 +269,7 @@ private fun waves(w: Float, h: Float, u: Float, height: Float, s: EffectStrength
             fun heightAt(arc: Float): Float {
                 val drift = loopNoise(arc / noiseScale + t * 0.25f, perimeter / noiseScale, l.seed)
                 val wobble = loopNoise(arc / (noiseScale * 0.7f), perimeter / (noiseScale * 0.7f), l.seed + 9)
-                val wave = 0.5f + 0.5f * sin(TAU * l.waves * arc / perimeter + 3.2f * wobble + 1.6f * noise1(t * l.speed * 0.8f, l.seed + 4) - t * l.speed * 1.3f)
+                val wave = 0.5f + 0.5f * sin(TAU * l.waves * arc / perimeter + 3.2f * wobble + 1.6f * noise1(t * l.speed * 0.8f, l.seed + 4) - t * l.speed * 1.3f * pace)
                 val flicker = 0.75f + 0.25f * noise1(t * l.speed * 3f + l.waves * arc / perimeter * 3f, l.seed + 21)
                 return top * (0.12f + 0.88f * (0.4f + 0.6f * drift) * wave.pow(1.6f) * flicker)
             }

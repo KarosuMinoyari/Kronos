@@ -3,6 +3,7 @@ package de.oscar.tagesplan.logic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToInt
 
 class LockEffectStrengthTest {
     @Test fun levelsDifferClearlyInAlphaDepthAndCount() {
@@ -137,5 +138,19 @@ class LockEffectLayoutTest {
         // Stufen: mehr Pulse und längerer Puls.
         assertTrue(boltPulses(1) < boltPulses(2) && boltPulses(2) < boltPulses(3))
         assertTrue(boltTrail(1) < boltTrail(3))
+    }
+}
+
+class WaveLengthTest {
+    @Test fun wavesAreTwiceAsLongAndCloseAround() {
+        assertEquals(2f * WAVE_LENGTH_OLD_DP, WAVE_LENGTH_DP, 0f)
+        val perimeter = 2 * (360f + 740f)
+        val old = (perimeter / WAVE_LENGTH_OLD_DP).roundToInt()
+        val now = waveCount(perimeter, 1f)
+        assertTrue(now in old / 2 - 1..old / 2 + 1) // etwa halb so viele Wellenberge
+        // Ganze Zahl → nach einem Umlauf schließt sich die Kontur (Phase 2π·n), in allen Stufen gleich.
+        val wavelength = perimeter / now
+        assertEquals(WAVE_LENGTH_DP, wavelength, WAVE_LENGTH_DP * 0.05f)
+        assertTrue(waveCount(10f, 1f) >= 4)
     }
 }
