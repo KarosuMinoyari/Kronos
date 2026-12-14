@@ -64,7 +64,7 @@ import de.oscar.tagesplan.logic.planStatusAt
 import de.oscar.tagesplan.logic.WeekImport
 import de.oscar.tagesplan.update.AutoUpdate
 import de.oscar.tagesplan.ui.theme.BlockColors
-import de.oscar.tagesplan.logic.planForDay
+import de.oscar.tagesplan.logic.planFor
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
 import kotlinx.coroutines.delay
@@ -99,8 +99,8 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
     var quests by remember { mutableStateOf(start.second) }
     var plan by remember { mutableStateOf(planStore.load()) }
     var week by remember { mutableStateOf(planStore.week()) }
-    // Angezeigt wird der Plan des heutigen Wochentags (Tagesplan + Termine); bearbeitet wird immer der Tagesplan.
-    val dayPlan = remember(plan, week, now.toLocalDate()) { planForDay(plan, week?.get(now.dayOfWeek).orEmpty()) }
+    // Angezeigt wird der Plan des heutigen Wochentags (Vorlage oder Tagesplan, plus Termine); bearbeitet wird immer der Tagesplan.
+    val dayPlan = remember(plan, week, now.toLocalDate()) { week.planFor(plan, now.dayOfWeek) }
     var shop by remember { mutableStateOf(start.first) }
     var preview by remember { mutableStateOf<ShopItem?>(null) }
     val todoStore = remember { TodoStore(context) }

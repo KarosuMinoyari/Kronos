@@ -1,18 +1,48 @@
 # Wochenplan-Format (Kronos)
 
 Kronos kann einen Wochenplan als JSON-Datei laden: **Optionen → Tagesplan → Wochenplan → Wochenplan laden**.
-Jeder Wochentag hat eigene Termine. Die App nimmt automatisch die Termine des heutigen Wochentags und legt sie über den normalen Tagesplan: Während eines Termins wird der Termin angezeigt, danach geht der Tagesplan weiter. An einem Tag ohne Termine gilt der normale Tagesplan.
 
-## Aufbau
+Jeder Wochentag kann zwei Dinge haben:
+- **Termine** (Uni, Pause, Mensa, Nachhilfe) mit Beginn und Ende.
+- Optional eine **Vorlage**: einen kompletten Tagesplan für genau diesen Wochentag.
+
+Die App nimmt automatisch den heutigen Wochentag und baut den Tag so auf:
+
+| Tag hat … | Ergebnis |
+|-----------|----------|
+| Vorlage und Termine | Die Vorlage ersetzt den normalen Tagesplan komplett, die Termine werden in die Vorlage eingefügt. |
+| nur Termine | Die Termine werden in den normalen Tagesplan eingefügt (wie bisher). |
+| nur Vorlage | Die Vorlage ersetzt den normalen Tagesplan. |
+| nichts | Es gilt der normale Tagesplan. |
+
+„Eingefügt“ heißt: Während eines Termins wird der Termin angezeigt. An seinem Ende geht der Block weiter, der dort ohnehin laufen würde.
+
+## Aufbau (Version 2)
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "wochenplan": {
-    "mo": [
-      { "von": "08:00", "bis": "09:30", "titel": "Beispiel", "ort": "Raum 1", "typ": "termin" }
+    "mo": {
+      "vorlage": [
+        { "start": "06:30", "titel": "Aufstehen und Frühstück", "farbe": "coral" },
+        { "start": "07:15", "titel": "Weg zur Uni", "farbe": "teal" },
+        { "start": "14:00", "titel": "Lernen", "hinweis": "Stoff vom Tag wiederholen", "farbe": "blue", "punkte": 20 },
+        { "start": "18:00", "titel": "Kochen und Abendessen", "farbe": "orange" },
+        { "start": "19:00", "titel": "Freizeit", "farbe": "green" },
+        { "start": "22:30", "titel": "Schlafen", "farbe": "indigo" }
+      ],
+      "termine": [
+        { "von": "08:00", "bis": "09:30", "titel": "Vorlesung A", "ort": "Hörsaal 1", "typ": "uni" },
+        { "von": "09:30", "bis": "09:45", "typ": "pause" },
+        { "von": "09:45", "bis": "11:15", "titel": "Übung B", "ort": "Raum 2", "typ": "uni" },
+        { "von": "11:15", "bis": "12:00", "typ": "mensa" }
+      ]
+    },
+    "di": [
+      { "von": "10:00", "bis": "11:30", "titel": "Vorlesung C", "ort": "Hörsaal 2", "typ": "uni" },
+      { "von": "16:00", "bis": "17:00", "titel": "Nachhilfe", "typ": "nachhilfe" }
     ],
-    "di": [],
     "mi": [],
     "do": [],
     "fr": [],
@@ -22,23 +52,41 @@ Jeder Wochentag hat eigene Termine. Die App nimmt automatisch die Termine des he
 }
 ```
 
+Ein Tag ist **entweder** eine Liste von Terminen (`"di": [ … ]`) **oder** ein Objekt mit `termine` und/oder `vorlage` (`"mo": { … }`). Ein fehlender Tag zählt als leer.
+
+### Termine
+
 | Feld | Pflicht | Bedeutung |
 |------|---------|-----------|
-| `version` | ja | immer `1` |
-| `wochenplan` | ja | Objekt mit den Tagen `mo`, `di`, `mi`, `do`, `fr`, `sa`, `so`. Ein fehlender Tag zählt als leer. |
 | `von` | ja | Beginn, `"HH:MM"` im 24-Stunden-Format, z. B. `"08:00"` |
 | `bis` | ja | Ende, `"HH:MM"`, muss nach `von` liegen. `"24:00"` (oder `"00:00"`) heißt Mitternacht. |
-| `titel` | ja | Name des Termins, nicht leer |
-| `ort` | nein | Ort oder Raum, darf leer sein |
-| `typ` | nein | frei wählbarer Text, z. B. `"vorlesung"`, `"arbeit"`, `"termin"`. Gleicher Typ = gleiche Farbe. |
+| `typ` | ja | genau einer von `uni`, `pause`, `mensa`, `nachhilfe` |
+| `titel` | bei `uni` und `nachhilfe` sinnvoll | Name. Fehlt er, heißt der Termin wie sein Typ („Pause“, „Mensa“ …). |
+| `ort` | nein | Ort oder Raum |
+
+Jeder Typ sieht in der App anders aus: **Uni** blau, **Pause** grau, **Mensa** orange, **Nachhilfe** violett. Der Typ steht als Hinweis unter dem Namen (mit Ort, z. B. „Hörsaal 1 · Uni“).
+
+### Vorlage
+
+Die Vorlage hat dieselbe Struktur wie der Tagesplan in der App: Blöcke mit **Startzeit**. Jeder Block läuft bis zum Start des nächsten, der letzte über Mitternacht bis zum ersten. Ein Ende gibt es deshalb nicht.
+
+| Feld | Pflicht | Bedeutung |
+|------|---------|-----------|
+| `start` | ja | Beginn, `"HH:MM"`. Keine zwei Blöcke mit derselben Startzeit. |
+| `titel` | ja | Name des Blocks. Wie im Tagesplan erkennt die App „Aufstehen …“, „Schlafen …“ und „Kochen …“ am Namensanfang. |
+| `hinweis` | nein | kurzer Text unter dem Namen |
+| `farbe` | nein | eine der 15 Blockfarben: `coral`, `orange`, `yellow`, `lime`, `spring`, `green`, `teal`, `cyan`, `blue`, `indigo`, `violet`, `purple`, `magenta`, `rose`, `red`. Ohne Angabe: der Reihe nach. |
+| `punkte` | nein | Punkte für „Erledigt“, 0–999. Ohne Angabe wie im Tagesplan: Lernen 20, Aufstehen 20, Schlafen 30, sonst 0. |
 
 ## Regeln
 
 - Termine eines Tages dürfen sich nicht überschneiden. Direkt aneinander (`bis` = nächstes `von`) ist erlaubt.
-- Termine über Mitternacht hinaus gehen nicht; dafür den Termin am Folgetag ab `"00:00"` fortsetzen.
-- Die Reihenfolge der Termine in der Liste ist egal, die App sortiert nach Beginn.
-- Ungültige Dateien werden abgelehnt, mit einer Meldung, was wo falsch ist. Der bisherige Wochenplan bleibt dann unverändert.
+- Termine über Mitternacht hinaus gehen nicht; dafür am Folgetag ab `"00:00"` fortsetzen.
+- Die Reihenfolge in den Listen ist egal, die App sortiert nach Uhrzeit.
+- Ungültige Dateien werden abgelehnt, mit einer Meldung, was wo falsch ist (z. B. „Montag, Termin 2: …“ oder „Montag, Vorlage-Block 1: …“). Der bisherige Wochenplan bleibt dann unverändert.
 - Eine neue Datei ersetzt den ganzen bisherigen Wochenplan. „Wochenplan entfernen“ löscht ihn wieder.
 - Der eigene Tagesplan (Kalender → Bearbeiten) wird durch den Import nicht verändert.
+- Wecker und Schlaf-Wertung richten sich weiter nach dem normalen Tagesplan, nicht nach einer Vorlage.
+- Dateien im alten Format (`"version": 1`: `typ` frei, Tage nur als Listen) werden weiter gelesen.
 
 Ein Prompt, mit dem ein KI-Chat aus einem Stundenplan-Foto eine passende Datei erstellt: [wochenplan-prompt.md](wochenplan-prompt.md).

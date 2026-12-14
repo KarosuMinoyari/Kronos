@@ -7,7 +7,7 @@ import de.oscar.tagesplan.logic.isAutoScored
 import de.oscar.tagesplan.logic.WeekImport
 import de.oscar.tagesplan.logic.WeekPlan
 import de.oscar.tagesplan.logic.parseWeekPlan
-import de.oscar.tagesplan.logic.planForDay
+import de.oscar.tagesplan.logic.planFor
 import java.time.LocalDate
 
 /** Speichert den bearbeiteten Tagesplan lokal; ohne Eintrag gilt [DefaultPlan]. */
@@ -44,6 +44,6 @@ class PlanStore(context: Context) {
         prefs.edit().remove("week").apply()
     }
 
-    /** Plan für [date]: Tagesplan plus Termine dieses Wochentags aus dem Wochenplan. */
-    fun forDay(date: LocalDate = LocalDate.now()): List<PlanBlock> = planForDay(load(), week()?.get(date.dayOfWeek).orEmpty())
+    /** Plan für [date]: Vorlage des Wochentags (sonst Tagesplan) plus Termine dieses Wochentags aus dem Wochenplan. */
+    fun forDay(date: LocalDate = LocalDate.now()): List<PlanBlock> = week().planFor(load(), date.dayOfWeek)
 }

@@ -470,23 +470,26 @@ private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport,
             bytes == null -> "Die Datei ließ sich nicht öffnen." to true
             bytes.size > MAX_WEEK_FILE_BYTES -> "Die Datei ist zu groß für einen Wochenplan." to true
             else -> when (val r = onImport(bytes.toString(Charsets.UTF_8))) {
-                is WeekImport.Ok -> "Wochenplan geladen: ${r.week.values.sumOf { it.size }} Termine." to false
+                is WeekImport.Ok -> "Wochenplan geladen: ${r.week.values.sumOf { it.entries.size }} Termine, " +
+                    "${r.week.values.count { it.template != null }} Tage mit eigener Vorlage." to false
                 is WeekImport.Error -> "Nicht geladen: ${r.message} Der bisherige Plan bleibt." to true
             }
         }
     }
     Text(
-        "Eigene Termine je Wochentag aus einer JSON-Datei. Sie liegen über dem Tagesplan; an Tagen ohne Termine gilt der normale Tagesplan.",
+        "Termine je Wochentag aus einer JSON-Datei, auf Wunsch mit eigener Tagesvorlage. Sie liegen über dem Tagesplan des Tages; an Tagen ohne Eintrag gilt der normale Tagesplan.",
         style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp),
     )
     if (week != null) {
         DayOfWeek.entries.forEach { day ->
-            val count = week[day].orEmpty().size
+            val d = week[day]
+            val entries = d?.entries.orEmpty()
+            val template = d?.template?.let { "Eigene Vorlage (${it.size} Blöcke)" }
             SettingRow(
                 label = dayName(day),
-                value = if (count == 0) "—" else "$count",
-                valueColor = if (count == 0) Ink.Tertiary else Ink.Secondary,
-                hint = week[day].orEmpty().joinToString(" · ") { formatClock(timeOf(it.fromMin)) + " " + it.title }.ifBlank { null },
+                value = if (entries.isEmpty()) "—" else "${entries.size}",
+                valueColor = if (entries.isEmpty()) Ink.Tertiary else Ink.Secondary,
+                hint = (listOfNotNull(template) + entries.map { formatClock(timeOf(it.fromMin)) + " " + it.title }).joinToString(" · ").ifBlank { null },
             )
         }
     }
