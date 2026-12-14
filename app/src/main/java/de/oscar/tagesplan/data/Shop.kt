@@ -78,6 +78,7 @@ class ShopStore(context: Context) {
         effectUntil = pairs("effectUntil").mapNotNull { (k, v) -> runCatching { LocalDate.parse(v) }.getOrNull()?.let { k to it } }.toMap(),
         effectChoice = prefs.getString("effectChoice", null) ?: EFFECT_AUTO,
         effectLevel = pairs("effectLevel").mapNotNull { (k, v) -> v.toIntOrNull()?.let { k to it } }.toMap(),
+        frameLevel = pairs("frameLevel").mapNotNull { (k, v) -> v.toIntOrNull()?.let { k to it } }.toMap(),
     )
 
     // Gespeichert als Menge "id=wert".
@@ -96,6 +97,7 @@ class ShopStore(context: Context) {
             .putStringSet("effectUntil", state.effectUntil.map { (k, v) -> "$k=$v" }.toSet())
             .putString("effectChoice", state.effectChoice)
             .putStringSet("effectLevel", state.effectLevel.map { (k, v) -> "$k=$v" }.toSet())
+            .putStringSet("frameLevel", state.frameLevel.map { (k, v) -> "$k=$v" }.toSet())
             .apply()
     }
 }

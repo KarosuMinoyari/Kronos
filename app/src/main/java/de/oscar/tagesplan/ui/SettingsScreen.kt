@@ -81,6 +81,7 @@ import de.oscar.tagesplan.logic.backgroundLayers
 import de.oscar.tagesplan.logic.backgroundLevel
 import de.oscar.tagesplan.logic.backgroundLevelStreak
 import de.oscar.tagesplan.logic.effectLevelLabel
+import de.oscar.tagesplan.logic.frameLevelLabel
 import de.oscar.tagesplan.logic.layerLabel
 import de.oscar.tagesplan.logic.rentActive
 import de.oscar.tagesplan.logic.rentDaysLeft
@@ -127,6 +128,7 @@ fun SettingsScreen(
     onShopChange: (ShopState) -> Unit,
     onResetPoints: () -> Unit,
     onPreview: (ShopItem) -> Unit,
+    onUpgradeFrame: (ShopItem) -> Unit,
     questsDown: Boolean = true,
     onQuestsDown: (Boolean) -> Unit = {},
 ) {
@@ -143,7 +145,7 @@ fun SettingsScreen(
         when (page) {
             SettingsPage.Home -> SettingsTiles(onOpen)
             SettingsPage.Graphics -> {
-                CardDesignSection(shop, active, streak, onShopChange, onPreview)
+                CardDesignSection(shop, active, streak, onShopChange, onPreview, points, onUpgradeFrame)
                 Spacer(Modifier.height(44.dp))
                 Section("Sperrbildschirm-Effekt")
                 EffectSettings(shop, points, onShopChange, onUpgradeEffect)
@@ -296,19 +298,20 @@ private fun LockCardSection(active: Boolean) {
 
 /** Live-Vorschau, gekaufte Rahmen, gekaufte Rahmenfarben und Schalter für die Bewegung. */
 @Composable
-private fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onShopChange: (ShopState) -> Unit, onPreview: (ShopItem) -> Unit) {
+private fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onShopChange: (ShopState) -> Unit, onPreview: (ShopItem) -> Unit, points: Int, onUpgradeFrame: (ShopItem) -> Unit) {
     val frame = shop.frameItem
     val color = shop.colorItem
     val paint = cardPaint(color.id)
 
     // Live: zeigt genau die aktuelle Kombination, bewegt sich wie auf der Karte (wenn Bewegung an).
     Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-        FramePreview(frame.id, paint, motion = active && shop.motion, fps = shop.fps, width = 76.dp, height = 112.dp)
+        FramePreview(frame.id, paint, motion = active && shop.motion, fps = shop.fps, width = 76.dp, height = 112.dp, frameLevel = shop.frameLevelOf(frame.id))
         Spacer(Modifier.width(22.dp))
         Column(Modifier.weight(1f)) {
             Label("Auf der Karte")
             Spacer(Modifier.height(6.dp))
             Text(frame.name, style = Type.RowTitle, color = Ink.Primary)
+            Text(frameLevelLabel(shop.frameLevelOf(frame.id)), style = Type.RowHint, color = Ink.Tertiary)
             Text(color.name, style = Type.RowHint, color = paint.accent)
         }
     }
@@ -320,13 +323,21 @@ private fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onS
         val isSelected = item == frame
         Column(Modifier.selectable(isSelected, role = Role.RadioButton) { onShopChange(shop.select(item)) }) {
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                FramePreview(item.id, if (isSelected) paint else CardPaint(listOf(Ink.Tertiary)))
+                Box(Modifier.clickable(onClickLabel = "Stufen ansehen") { onPreview(item) }) {
+                    FramePreview(item.id, if (isSelected) paint else CardPaint(listOf(Ink.Tertiary)), frameLevel = shop.frameLevelOf(item.id))
+                }
                 Spacer(Modifier.width(18.dp))
                 Column(Modifier.weight(1f)) {
                     Text(item.name, style = Type.RowTitle, color = if (isSelected) Ink.Primary else Ink.Secondary)
+                    Text(frameLevelLabel(shop.frameLevelOf(item.id)), style = Type.RowHint, color = Ink.Tertiary)
                     item.hint?.let { Text(it, style = Type.RowHint, color = Ink.Tertiary) }
                 }
                 if (isSelected) Label("Aktiv", color = paint.accent)
+            }
+            upgradePrice(shop.frameLevelOf(item.id))?.let { price ->
+                TextAction("Stärker machen: ${frameLevelLabel(shop.frameLevelOf(item.id) + 1)} für $price P", if (points >= price) Ink.Primary else Ink.Tertiary) {
+                    if (points >= price) onUpgradeFrame(item)
+                }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
         }

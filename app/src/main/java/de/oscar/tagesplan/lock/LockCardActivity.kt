@@ -82,6 +82,8 @@ import de.oscar.tagesplan.logic.swipeTarget
 import de.oscar.tagesplan.ui.DrainingBar
 import de.oscar.tagesplan.ui.DrainingBarWidth
 import de.oscar.tagesplan.logic.barInset
+import de.oscar.tagesplan.logic.FRAME_BAR_GAP_DP
+import de.oscar.tagesplan.logic.frameDepthDp
 import de.oscar.tagesplan.ui.blockTransition
 import de.oscar.tagesplan.logic.DAY_MINUTES
 import de.oscar.tagesplan.logic.minuteOf
@@ -134,7 +136,7 @@ class LockCardActivity : ComponentActivity() {
             TagesplanTheme {
                 LockCard(
                     rememberNow(shown), plan, shop.frameItem.id, cardPaint(shop.colorItem.id), motion = shown && shop.motion, fps = shop.fps,
-                    backgroundId = shop.backgroundItem.id.takeIf { shop.backgroundOn }, backgroundLevel = backgroundLevel, onDismiss = ::finish,
+                    backgroundId = shop.backgroundItem.id.takeIf { shop.backgroundOn }, backgroundLevel = backgroundLevel, frameLevel = shop.frameLevelOf(shop.frameItem.id), onDismiss = ::finish,
                     effect = effect, effectLevel = effect?.let(shop::effectLevelOf) ?: 1,
                     evening = evening, eveningChoice = eveningChoice,
                     onEvening = { name ->
@@ -186,6 +188,7 @@ internal fun LockCard(
     fps: Int = DefaultFps,
     backgroundId: String? = null,
     backgroundLevel: Int = 1,
+    frameLevel: Int = 1,
     effect: LockEffect? = null,
     effectLevel: Int = 1,
     onDismiss: () -> Unit,
@@ -220,7 +223,7 @@ internal fun LockCard(
         val screenW = maxWidth.value
         val screenH = maxHeight.value
         fun inset(base: Float, edge: Dp) = barInset(effect, effectLevel, screenW, screenH, edge.value, base).dp
-        val barStart by animateDpAsState(inset(10f, safe.calculateLeftPadding(LayoutDirection.Ltr)), tween(600), label = "barStart")
+        val barStart by animateDpAsState(inset(maxOf(10f, frameDepthDp(frameLevel) + FRAME_BAR_GAP_DP), safe.calculateLeftPadding(LayoutDirection.Ltr)), tween(600), label = "barStart")
         val barTop by animateDpAsState(inset(24f, safe.calculateTopPadding()), tween(600), label = "barTop")
         val barBottom by animateDpAsState(inset(24f, safe.calculateBottomPadding()), tween(600), label = "barBottom")
         val textStart = barStart + DrainingBarWidth + 22.dp
@@ -256,7 +259,7 @@ internal fun LockCard(
                 .backdrop(backgroundId, paint.accent, motion, fps, level = backgroundLevel)
                 .safeDrawingPadding()
                 // Gewählter Rahmen in der Rahmenfarbe (fest, nicht die Blockfarbe), knapp innerhalb der sicheren Fläche; Sanduhr liegt innen.
-                .cardFrame(frameId, paint, motion, fps, rebuildKey = block.start),
+                .cardFrame(frameId, paint, motion, fps, rebuildKey = block.start, level = frameLevel),
         ) {
             // Reihenfolge: Text, darüber der Effekt (reicht bis an den Bildschirmrand, blendet zur Mitte aus), darüber die
             // Sanduhr, ganz oben der Rahmen (cardFrame zeichnet über seinem Inhalt).

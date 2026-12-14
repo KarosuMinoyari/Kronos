@@ -24,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import de.oscar.tagesplan.logic.frameLevelLabel
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,7 +67,7 @@ fun ShopScreen(points: Int, shop: ShopState, streak: Int, onPreview: (ShopItem) 
                 }
                 Spacer(Modifier.height(4.dp))
                 val hint = when (category) {
-                    ShopCategory.Frame -> "Lange drücken: Vorschau auf der Karte."
+                    ShopCategory.Frame -> "Lange drücken: Vorschau auf der Karte, Wischen zeigt Stufe 1 bis 3. Upgrades unter Optionen → Grafik."
                     ShopCategory.Color -> "Lange drücken: Karte mit deinem Rahmen in dieser Farbe."
                     ShopCategory.Background -> "Kauf bleibt dauerhaft. Die Stufe folgt deiner Streak: " +
                         (2..BG_MAX_LEVEL).joinToString(", ") { "Stufe $it ab ${backgroundLevelStreak(it)} Tagen" } + ". Lange drücken: Karte mit diesem Hintergrund, Wischen zeigt alle Stufen."
@@ -79,7 +81,7 @@ fun ShopScreen(points: Int, shop: ShopState, streak: Int, onPreview: (ShopItem) 
                 val owned = shop.owns(item)
                 // Rahmen: in deiner Farbe (ungekauft grau). Farben: dein Rahmen in dieser Farbe.
                 val (frame, paint, kicker) = when (category) {
-                    ShopCategory.Frame -> Triple(item.id, if (owned) myPaint else CardPaint(listOf(Ink.Secondary)), "Stufe ${items.indexOf(item) + 1}")
+                    ShopCategory.Frame -> Triple(item.id, if (owned) myPaint else CardPaint(listOf(Ink.Secondary)), frameLevelLabel(shop.frameLevelOf(item.id)))
                     ShopCategory.Color -> cardPaint(item.id).let { Triple(myFrame, it, if (it.isGradient) "Verlauf" else "Einfarbig") }
                     ShopCategory.Background -> Triple(myFrame, myPaint, layerLabel(bgLevel, backgroundLayers(bgLevel)))
                     ShopCategory.Effect -> Triple(myFrame, myPaint, LockEffect.of(item.id)?.let { effectLevelLabel(it, shop.effectLevelOf(it)) } ?: "Effekt")
@@ -91,7 +93,7 @@ fun ShopScreen(points: Int, shop: ShopState, streak: Int, onPreview: (ShopItem) 
                     category == ShopCategory.Background && bgLevel < BG_MAX_LEVEL -> (item.hint?.let { "$it · " } ?: "") + "Stufe ${bgLevel + 1} ab ${backgroundLevelStreak(bgLevel + 1)} Tagen Streak"
                     else -> null
                 }
-                ShopRow(item, kicker, frame, paint, background, owned, points, status, LockEffect.of(item.id), bgLevel, onPreview = { onPreview(item) }) { onBuy(item) }
+                ShopRow(item, kicker, frame, paint, background, owned, points, status, LockEffect.of(item.id), bgLevel, shop.frameLevelOf(frame), onPreview = { onPreview(item) }) { onBuy(item) }
             }
         }
         item {
@@ -113,6 +115,7 @@ private fun ShopRow(
     status: String?,
     previewEffect: LockEffect?,
     backgroundLevel: Int,
+    frameLevel: Int,
     onPreview: () -> Unit,
     onBuy: () -> Unit,
 ) {
@@ -132,7 +135,7 @@ private fun ShopRow(
         ) { if (!owned) { if (armed && missing <= 0) onBuy() else armed = !armed } },
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            FramePreview(previewFrame, previewPaint, backgroundId = previewBackground, backgroundLevel = backgroundLevel, effect = previewEffect)
+            FramePreview(previewFrame, previewPaint, backgroundId = previewBackground, backgroundLevel = backgroundLevel, effect = previewEffect, frameLevel = frameLevel)
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
                 Label(kicker)
@@ -163,14 +166,16 @@ internal fun FramePreview(
     backgroundId: String? = null,
     backgroundLevel: Int = 1,
     effect: LockEffect? = null,
+    frameLevel: Int = 1,
 ) {
     val scale = width / 38.dp * 0.35f
     Box(
         Modifier
             .size(width = width, height = height)
+            .clipToBounds()
             .background(Ink.Surface)
             .backdrop(backgroundId, paint.accent, motion, fps, scale, backgroundLevel)
-            .cardFrame(frameId, paint, motion, fps, scale = scale)
+            .cardFrame(frameId, paint, motion, fps, scale = scale, level = frameLevel)
             .lockEffect(effect, 2, motion, fps, paint.accent, scale = width / 38.dp * 0.5f),
     )
 }

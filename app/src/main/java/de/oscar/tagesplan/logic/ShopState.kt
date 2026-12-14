@@ -29,6 +29,8 @@ data class ShopState(
     val effectUntil: Map<String, LocalDate> = emptyMap(),
     val effectChoice: String = EFFECT_AUTO,
     val effectLevel: Map<String, Int> = emptyMap(),
+    /** Stufe je Kartenrahmen (1..3), dauerhaft. */
+    val frameLevel: Map<String, Int> = emptyMap(),
 ) {
     /** Effekte gehören nie dauerhaft: sie werden für [EFFECT_RENT_DAYS] Tage gekauft und lassen sich immer wieder kaufen. */
     fun owns(item: ShopItem) = item.category != ShopCategory.Effect && (item.price == 0 || item.id in owned)
@@ -52,6 +54,16 @@ data class ShopState(
         val price = upgradePrice(effectLevelOf(effect)) ?: return null
         if (!rentActive(effectUntil[effect.id], today) || quests.points < price) return null
         return copy(effectLevel = effectLevel + (effect.id to effectLevelOf(effect) + 1)) to quests.copy(points = quests.points - price)
+    }
+
+    fun frameLevelOf(frameId: String) = (frameLevel[frameId] ?: 1).coerceIn(1, FRAME_MAX_LEVEL)
+
+    /** Upgrade eines gekauften Rahmens auf die nächste Stufe (gleiche Preise wie bei den Effekten), sonst null. */
+    fun upgradeFrame(item: ShopItem, quests: QuestState): Pair<ShopState, QuestState>? {
+        val level = frameLevelOf(item.id)
+        val price = upgradePrice(level) ?: return null
+        if (item.category != ShopCategory.Frame || !owns(item) || quests.points < price) return null
+        return copy(frameLevel = frameLevel + (item.id to level + 1)) to quests.copy(points = quests.points - price)
     }
 
     /** Effekt, der heute auf der Karte läuft, oder null. */
