@@ -129,7 +129,7 @@ fun StartScreen(
                 evening?.let { EveningChips(it, eveningChoice, onEvening) }
                 if (meals != null && today != null) {
                     Spacer(Modifier.height(24.dp))
-                    MealCheck(meals, today, plan)
+                    MealCheck(meals, today, plan, animate)
                 }
 
                 val confirm = blocksToConfirm(plan, now)

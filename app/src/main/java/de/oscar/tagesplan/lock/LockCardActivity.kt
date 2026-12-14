@@ -295,7 +295,7 @@ internal fun LockCard(
                 evening?.takeIf { minuteOf(now.toLocalTime()) < it.fromMin }?.let { EveningChips(it, eveningChoice, onEvening) }
                 meals?.let {
                     Spacer(Modifier.height(20.dp))
-                    MealCheck(it, now, plan)
+                    MealCheck(it, now, plan, motion)
                 }
 
                 Spacer(Modifier.weight(1f))

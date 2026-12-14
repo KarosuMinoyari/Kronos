@@ -17,7 +17,6 @@ class MealsTest {
         assertEquals("Aufstehen und Frühstück", mealBlock(DefaultPlan, Meal.Breakfast)?.first?.title)
         assertEquals("Mensa", mealBlock(DefaultPlan, Meal.Lunch)?.first?.title)
         assertEquals("Kochen und Abendessen", mealBlock(DefaultPlan, Meal.Dinner)?.first?.title)
-        assertTrue(isAwayBlock(mealBlock(DefaultPlan, Meal.Lunch)!!.first))
         assertNull(mealOf(DefaultPlan.first { it.title == "Lernen" }))
     }
 
@@ -35,6 +34,14 @@ class MealsTest {
         // Ohne Essens-Block gilt die To-do-Uhrzeit, ohne beides nie.
         assertTrue(mealOpen(emptyList(), Meal.Dinner, LocalTime.of(19, 0), LocalTime.of(18, 30)))
         assertFalse(mealOpen(emptyList(), Meal.Dinner, null, LocalTime.of(18, 30)))
+    }
+
+    @Test fun sliderOnlyCommitsAtTheEdges() {
+        assertNull(slideChoice(0f))
+        assertNull(slideChoice(-0.9f))
+        assertNull(slideChoice(0.9f))
+        assertEquals(false, slideChoice(-1f)) // oben: selber kochen
+        assertEquals(true, slideChoice(1f)) // unten: auswärts
     }
 
     @Test fun unknownPricesAreNotZero() {

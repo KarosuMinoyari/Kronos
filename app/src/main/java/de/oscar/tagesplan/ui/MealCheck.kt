@@ -48,8 +48,6 @@ import de.oscar.tagesplan.logic.adjustAmount
 import de.oscar.tagesplan.logic.dinnerOn
 import de.oscar.tagesplan.logic.formatAmount
 import de.oscar.tagesplan.logic.formatEuro
-import de.oscar.tagesplan.logic.isAwayBlock
-import de.oscar.tagesplan.logic.mealBlock
 import de.oscar.tagesplan.logic.mealCost
 import de.oscar.tagesplan.logic.mealOpen
 import de.oscar.tagesplan.logic.parseCents
@@ -70,9 +68,9 @@ class MealUi(private val onChanged: () -> Unit = {}) {
     }
 }
 
-/** Drei Teller (leuchten, wenn abgehakt) und darunter der Knopf der gerade offenen Mahlzeit. */
+/** Drei Teller (leuchten, wenn abgehakt) und darunter der Schieber der gerade offenen Mahlzeit (nur im Essensfenster). */
 @Composable
-fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>) {
+fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boolean) {
     val context = LocalContext.current
     val store = remember { MealStore(context) }
     val day = now.toLocalDate()
@@ -100,11 +98,12 @@ fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>) {
         }
         open.forEach { m ->
             if (m in done) TextAction("${m.title} zurücknehmen", Ink.Tertiary) { store.undo(m); ui.changed() }
-            else Box(
-                Modifier.padding(top = 10.dp).fillMaxWidth().height(52.dp).border(1.dp, BlockColors.Yellow, RoundedCornerShape(4.dp))
-                    .clickable { ui.away = mealBlock(plan, m)?.first?.let(::isAwayBlock) == true; ui.open = m },
-                contentAlignment = Alignment.Center,
-            ) { Label("${m.title} abhaken", color = BlockColors.Yellow) }
+            else {
+                Spacer(Modifier.height(12.dp))
+                Label("${m.title} abhaken", color = Ink.Secondary)
+                Spacer(Modifier.height(6.dp))
+                MealSlider(m.title, motion) { away -> ui.away = away; ui.open = m }
+            }
         }
     }
 }
@@ -142,10 +141,7 @@ fun MealSheet(ui: MealUi) {
             Text(meal.title, style = Type.NextTitle, color = Ink.Primary, modifier = Modifier.weight(1f))
             TextAction("Abbrechen", Ink.Secondary, close)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Choice("Selbst gekocht", !ui.away, Modifier.weight(1f)) { ui.away = false }
-            Choice("Auswärts", ui.away, Modifier.weight(1f)) { ui.away = true }
-        }
+        Label(if (ui.away) "Auswärts essen" else "Selber kochen", color = BlockColors.Yellow)
         Spacer(Modifier.height(18.dp))
         if (ui.away) {
             Label("Preis (optional)")

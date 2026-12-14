@@ -34,9 +34,6 @@ fun mealOf(block: PlanBlock): Meal? {
     }
 }
 
-/** Mensa zählt als auswärts. */
-fun isAwayBlock(block: PlanBlock) = block.title.contains("mensa", ignoreCase = true)
-
 /** Essens-Block der Mahlzeit im Tagesplan und seine Länge (bis zum nächsten Block). */
 fun mealBlock(plan: List<PlanBlock>, meal: Meal): Pair<PlanBlock, Int>? {
     val sorted = plan.sortedBy { it.start }
@@ -55,6 +52,19 @@ fun mealOpen(plan: List<PlanBlock>, meal: Meal, fallback: LocalTime?, now: Local
     val from = start - meal.padMinutes
     return Math.floorMod(minuteOf(now) - from, DAY_MINUTES) <= (block?.second ?: 0) + 2 * meal.padMinutes
 }
+
+// ---- Schieber ----
+
+/** Höhe der Bahn und Durchmesser des Knopfs (dp). */
+const val SLIDE_HEIGHT_DP = 116
+const val SLIDE_KNOB_DP = 44
+/** Ab diesem Anteil des Wegs zum Rand zählt die Wahl. */
+const val SLIDE_COMMIT = 0.92f
+/** Aufleuchten und Übergang ins Wort. */
+const val SLIDE_GLOW_MS = 480
+
+/** Wahl beim Loslassen bei [pos] (-1 oberer Rand, 1 unterer): false = selber kochen, true = auswärts, null = zurück. */
+fun slideChoice(pos: Float): Boolean? = if (pos <= -SLIDE_COMMIT) false else if (pos >= SLIDE_COMMIT) true else null
 
 // ---- Preise ----
 
