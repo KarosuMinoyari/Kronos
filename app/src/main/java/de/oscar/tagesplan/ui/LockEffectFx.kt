@@ -37,6 +37,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.R
+import de.oscar.tagesplan.logic.BOLT_GLOW_ALPHA
+import de.oscar.tagesplan.logic.BOLT_HEAD_GLOW_ALPHA
+import de.oscar.tagesplan.logic.BOLT_HEAD_GLOW_SCALE
+import de.oscar.tagesplan.logic.BOLT_TEXTURE_SCALE
+import de.oscar.tagesplan.logic.boltLine
+import de.oscar.tagesplan.logic.boltThickness
 import de.oscar.tagesplan.logic.EffectStrength
 import de.oscar.tagesplan.logic.LockEffect
 import de.oscar.tagesplan.logic.boltPulses
@@ -440,12 +446,14 @@ private const val BOLT_SLICES = 6
  * Die Textur selbst bewegt sich nicht; sie wackelt nur durch schnelles Wechseln zwischen 4 Varianten derselben Bahn
  * (gespiegelt/leicht versetzt, 10 Bilder/s). Additiv: breit in der Akzentfarbe (Leuchten) und schmal fast weiß (Kern),
  * Randschein nur am Kopf. Kacheln werden einmal berechnet; je Bild nur beleuchtete Scheiben gezeichnet.
+ * Seit 1.29.1: Bahn direkt am äußersten Rand, Textur 28 % größer, mindestens zwei gegenüberliegende Pulse,
+ * doppelt so langes Ausklingen, stärkeres Leuchten (Konstanten in logic/LockEffects.kt).
  * Stufe: Anzahl der Pulse, Länge des Pulses, Dicke und Leuchten.
  */
 private fun lightning(w: Float, h: Float, band: Float, s: EffectStrength, level: Int, accent: Color, strip: ImageBitmap, animate: Boolean): DrawScope.(Float) -> Unit {
     val perimeter = 2 * (w + h)
-    val line = band * 0.38f // Tiefe der Bahn vom Rand
-    val thick = band * (0.42f + 0.12f * level) // Stufe: dicker
+    val thick = boltThickness(level, band) // Stufe: dicker
+    val line = boltLine(level, band) // direkt am äußersten Rand
     val glow = 1.5f + 0.25f * level // Stufe: breiteres Leuchten
     val rowH = strip.height / BOLT_ROWS
     val glowTint = ColorFilter.tint(accent, BlendMode.Modulate)
@@ -454,7 +462,7 @@ private fun lightning(w: Float, h: Float, band: Float, s: EffectStrength, level:
     val rnd = Random(53)
     val slices = (0..3).flatMap { e ->
         val inner = edgeLength(e, w, h) - 2 * line // von Ecke zu Ecke auf der Innenlinie
-        val tiles = max(1, (inner / (band * 1.8f)).roundToInt())
+        val tiles = max(1, (inner / (band * 1.8f * BOLT_TEXTURE_SCALE)).roundToInt())
         val tileLen = inner / tiles
         (0 until tiles).flatMap { i ->
             val row = rnd.nextInt(BOLT_ROWS)
@@ -477,8 +485,8 @@ private fun lightning(w: Float, h: Float, band: Float, s: EffectStrength, level:
         heads.forEach { head ->
             val (edge, along) = borderAt(head, w, h)
             val c = edgePoint(edge, along, line, w, h)
-            val r = band * (1.1f + 0.3f * level)
-            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.32f * s.alpha), Color.Transparent), c, r), r, c, blendMode = BlendMode.Plus)
+            val r = band * (1.1f + 0.3f * level) * BOLT_HEAD_GLOW_SCALE
+            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = BOLT_HEAD_GLOW_ALPHA * s.alpha), Color.Transparent), c, r), r, c, blendMode = BlendMode.Plus)
         }
         slices.forEach { sl ->
             var a = 0f
@@ -496,7 +504,7 @@ private fun lightning(w: Float, h: Float, band: Float, s: EffectStrength, level:
                     val hh = height.roundToInt().coerceAtLeast(1)
                     drawImage(strip, src, srcSize, IntOffset((sl.center.x - len / 2f).roundToInt(), (sl.center.y + shift - hh / 2f).roundToInt()), IntSize(len, hh), alpha = alpha.coerceIn(0f, 1f), colorFilter = tint, blendMode = BlendMode.Plus)
                 }
-                pass(thick * glow, 0.75f * a, glowTint)
+                pass(thick * glow, BOLT_GLOW_ALPHA * a, glowTint)
                 pass(thick, a, coreTint)
             }
         }

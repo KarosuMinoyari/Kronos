@@ -118,11 +118,33 @@ const val BAR_EFFECT_GAP = 8f
 fun barInset(effect: LockEffect?, level: Int, w: Float, h: Float, inset: Float, base: Float): Float =
     if (effect == null) base else max(base, effectDepth(effect, level, w, h) + BAR_EFFECT_GAP - inset)
 
-/** Anzahl der Blitz-Pulse je Stufe (zeitversetzt rundherum). */
-fun boltPulses(level: Int) = level.coerceIn(1, EFFECT_MAX_LEVEL)
+/** Mindestens so viele Blitz-Pulse laufen gleichzeitig (seit 1.29.1; zwei = genau gegenüber). */
+const val BOLT_MIN_PULSES = 2
 
-/** Länge des Pulses (abklingender Schweif) als Anteil des Umfangs je Stufe. */
-fun boltTrail(level: Int) = 0.08f + 0.04f * (level.coerceIn(1, EFFECT_MAX_LEVEL) - 1)
+/** Anzahl der Blitz-Pulse je Stufe: 2/3/4, immer mit gleichen Abständen rundherum ([pulseHead]). */
+fun boltPulses(level: Int) = BOLT_MIN_PULSES + level.coerceIn(1, EFFECT_MAX_LEVEL) - 1
+
+/** Ausklingen hinter dem Puls seit 1.29.1 doppelt so lang wie vorher (8/12/16 % des Umfangs). */
+const val BOLT_TRAIL_FACTOR = 2f
+
+/** Länge des Pulses (abklingender Schweif) als Anteil des Umfangs je Stufe: 16/24/32 %. */
+fun boltTrail(level: Int) = (0.08f + 0.04f * (level.coerceIn(1, EFFECT_MAX_LEVEL) - 1)) * BOLT_TRAIL_FACTOR
+
+/** Blitz-Textur seit 1.29.1 so viel größer (Dicke und Kachellänge); bleibt innerhalb des gedeckelten Randstreifens. */
+const val BOLT_TEXTURE_SCALE = 1.28f
+
+/** Dicke der Blitz-Bahn (heller Kern) in px bei Randstreifen [band]. */
+fun boltThickness(level: Int, band: Float) = band * (0.42f + 0.12f * level.coerceIn(1, EFFECT_MAX_LEVEL)) * BOLT_TEXTURE_SCALE
+
+/** Mittellinie der Blitz-Bahn vom äußeren Rand: die Textur liegt direkt am äußersten Rand (Außenkante = Rand). */
+fun boltLine(level: Int, band: Float) = boltThickness(level, band) / 2
+
+/** Deckkraft des Leuchtens (breiter Durchgang in Akzentfarbe) relativ zum Kern; bis 1.29.0 0,75. */
+const val BOLT_GLOW_ALPHA = 1f
+/** Deckkraft des Randscheins am Pulskopf; bis 1.29.0 0,32. */
+const val BOLT_HEAD_GLOW_ALPHA = 0.6f
+/** Radius des Randscheins am Pulskopf relativ zu vorher. */
+const val BOLT_HEAD_GLOW_SCALE = 1.3f
 
 /** Dauer einer Runde eines Pulses um die ganze Karte in Sekunden. */
 const val BOLT_LAP_SECONDS = 4.5f
