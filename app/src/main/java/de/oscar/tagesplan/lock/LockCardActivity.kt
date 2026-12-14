@@ -19,6 +19,9 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -209,11 +212,11 @@ internal fun LockCard(
                 .background(Ink.Background)
                 // Gedimmter Hintergrund über die ganze Fläche, hinter Rahmen und Text.
                 .backdrop(backgroundId, paint.accent, motion, fps)
-                // Effekt (Streak oder Kauf) nur an den Rändern, hinter Rahmen und Text.
-                .lockEffect(effect, effectLevel, motion, fps, paint.accent)
                 .safeDrawingPadding()
                 // Gewählter Rahmen in der Rahmenfarbe (fest, nicht die Blockfarbe), knapp innerhalb der sicheren Fläche; Sanduhr liegt innen.
-                .cardFrame(frameId, paint, motion, fps, rebuildKey = block.start),
+                .cardFrame(frameId, paint, motion, fps, rebuildKey = block.start)
+                // Effekt über dem Inhalt, unter dem Rahmen; reicht bis an den Bildschirmrand und blendet zur Mitte aus.
+                .lockEffect(effect, effectLevel, motion, fps, paint.accent, bleed = WindowInsets.safeDrawing.asPaddingValues()),
         ) {
             // Sanduhr am linken Rand über die ganze Höhe: Restzeit in Blockfarbe, läuft von oben nach unten ab.
             DrainingBar(1f - status.progress, paint.accent, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight(), paint.vertical)

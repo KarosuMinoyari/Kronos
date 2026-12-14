@@ -84,7 +84,7 @@ fun Modifier.cardFrame(
     return drawWithCache {
         val u = density * scale
         fun w(dp: Float) = max(1f, dp * u)
-        /** Lage 0..1 in einem Zyklus von [seconds] (muss 60 teilen). Nur in onDrawBehind aufrufen. */
+        /** Lage 0..1 in einem Zyklus von [seconds] (muss 60 teilen). Nur beim Zeichnen aufrufen. */
         fun cycle(seconds: Float) = (time % seconds) / seconds
         val tau = 2 * PI.toFloat()
         val bright = lerp(color, Color.White, 0.55f)
@@ -94,9 +94,10 @@ fun Modifier.cardFrame(
         val stops = (paint.stops + paint.stops.first()).map { it.toArgb() }.toIntArray() // geschlossen, ohne Naht
         val rotation = android.graphics.Matrix()
         val layer = Paint()
-        /** Zeichnet [block]; bei Verlauf in einer Ebene, die anschließend mit dem Kreisverlauf eingefärbt wird (Deckkraft bleibt). */
-        fun paintBehind(block: DrawScope.() -> Unit) = onDrawBehind {
-            if (!paint.isGradient) return@onDrawBehind block()
+        /** Zeichnet [block] über dem Inhalt (seit 1.26.0: Rahmen liegt über Inhalt und Sperrbildschirm-Effekt); bei Verlauf in einer Ebene, die anschließend mit dem Kreisverlauf eingefärbt wird (Deckkraft bleibt). */
+        fun paintBehind(block: DrawScope.() -> Unit) = onDrawWithContent {
+            drawContent()
+            if (!paint.isGradient) return@onDrawWithContent block()
             val shader = SweepGradient(center.x, center.y, stops, null)
             rotation.setRotate(360f * cycle(6f) - 90f, center.x, center.y)
             shader.setLocalMatrix(rotation)
