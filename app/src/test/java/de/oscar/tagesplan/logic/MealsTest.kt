@@ -73,6 +73,22 @@ class MealsTest {
         )
     }
 
+    @Test fun cardsAreCountedAndOnlyConfirmedOnesAccepted() {
+        val lines = parseReceipt("500 g Nudeln 1,29\nMilch 0,99\nBrot")
+        var review = ReceiptReview(lines)
+        assertEquals("1 von 3", review.counter)
+        assertTrue(review.accepted.isEmpty())
+        review = review.accept(lines[0]).discard()
+        assertEquals("3 von 3", review.counter)
+        assertEquals(listOf(lines[2]), review.remaining)
+        review = review.accept(lines[2].copy(cents = 200))
+        assertNull(review.current)
+        assertEquals(2, review.accepted.size)
+        assertEquals(1, review.discarded)
+        // Abbrechen schreibt den Rest so zurück, dass er wieder gleich gelesen wird.
+        assertEquals(lines, parseReceipt(lines.joinToString("\n", transform = ::receiptText)))
+    }
+
     @Test fun monthsSplitAwayAndCooked() {
         val day = LocalDate.of(2026, 12, 3)
         val months = monthCosts(

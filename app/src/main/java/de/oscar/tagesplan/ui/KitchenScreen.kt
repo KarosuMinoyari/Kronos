@@ -114,6 +114,7 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.(
     var extra by remember { mutableStateOf(store.extraShopping) }
     val mealStore = remember { MealStore(context) }
     var priced by remember { mutableStateOf<Ingredient?>(null) }
+    val receipt = remember { ReceiptState() }
     val months = remember { monthCosts(mealStore.records) }
     var meals by remember { mutableStateOf(store.cookedMeals) }
     val nutritionOn = remember { store.nutritionOn }
@@ -168,11 +169,10 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.(
         }
         item {
             priced?.let { p -> PriceAsk(p, onSave = { mealStore.setPrice(p, it); priced = null }, onSkip = { priced = null }) }
-            ReceiptEntry { lines ->
-                setPantry(addToPantry(pantry, lines.map { it.item }))
-                lines.forEach { l -> l.cents?.let { mealStore.setPrice(l.item, it) } }
-                val bought = lines.map { it.item.name.lowercase() }.toSet()
-                extra = extra.filter { it.name.lowercase() !in bought }
+            ReceiptEntry(receipt) { line ->
+                setPantry(addToPantry(pantry, listOf(line.item)))
+                line.cents?.let { mealStore.setPrice(line.item, it) }
+                extra = extra.filter { it.name.lowercase() != line.item.name.lowercase() }
                 store.extraShopping = extra
             }
             Header("Rezepte", "${dishes.count { isReady(it, pantry) }}/${dishes.size} kochbereit")

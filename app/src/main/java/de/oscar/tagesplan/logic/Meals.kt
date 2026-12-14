@@ -156,3 +156,19 @@ fun parseReceipt(text: String): List<ReceiptLine> = text.lines().map(String::tri
         val item = parseIngredient(m?.groupValues?.get(1) ?: line) ?: return@mapNotNull null
         ReceiptLine(item, m?.let { parseCents(it.groupValues[2]) })
     }
+
+/** Zurück in die Eingabezeile, z. B. „500 g Nudeln 1,29“. */
+fun receiptText(line: ReceiptLine) = formatIngredient(line.item) + (line.cents?.let { " " + formatEuro(it).removeSuffix(" €") } ?: "")
+
+/** So lange fliegt eine bestätigte oder verworfene Karteikarte hinaus. */
+const val CARD_OUT_MS = 220
+
+/** Prüfen der Posten Karte für Karte; [accepted] ist, was (ggf. bearbeitet) übernommen wurde. */
+data class ReceiptReview(val cards: List<ReceiptLine>, val index: Int = 0, val accepted: List<ReceiptLine> = emptyList()) {
+    val current get() = cards.getOrNull(index)
+    val remaining get() = cards.drop(index)
+    val counter get() = "${index + 1} von ${cards.size}"
+    val discarded get() = index - accepted.size
+    fun accept(line: ReceiptLine) = copy(index = index + 1, accepted = accepted + line)
+    fun discard() = copy(index = index + 1)
+}
