@@ -50,9 +50,10 @@ val ShopItems: List<ShopItem> = listOf(
     ShopItem("bg_aurora", "Aurora", 250, ShopCategory.Background, "Weiche Lichtbänder ziehen vorbei"),
     // Effekte auf der Karte (gezeichnet in ui/LockEffectFx.kt, IDs = LockEffect.id): immer kaufbar, gelten 3 Tage.
     ShopItem("fx_frost", "Frost", EFFECT_RENT_PRICE, ShopCategory.Effect, "Eiskristalle an den Rändern"),
-    ShopItem("fx_flames", "Flammen", EFFECT_RENT_PRICE, ShopCategory.Effect, "Leichte Flammen am unteren Rand"),
-    ShopItem("fx_lightning", "Blitze", EFFECT_RENT_PRICE, ShopCategory.Effect, "Ab und zu ein Blitz am Rand"),
+    ShopItem("fx_flames", "Wellen", EFFECT_RENT_PRICE, ShopCategory.Effect, "Weiche Wellen rund um den Rand"),
+    ShopItem("fx_lightning", "Blitze", EFFECT_RENT_PRICE, ShopCategory.Effect, "Zuckende Blitze ziehen um den Rand"),
     ShopItem("fx_glitch", "Glitch", EFFECT_RENT_PRICE, ShopCategory.Effect, "Kurze Bildstörungen am Rand"),
+    ShopItem("fx_fire", "Flammen", EFFECT_RENT_PRICE, ShopCategory.Effect, "Lodernder Flammenrand rundherum"),
 )
 
 /** Aus dem Shop entfernte Artikel mit ihrem Kaufpreis: wer sie besitzt, bekommt die Punkte zurück. */

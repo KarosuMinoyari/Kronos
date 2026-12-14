@@ -12,9 +12,10 @@ import kotlin.math.roundToInt
  */
 enum class LockEffect(val id: String, val title: String, val unlockStreak: Int) {
     Frost("fx_frost", "Frost", 3),
-    Flames("fx_flames", "Flammen", 7),
+    Waves("fx_flames", "Wellen", 7), // hieß bis 1.24 „Flammen“; ID bleibt, damit Käufe und Freischaltungen gelten
     Lightning("fx_lightning", "Blitze", 14),
-    Glitch("fx_glitch", "Glitch", 30);
+    Glitch("fx_glitch", "Glitch", 30),
+    Flames("fx_fire", "Flammen", 50); // seit 1.25.0, Flammenrand aus Textur
 
     companion object {
         fun of(id: String?) = entries.firstOrNull { it.id == id }
@@ -80,8 +81,8 @@ val EFFECT_STRENGTHS = listOf(
 
 /** Höchstens so tief (Anteil der kürzeren Seite) reicht ein Effekt vom Rand hinein; die Mitte bleibt frei. */
 const val EFFECT_MAX_DEPTH = 0.2f
-/** Flammen stehen am unteren Rand höher als der Randstreifen der anderen Effekte. */
-const val FLAME_HEIGHT_FACTOR = 1.6f
+/** Wellen und Flammen (rundherum) reichen etwas weiter hinein als der Randstreifen der anderen Effekte. */
+const val FLAME_HEIGHT_FACTOR = 1.25f
 
 fun effectStrength(level: Int) = EFFECT_STRENGTHS[level.coerceIn(1, EFFECT_MAX_LEVEL) - 1]
 
@@ -111,3 +112,36 @@ private fun hash01(i: Int, seed: Int): Float {
     n = n xor (n ushr 16)
     return (n and 0x7fffffff) / 2147483647f
 }
+
+/**
+ * Rauschen, das sich nach [period] nahtlos wiederholt (für Effekte, die rundherum um die Karte laufen: kein Sprung
+ * an der Ecke, wo der Rand sich schließt). Im letzten Zehntel wird zum Anfang übergeblendet.
+ */
+fun loopNoise(x: Float, period: Float, seed: Int = 0): Float {
+    val p = ((x % period) + period) % period
+    val from = period * 0.9f
+    if (p < from) return fbm(p, seed)
+    val b = (p - from) / (period - from)
+    val s = b * b * (3 - 2 * b)
+    return fbm(p, seed) * (1 - s) + fbm(p - period, seed) * s
+}
+
+/**
+ * Takt der Blitze: die Form wird alle 2 bis 4 Bilder neu gewürfelt (ruckartiges Zucken). Je 12 Bilder ein Block mit
+ * einem von sechs Mustern aus vier Schritten der Länge 2..4; Ergebnis = fortlaufende Schrittnummer zum Bild [frame].
+ */
+private val BOLT_PATTERNS = listOf(intArrayOf(3, 3, 3, 3), intArrayOf(2, 3, 3, 4), intArrayOf(4, 2, 3, 3), intArrayOf(2, 2, 4, 4), intArrayOf(3, 4, 2, 3), intArrayOf(4, 4, 2, 2))
+
+fun boltStep(frame: Long): Long {
+    val block = Math.floorDiv(frame, 12L)
+    val pattern = BOLT_PATTERNS[(hash01(block.toInt(), 77) * BOLT_PATTERNS.size).toInt().coerceAtMost(BOLT_PATTERNS.size - 1)]
+    var left = Math.floorMod(frame, 12L).toInt()
+    pattern.forEachIndexed { i, len ->
+        if (left < len) return block * 4 + i
+        left -= len
+    }
+    return block * 4 + pattern.size - 1
+}
+
+/** Flammenzungen je Kante: Stufe 1..3 steigert die Dichte (mehr, enger stehende Zungen). */
+fun flameTongues(edgeLength: Float, tongueWidth: Float, level: Int) = maxOf(2, (edgeLength / tongueWidth * effectStrength(level).count).roundToInt())

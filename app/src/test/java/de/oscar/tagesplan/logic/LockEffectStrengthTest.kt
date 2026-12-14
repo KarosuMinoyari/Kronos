@@ -25,8 +25,8 @@ class LockEffectStrengthTest {
                 val band = effectBand(level, w, h)
                 assertTrue(band > 0f)
                 assertTrue(band <= minOf(w, h) * EFFECT_MAX_DEPTH)
-                // Flammen unten bleiben unter einem Drittel der Höhe, auch im Querformat.
-                assertTrue(flameHeight(level, w, h) < h / 3)
+                // Wellen und Flammen laufen rundherum: höchstens ein Viertel der kürzeren Seite je Rand, die Mitte bleibt frei.
+                assertTrue(flameHeight(level, w, h) <= minOf(w, h) * 0.25f)
             }
         }
         // Hochformat und gedreht: gleicher Randstreifen (folgt der kürzeren Seite).
@@ -47,5 +47,42 @@ class LockEffectStrengthTest {
         assertTrue(fbm(-12.3f, 1) in 0f..1f)
         // Verschiedene Saaten ergeben verschiedene Verläufe.
         assertTrue((0 until 20).any { noise1(it + 0.5f, 1) != noise1(it + 0.5f, 2) })
+    }
+}
+
+class LockEffectBorderTest {
+    @Test fun loopNoiseClosesAroundTheCard() {
+        val period = 2500f
+        assertEquals(loopNoise(0f, period, 3), loopNoise(period - 0.001f, period, 3), 1e-3f)
+        assertEquals(loopNoise(10f, period, 3), loopNoise(10f + period, period, 3), 1e-5f)
+        var prev = loopNoise(0f, period, 3)
+        var x = 0f
+        while (x < period * 2) {
+            val v = loopNoise(x, period, 3)
+            assertTrue(v in 0f..1f)
+            assertTrue(kotlin.math.abs(v - prev) < 0.05f)
+            prev = v
+            x += 0.01f
+        }
+    }
+
+    @Test fun boltsRerollEveryTwoToFourFrames() {
+        var start = 0L
+        var step = boltStep(0)
+        for (f in 1L..2000L) {
+            val s = boltStep(f)
+            if (s != step) {
+                assertEquals(step + 1, s) // fortlaufend
+                assertTrue("Schritt dauerte ${f - start} Bilder", f - start in 2..4)
+                start = f
+                step = s
+            }
+        }
+    }
+
+    @Test fun flameDensityGrowsWithLevel() {
+        val (a, b, c) = (1..3).map { flameTongues(1080f, 60f, it) }
+        assertTrue(a < b && b < c)
+        assertTrue(flameTongues(10f, 60f, 1) >= 2)
     }
 }

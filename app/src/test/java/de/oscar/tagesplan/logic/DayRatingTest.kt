@@ -126,8 +126,10 @@ class DayRatingTest {
         val shop = ShopState()
         assertNull(shop.activeEffect(2, monday))
         assertEquals(LockEffect.Frost, shop.activeEffect(3, monday))
-        assertEquals(LockEffect.Flames, shop.activeEffect(7, monday))
+        assertEquals(LockEffect.Waves, shop.activeEffect(7, monday))
         assertEquals(LockEffect.Glitch, shop.activeEffect(30, monday))
+        assertEquals(LockEffect.Flames, shop.activeEffect(50, monday))
+        assertEquals("fx_flames", LockEffect.Waves.id) // alte Flammen-Käufe gehören zu Wellen
         assertNull(shop.copy(effectChoice = EFFECT_OFF).activeEffect(30, monday))
         assertEquals(LockEffect.Frost, shop.copy(effectChoice = LockEffect.Frost.id).activeEffect(30, monday))
         assertNull(shop.copy(effectChoice = LockEffect.Glitch.id).activeEffect(14, monday)) // gewählt, aber nicht frei
