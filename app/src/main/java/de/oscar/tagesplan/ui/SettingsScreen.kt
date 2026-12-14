@@ -64,6 +64,11 @@ import de.oscar.tagesplan.lock.LockCardService
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.parseClock
 import de.oscar.tagesplan.logic.validatePlan
+import de.oscar.tagesplan.logic.WeekImport
+import de.oscar.tagesplan.logic.WeekPlan
+import de.oscar.tagesplan.logic.dayName
+import de.oscar.tagesplan.logic.timeOf
+import java.time.DayOfWeek
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
@@ -91,6 +96,9 @@ fun SettingsScreen(
     active: Boolean,
     plan: List<PlanBlock>,
     onPlanChange: (List<PlanBlock>?) -> Unit,
+    week: WeekPlan?,
+    onImportWeek: (String) -> WeekImport,
+    onClearWeek: () -> Unit,
     points: Int,
     shop: ShopState,
     onShopChange: (ShopState) -> Unit,
@@ -118,7 +126,12 @@ fun SettingsScreen(
             }
             SettingsPage.Alarm -> AlarmSection(active, plan)
             SettingsPage.Lock -> LockCardSection(active)
-            SettingsPage.Plan -> PlanEditor(plan, onPlanChange)
+            SettingsPage.Plan -> {
+                PlanEditor(plan, onPlanChange)
+                Spacer(Modifier.height(44.dp))
+                Section("Wochenplan")
+                WeekImportSection(week, onImportWeek, onClearWeek)
+            }
             SettingsPage.Kitchen -> KitchenSettings()
             SettingsPage.App -> {
                 SettingRow(
@@ -428,6 +441,73 @@ private fun PlanEditor(plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>?) -
         confirmText = "Eigene Änderungen gehen verloren. Nochmal tippen.",
         onConfirm = { onPlanChange(null); editing = null },
     )
+}
+
+/** Höchstens so viele Bytes werden gelesen; ein Wochenplan ist nur wenige KB groß. */
+private const val MAX_WEEK_FILE_BYTES = 512 * 1024
+
+/** Wochenplan als JSON-Datei laden (Format: docs/wochenplan-format.md), Übersicht je Tag, entfernen. */
+@Composable
+private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport, onClear: () -> Unit) {
+    val context = LocalContext.current
+    var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) } // Text, Fehler?
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val bytes = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                // Nur bis knapp über die Grenze lesen (readNBytes gibt es erst ab Android 13).
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(8192)
+                while (out.size() <= MAX_WEEK_FILE_BYTES) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                }
+                out.toByteArray()
+            }
+        }.getOrNull()
+        message = when {
+            bytes == null -> "Die Datei ließ sich nicht öffnen." to true
+            bytes.size > MAX_WEEK_FILE_BYTES -> "Die Datei ist zu groß für einen Wochenplan." to true
+            else -> when (val r = onImport(bytes.toString(Charsets.UTF_8))) {
+                is WeekImport.Ok -> "Wochenplan geladen: ${r.week.values.sumOf { it.size }} Termine." to false
+                is WeekImport.Error -> "Nicht geladen: ${r.message} Der bisherige Plan bleibt." to true
+            }
+        }
+    }
+    Text(
+        "Eigene Termine je Wochentag aus einer JSON-Datei. Sie liegen über dem Tagesplan; an Tagen ohne Termine gilt der normale Tagesplan.",
+        style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp),
+    )
+    if (week != null) {
+        DayOfWeek.entries.forEach { day ->
+            val count = week[day].orEmpty().size
+            SettingRow(
+                label = dayName(day),
+                value = if (count == 0) "—" else "$count",
+                valueColor = if (count == 0) Ink.Tertiary else Ink.Secondary,
+                hint = week[day].orEmpty().joinToString(" · ") { formatClock(timeOf(it.fromMin)) + " " + it.title }.ifBlank { null },
+            )
+        }
+    }
+    SettingRow(
+        label = if (week == null) "Wochenplan laden" else "Neue Datei laden",
+        hint = "JSON-Datei vom Handy wählen. Eine neue Datei ersetzt den bisherigen Wochenplan.",
+        value = "WÄHLEN",
+        valueColor = Ink.Secondary,
+        modifier = Modifier.clickable { pick.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+    )
+    message?.let { (text, error) ->
+        Text(text, style = Type.RowHint, color = if (error) BlockColors.Red else BlockColors.Green, modifier = Modifier.padding(vertical = 8.dp))
+    }
+    if (week != null) {
+        ConfirmRow(
+            label = "Wochenplan entfernen",
+            detail = "",
+            confirmText = "Termine aller Tage löschen? Nochmal tippen.",
+            onConfirm = { onClear(); message = null },
+        )
+    }
 }
 
 /** Ruft [ok] nur mit gültigem Plan auf; sonst Fehlertext. Rückgabe: Fehler oder null. */

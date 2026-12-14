@@ -111,7 +111,7 @@ class LockCardService : Service() {
     }
 
     private fun buildNotification(): Notification {
-        val s = planStatusAt(LocalTime.now(), PlanStore(this).load())
+        val s = planStatusAt(LocalTime.now(), PlanStore(this).forDay())
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_kronos)

@@ -4,6 +4,11 @@ import android.content.Context
 import de.oscar.tagesplan.logic.decodePlan
 import de.oscar.tagesplan.logic.encodePlan
 import de.oscar.tagesplan.logic.isAutoScored
+import de.oscar.tagesplan.logic.WeekImport
+import de.oscar.tagesplan.logic.WeekPlan
+import de.oscar.tagesplan.logic.parseWeekPlan
+import de.oscar.tagesplan.logic.planForDay
+import java.time.LocalDate
 
 /** Speichert den bearbeiteten Tagesplan lokal; ohne Eintrag gilt [DefaultPlan]. */
 class PlanStore(context: Context) {
@@ -26,4 +31,19 @@ class PlanStore(context: Context) {
     fun reset() {
         prefs.edit().remove("blocks").apply()
     }
+
+    /** Importierter Wochenplan oder null. Gespeichert wird die geprüfte Datei als Text. */
+    fun week(): WeekPlan? = prefs.getString("week", null)?.let { (parseWeekPlan(it) as? WeekImport.Ok)?.week }
+
+    /** Prüft und speichert [json]; bei Fehler bleibt der bisherige Wochenplan. */
+    fun importWeek(json: String): WeekImport = parseWeekPlan(json).also {
+        if (it is WeekImport.Ok) prefs.edit().putString("week", json).apply()
+    }
+
+    fun clearWeek() {
+        prefs.edit().remove("week").apply()
+    }
+
+    /** Plan für [date]: Tagesplan plus Termine dieses Wochentags aus dem Wochenplan. */
+    fun forDay(date: LocalDate = LocalDate.now()): List<PlanBlock> = planForDay(load(), week()?.get(date.dayOfWeek).orEmpty())
 }

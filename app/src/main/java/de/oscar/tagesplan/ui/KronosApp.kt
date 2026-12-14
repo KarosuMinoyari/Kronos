@@ -61,6 +61,8 @@ import de.oscar.tagesplan.logic.dinnerHint
 import de.oscar.tagesplan.logic.dinnerOn
 import de.oscar.tagesplan.logic.millisToNextMinute
 import de.oscar.tagesplan.logic.planStatusAt
+import de.oscar.tagesplan.logic.WeekImport
+import de.oscar.tagesplan.logic.planForDay
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
 import kotlinx.coroutines.delay
@@ -94,6 +96,9 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
     }
     var quests by remember { mutableStateOf(start.second) }
     var plan by remember { mutableStateOf(planStore.load()) }
+    var week by remember { mutableStateOf(planStore.week()) }
+    // Angezeigt wird der Plan des heutigen Wochentags (Tagesplan + Termine); bearbeitet wird immer der Tagesplan.
+    val dayPlan = remember(plan, week, now.toLocalDate()) { planForDay(plan, week?.get(now.dayOfWeek).orEmpty()) }
     var shop by remember { mutableStateOf(start.first) }
     var preview by remember { mutableStateOf<ShopItem?>(null) }
     val todoStore = remember { TodoStore(context) }
@@ -118,7 +123,7 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
         LockCardService.refresh(context)
         Alarm.sync(context) // Weckzeit folgt dem Plan
     }
-    val accent = planStatusAt(now.toLocalTime(), plan).current.color
+    val accent = planStatusAt(now.toLocalTime(), dayPlan).current.color
     val doneToday = quests.doneOn(now.toLocalDate())
     val settledDone = rememberSettled(doneToday, fx.motion)
     // Datum frisch holen: die Uhr steht still, solange die App im Hintergrund war.
@@ -147,6 +152,20 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                             active = active,
                             plan = plan,
                             onPlanChange = changePlan,
+                            week = week,
+                            onImportWeek = { json ->
+                                planStore.importWeek(json).also {
+                                    if (it is WeekImport.Ok) {
+                                        week = it.week
+                                        LockCardService.refresh(context)
+                                    }
+                                }
+                            },
+                            onClearWeek = {
+                                planStore.clearWeek()
+                                week = null
+                                LockCardService.refresh(context)
+                            },
                             points = quests.points,
                             shop = shop,
                             onShopChange = {
@@ -166,7 +185,7 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                     } else when (tab) {
                         Tab.Heute -> StartScreen(
                             now = now.toLocalTime(),
-                            plan = plan,
+                            plan = dayPlan,
                             doneToday = doneToday,
                             onToggleBlock = { block -> toggleQuest(blockQuest(block)) },
                             backgroundId = shop.backgroundItem.id.takeIf { shop.backgroundOn },
@@ -174,7 +193,7 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                             fps = shop.fps,
                             cookHint = cookHint,
                         )
-                        Tab.Kalender -> CalendarScreen(now, plan, onPlanChange = changePlan, cookHint = cookHint)
+                        Tab.Kalender -> CalendarScreen(now, plan, dayPlan, onPlanChange = changePlan, cookHint = cookHint)
                         Tab.Quests -> QuestsScreen(
                             doneToday = doneToday,
                             settledDone = settledDone,
@@ -229,7 +248,7 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                     val frameId = if (item.category == ShopCategory.Frame) item.id else shop.frameItem.id
                     val paint = cardPaint(if (item.category == ShopCategory.Color) item.id else shop.colorItem.id)
                     val backgroundId = if (item.category == ShopCategory.Background) item.id else shop.backgroundItem.id.takeIf { shop.backgroundOn }
-                    LockCard(now, plan, frameId, paint, motion = active, fps = shop.fps, backgroundId = backgroundId, onDismiss = close) {
+                    LockCard(now, dayPlan, frameId, paint, motion = active, fps = shop.fps, backgroundId = backgroundId, onDismiss = close) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Label("Vorschau")
                             Spacer(Modifier.width(10.dp))

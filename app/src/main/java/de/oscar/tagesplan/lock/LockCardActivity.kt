@@ -122,7 +122,7 @@ class LockCardActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        plan = PlanStore(this).load()
+        plan = PlanStore(this).forDay()
         shop = ShopStore(this).load()
         shown = true
     }

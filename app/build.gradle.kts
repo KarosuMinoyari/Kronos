@@ -73,4 +73,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    // Android bringt org.json mit; in JVM-Unit-Tests ist es nur ein Stub, daher die echte Bibliothek (nur für Tests).
+    testImplementation(libs.org.json)
 }

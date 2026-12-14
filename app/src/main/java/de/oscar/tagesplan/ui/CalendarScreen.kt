@@ -44,15 +44,18 @@ import java.util.Locale
 
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
 
-/** Der heutige Tag als Zeitleiste; Höhe der Zeilen folgt der Dauer der Blöcke. „Bearbeiten“ öffnet den Baukasten. */
+/**
+ * Der heutige Tag als Zeitleiste ([dayPlan]: Tagesplan plus Termine aus dem Wochenplan); Höhe der Zeilen folgt der Dauer.
+ * „Bearbeiten“ öffnet den Baukasten für den Tagesplan [plan] (ohne Termine).
+ */
 @Composable
-fun CalendarScreen(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>) -> Unit, cookHint: String? = null) {
+fun CalendarScreen(now: LocalDateTime, plan: List<PlanBlock>, dayPlan: List<PlanBlock>, onPlanChange: (List<PlanBlock>) -> Unit, cookHint: String? = null) {
     var building by rememberSaveable { mutableStateOf(false) }
     if (building) {
         PlanBuilder(now, plan, onPlanChange, onDone = { building = false })
         return
     }
-    val segments = daySegments(plan)
+    val segments = daySegments(dayPlan)
     val nowSec = now.toLocalTime().toSecondOfDay()
     val currentIndex = segments.indexOfFirst { nowSec < it.endSec }
     // Startet einen Block vor dem aktuellen (Item 0 ist die Überschrift).
