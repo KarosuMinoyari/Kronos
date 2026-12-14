@@ -4,6 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
+import de.oscar.tagesplan.logic.BG_MAX_LEVEL
+import de.oscar.tagesplan.logic.backgroundLayers
+import de.oscar.tagesplan.logic.layerLabel
+import de.oscar.tagesplan.logic.previewLevelAfterSwipe
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -233,6 +240,7 @@ fun KronosApp(
                                 questSort = if (down) QuestSort.Open else QuestSort.Standard
                                 view.questSort = questSort
                             },
+                            onPreview = { preview = it },
                             onResetPoints = {
                                 quests = QuestState()
                                 questStore.save(quests)
@@ -309,6 +317,9 @@ fun KronosApp(
             preview?.let { item ->
                 val close = { preview = null }
                 BackHandler(onBack = close)
+                // Hintergründe: Wischen blättert durch die Stufen 1–3 (nur Ansicht, die echte Stufe folgt der Streak).
+                val isBackground = item.category == ShopCategory.Background
+                var shownLevel by remember(item) { mutableIntStateOf(backgroundLevel(streak.count)) }
                 Box(Modifier.fillMaxSize().pointerInput(item) { detectTapGestures { close() } }) {
                     // Rahmen: diesen Rahmen in deiner Farbe. Farbe: deinen Rahmen in dieser Farbe. Auch Ungekauftes.
                     // Vorschau zeigt den gedrückten Artikel, alles andere wie gewählt. Hintergrund in der Vorschau immer sichtbar.
@@ -317,17 +328,32 @@ fun KronosApp(
                     val backgroundId = if (item.category == ShopCategory.Background) item.id else shop.backgroundItem.id.takeIf { shop.backgroundOn }
                     val effect = LockEffect.of(item.id) ?: shop.activeEffect(now.toLocalDate())
                     LockCard(
-                        now, dayPlan, frameId, paint, motion = active, fps = shop.fps, backgroundId = backgroundId, backgroundLevel = backgroundLevel(streak.count), onDismiss = close,
+                        now, dayPlan, frameId, paint, motion = active, fps = shop.fps, backgroundId = backgroundId, backgroundLevel = if (isBackground) shownLevel else backgroundLevel(streak.count), onDismiss = close,
                         effect = effect, effectLevel = effect?.let(shop::effectLevelOf) ?: 1,
                     ) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Label("Vorschau")
-                            Spacer(Modifier.width(10.dp))
-                            Label(item.name, color = Ink.Secondary)
-                            Spacer(Modifier.weight(1f))
-                            Text(if (item.price == 0) "GRATIS" else "${item.price} P", style = Type.Clock, color = Ink.Secondary)
+                        Column {
+                            if (isBackground) LevelDots(shownLevel)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Label("Vorschau")
+                                Spacer(Modifier.width(10.dp))
+                                Label(item.name, color = Ink.Secondary)
+                                Spacer(Modifier.weight(1f))
+                                Text(if (item.price == 0) "GRATIS" else "${item.price} P", style = Type.Clock, color = Ink.Secondary)
+                            }
                         }
                     }
+                    // Liegt über der Karte, damit deren Wegwischen nicht greift: Wischen = Stufe, Tippen = schließen.
+                    if (isBackground) Box(
+                        Modifier.fillMaxSize()
+                            .pointerInput(item) {
+                                var drag = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { drag = 0f },
+                                    onDragEnd = { shownLevel = previewLevelAfterSwipe(shownLevel, drag / density) },
+                                ) { _, amount -> drag += amount }
+                            }
+                            .pointerInput(item) { detectTapGestures { close() } },
+                    )
                 }
             }
         }
@@ -445,5 +471,17 @@ private fun TabBar(selected: Tab?, accent: Color, onSelect: (Tab) -> Unit) {
                 Spacer(Modifier.weight(1f))
             }
         }
+    }
+}
+
+/** Seitenanzeige der Stufen-Vorschau: ein Punkt je Stufe, darunter Stufe und Schichtzahl. */
+@Composable
+private fun LevelDots(level: Int) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            (1..BG_MAX_LEVEL).forEach { Box(Modifier.size(6.dp).background(if (it == level) Ink.Primary else Ink.Track, CircleShape)) }
+        }
+        Spacer(Modifier.height(6.dp))
+        Label(layerLabel(level, backgroundLayers(level)) + " · wischen", color = Ink.Secondary)
     }
 }

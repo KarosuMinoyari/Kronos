@@ -67,3 +67,13 @@ const val BG_MAX_ALPHA = 0.55f
 
 /** Deckkraft einer Grundstärke [base] auf [level] in Schicht [layer], gedeckelt. */
 fun backdropAlpha(base: Float, level: Int, layer: BackdropLayer) = (base * backdropStrength(level).alpha * layer.alpha).coerceAtMost(BG_MAX_ALPHA)
+
+/** So weit muss in der Stufen-Vorschau gewischt werden (dp), damit die Stufe wechselt. */
+const val BG_PREVIEW_SWIPE_DP = 40f
+
+/** Stufe nach einem Wisch um [dragDp] (nach links = höhere Stufe), in 1..[BG_MAX_LEVEL]. Nur Ansicht. */
+fun previewLevelAfterSwipe(level: Int, dragDp: Float) = when {
+    dragDp <= -BG_PREVIEW_SWIPE_DP -> level + 1
+    dragDp >= BG_PREVIEW_SWIPE_DP -> level - 1
+    else -> level
+}.coerceIn(1, BG_MAX_LEVEL)

@@ -42,6 +42,10 @@ import de.oscar.tagesplan.logic.BOLT_HEAD_GLOW_ALPHA
 import de.oscar.tagesplan.logic.BOLT_HEAD_GLOW_SCALE
 import de.oscar.tagesplan.logic.BOLT_TEXTURE_SCALE
 import de.oscar.tagesplan.logic.boltLine
+import de.oscar.tagesplan.logic.BOLT_JOIN_ROWS
+import de.oscar.tagesplan.logic.BOLT_SLICES
+import de.oscar.tagesplan.logic.BOLT_WOBBLE_FPS
+import de.oscar.tagesplan.logic.effectFps
 import de.oscar.tagesplan.logic.boltThickness
 import de.oscar.tagesplan.logic.EffectStrength
 import de.oscar.tagesplan.logic.LockEffect
@@ -74,7 +78,6 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 private const val FX_CYCLE_MS = 3_600_000L
-private const val FX_MAX_FPS = 30 // reicht für weiche Bewegung, spart Akku
 private const val STILL_TIME = 2.05f // Standbild (Bewegung aus, Shop-Liste)
 private const val TAU = 2 * PI.toFloat()
 /** Ab diesem Anteil der Reichweite blendet jeder Effekt zur Mitte hin aus (weich, ohne harte Kante). */
@@ -107,7 +110,7 @@ fun Modifier.lockEffect(
 ): Modifier {
     if (effect == null) return this
     var time by remember { mutableFloatStateOf(STILL_TIME) }
-    val rate = minOf(fps, FX_MAX_FPS)
+    val rate = effectFps(effect, fps)
     LaunchedEffect(animate, rate, effect) {
         if (animate) ticker(rate) { now -> time = (now % FX_CYCLE_MS) / 1000f; true }
         else time = STILL_TIME
@@ -479,15 +482,13 @@ private fun frost(w: Float, h: Float, u: Float, band: Float, s: EffectStrength, 
 
 /** Bahnen im Blitz-Sheet (fx_bolt_strip.webp: drei waagerechte Bahnen untereinander, je 512 × 128). */
 private const val BOLT_ROWS = 3
-/** Scheiben je Kachel: der Puls hellt scheibenweise auf (scharfer Kopf, weicher Schweif) ohne Pfade oder Ebenen. */
-private const val BOLT_SLICES = 6
 
 /**
  * Blitze (seit 1.27.0 neu): Die Blitz-Textur (Kenney spark_05/06/07, CC0) liegt fest und nahtlos rundherum am Rand
  * (Kacheln je Kante genau eingepasst, Ecken treffen sich auf der Innenlinie), ist aber durchsichtig. Sichtbar wird sie
  * nur, wo ein Puls ([pulseHead], [pulseAlpha]) gerade drüberläuft: am Kopf schlagartig hell, dahinter weich ausklingend.
  * Die Textur selbst bewegt sich nicht; sie wackelt nur durch schnelles Wechseln zwischen 4 Varianten derselben Bahn
- * (gespiegelt/leicht versetzt, 10 Bilder/s). Additiv: breit in der Akzentfarbe (Leuchten) und schmal fast weiß (Kern),
+ * (gespiegelt/leicht versetzt, [BOLT_WOBBLE_FPS] Bilder/s). Additiv: breit in der Akzentfarbe (Leuchten) und schmal fast weiß (Kern),
  * Randschein nur am Kopf. Kacheln werden einmal berechnet; je Bild nur beleuchtete Scheiben gezeichnet.
  * Seit 1.29.1: Bahn direkt am äußersten Rand, Textur 28 % größer, mindestens zwei gegenüberliegende Pulse,
  * doppelt so langes Ausklingen, stärkeres Leuchten (Konstanten in logic/LockEffects.kt).
@@ -501,27 +502,33 @@ private fun lightning(w: Float, h: Float, band: Float, s: EffectStrength, level:
     val rowH = strip.height / BOLT_ROWS
     val glowTint = ColorFilter.tint(accent, BlendMode.Modulate)
     val coreTint = ColorFilter.tint(lerp(accent, Color.White, 0.85f), BlendMode.Modulate)
-    class Slice(val center: Offset, val angle: Float, val len: Float, val row: Int, val srcX: Int, val srcW: Int, val arc: Float)
+    // Scheibe in den Koordinaten ihrer Kante: [x0]..[x1] entlang der Kante (ganze Pixel, lückenlos und ohne Überlappung,
+    // sonst hellen sich die Stöße additiv auf), nach innen um die Mittellinie [line].
+    class Slice(val x0: Int, val x1: Int, val row: Int, val srcX: Int, val srcW: Int, val arc: Float)
     val rnd = Random(53)
-    val slices = (0..3).flatMap { e ->
-        val inner = edgeLength(e, w, h) - 2 * line // von Ecke zu Ecke auf der Innenlinie
-        val tiles = max(1, (inner / (band * 1.8f * BOLT_TEXTURE_SCALE)).roundToInt())
-        val tileLen = inner / tiles
+    // Kacheln über die ganze Kantenlänge; an den Ecken schneidet die Gehrung ([miters]) sauber auf der Diagonalen, so
+    // läuft die Bogenlänge ohne Sprung um die Ecke.
+    val edges = (0..3).map { e ->
+        val len = edgeLength(e, w, h)
+        val tiles = max(1, (len / (band * 1.8f * BOLT_TEXTURE_SCALE)).roundToInt())
+        val tileLen = len / tiles
         (0 until tiles).flatMap { i ->
-            val row = rnd.nextInt(BOLT_ROWS)
+            val row = BOLT_JOIN_ROWS[rnd.nextInt(BOLT_JOIN_ROWS.size)]
             List(BOLT_SLICES) { k ->
-                val along = line + i * tileLen + (k + 0.5f) * tileLen / BOLT_SLICES
+                val from = i * tileLen + k * tileLen / BOLT_SLICES
+                val to = i * tileLen + (k + 1) * tileLen / BOLT_SLICES
                 val x0 = strip.width * k / BOLT_SLICES
-                Slice(edgePoint(e, along, line, w, h), e * 90f, tileLen / BOLT_SLICES + 1f, row, x0, strip.width * (k + 1) / BOLT_SLICES - x0, edgeStart(e, w, h) + along)
+                Slice(from.roundToInt(), to.roundToInt(), row, x0, strip.width * (k + 1) / BOLT_SLICES - x0, edgeStart(e, w, h) + (from + to) / 2)
             }
         }
     }
+    val clips = miters(w, h)
     val pulses = boltPulses(level)
     val trail = boltTrail(level) * perimeter
     val heads = FloatArray(pulses)
     return { t ->
         for (i in 0 until pulses) heads[i] = pulseHead(t, i, pulses, perimeter)
-        val variant = if (animate) Math.floorMod((t * 10f).toInt(), 4) else 0 // Wackelbild 10/s
+        val variant = if (animate) Math.floorMod((t * BOLT_WOBBLE_FPS).toInt(), 4) else 0
         val flip = if (variant % 2 == 1) -1f else 1f
         val shift = (if (variant >= 2) 1f else -1f) * thick * 0.05f
         // Sanfter Randschein nur direkt am Kopf.
@@ -531,24 +538,29 @@ private fun lightning(w: Float, h: Float, band: Float, s: EffectStrength, level:
             val r = band * (1.1f + 0.3f * level) * BOLT_HEAD_GLOW_SCALE
             drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = BOLT_HEAD_GLOW_ALPHA * s.alpha), Color.Transparent), c, r), r, c, blendMode = BlendMode.Plus)
         }
-        slices.forEach { sl ->
-            var a = 0f
-            for (head in heads) a = max(a, pulseAlpha(sl.arc, head, trail, perimeter))
-            if (a < 0.004f) return@forEach // durchsichtig: nichts zeichnen
-            a *= s.alpha
-            withTransform({
-                rotate(sl.angle, sl.center)
-                scale(1f, flip, sl.center)
-            }) {
-                val src = IntOffset(sl.srcX, sl.row * rowH)
-                val srcSize = IntSize(sl.srcW, rowH)
-                val len = sl.len.roundToInt().coerceAtLeast(1)
-                fun pass(height: Float, alpha: Float, tint: ColorFilter) {
-                    val hh = height.roundToInt().coerceAtLeast(1)
-                    drawImage(strip, src, srcSize, IntOffset((sl.center.x - len / 2f).roundToInt(), (sl.center.y + shift - hh / 2f).roundToInt()), IntSize(len, hh), alpha = alpha.coerceIn(0f, 1f), colorFilter = tint, blendMode = BlendMode.Plus)
+        edges.forEachIndexed { e, slices ->
+            clipPath(clips[e]) {
+                // Koordinaten der Kante: x entlang der Kante, y nach innen.
+                withTransform({
+                    translate(if (e == 1 || e == 2) w else 0f, if (e >= 2) h else 0f)
+                    rotate(e * 90f, Offset.Zero)
+                    scale(1f, flip, Offset(0f, line + shift))
+                }) {
+                    slices.forEach { sl ->
+                        var a = 0f
+                        for (head in heads) a = max(a, pulseAlpha(sl.arc, head, trail, perimeter))
+                        if (a < 0.004f || sl.x1 <= sl.x0) return@forEach // durchsichtig: nichts zeichnen
+                        a *= s.alpha
+                        val src = IntOffset(sl.srcX, sl.row * rowH)
+                        val srcSize = IntSize(sl.srcW, rowH)
+                        fun pass(height: Float, alpha: Float, tint: ColorFilter) {
+                            val hh = height.roundToInt().coerceAtLeast(1)
+                            drawImage(strip, src, srcSize, IntOffset(sl.x0, (line + shift - hh / 2f).roundToInt()), IntSize(sl.x1 - sl.x0, hh), alpha = alpha.coerceIn(0f, 1f), colorFilter = tint, blendMode = BlendMode.Plus)
+                        }
+                        pass(thick * glow, BOLT_GLOW_ALPHA * a, glowTint)
+                        pass(thick, a, coreTint)
+                    }
                 }
-                pass(thick * glow, BOLT_GLOW_ALPHA * a, glowTint)
-                pass(thick, a, coreTint)
             }
         }
     }

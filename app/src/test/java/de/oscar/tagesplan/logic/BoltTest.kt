@@ -25,6 +25,17 @@ class BoltTest {
         assertEquals(d0, d1, 0.01f)
     }
 
+    @Test fun lightningRunsFasterOthersStay() {
+        assertEquals(45, effectFps(LockEffect.Lightning, 30))
+        assertEquals(45, effectFps(LockEffect.Lightning, 60))
+        assertEquals(15, effectFps(LockEffect.Lightning, 15)) // „Sparsam“ bleibt
+        assertEquals(30, effectFps(LockEffect.Frost, 60))
+        assertEquals(22L, frameIntervalMs(BOLT_FPS))
+        assertEquals(0, BOLT_FPS % BOLT_WOBBLE_FPS)
+        assertTrue(BOLT_WOBBLE_FPS < BOLT_FPS && BOLT_SLICES >= 12)
+        assertEquals(listOf(0, 2), BOLT_JOIN_ROWS)
+    }
+
     @Test fun trailTwiceAsLongAndFadesToZero() {
         assertEquals(listOf(0.16f, 0.24f, 0.32f), (1..3).map(::boltTrail).map { (it * 100).toInt() / 100f })
         val trail = boltTrail(1) * p
@@ -35,12 +46,14 @@ class BoltTest {
         assertEquals(0f, pulseAlpha(head - trail - 1f, head, trail, p), 0f)
     }
 
-    @Test fun boltSitsOnOuterEdgeInsideCappedBand() {
+    @Test fun boltSticksOutOverTheEdgeInsideCappedBand() {
         for (level in 1..3) for ((w, h) in listOf(360f to 740f, 740f to 360f, 2000f to 3000f)) {
             val band = effectBand(level, w, h)
             val thick = boltThickness(level, band)
-            // Außenkante der Bahn = Rand.
-            assertEquals(0f, boltLine(level, band) - thick / 2, 1e-4f)
+            // Nur 60–70 % der Textur im Bild, der Rest ragt über den Rand hinaus.
+            val visible = (boltLine(level, band) + thick / 2) / thick
+            assertEquals(BOLT_VISIBLE_SHARE, visible, 1e-4f)
+            assertTrue(visible in 0.6f..0.7f)
             // Bahn bleibt im gedeckelten Randstreifen, die Mitte bleibt frei.
             assertTrue(boltLine(level, band) + thick / 2 <= band + 1e-3f)
             assertTrue(band <= minOf(w, h) * EFFECT_MAX_DEPTH + 1e-3f)
@@ -48,6 +61,7 @@ class BoltTest {
             val bar = barInset(LockEffect.Lightning, level, w, h, inset = 0f, base = 10f)
             assertTrue(bar >= boltLine(level, band) + thick / 2 + BAR_EFFECT_GAP - 1e-3f)
         }
+        assertEquals(2 * (360f + 740f), p, 0f)
         // Textur rund 28 % größer als vorher.
         assertEquals(0.54f * 1.28f, boltThickness(1, 1f), 1e-4f)
     }

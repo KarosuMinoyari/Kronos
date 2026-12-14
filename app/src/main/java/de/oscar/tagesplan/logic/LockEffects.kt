@@ -177,8 +177,26 @@ const val BOLT_TEXTURE_SCALE = 1.28f
 /** Dicke der Blitz-Bahn (heller Kern) in px bei Randstreifen [band]. */
 fun boltThickness(level: Int, band: Float) = band * (0.42f + 0.12f * level.coerceIn(1, EFFECT_MAX_LEVEL)) * BOLT_TEXTURE_SCALE
 
-/** Mittellinie der Blitz-Bahn vom äußeren Rand: die Textur liegt direkt am äußersten Rand (Außenkante = Rand). */
-fun boltLine(level: Int, band: Float) = boltThickness(level, band) / 2
+/** Anteil der Textur-Dicke, der seit 1.34.0 im Bild liegt; der Rest ragt über den Bildschirmrand hinaus. */
+const val BOLT_VISIBLE_SHARE = 0.65f
+
+/** Mittellinie der Blitz-Bahn vom äußeren Rand: nur [BOLT_VISIBLE_SHARE] der Textur sind im Bild. */
+fun boltLine(level: Int, band: Float) = boltThickness(level, band) * (BOLT_VISIBLE_SHARE - 0.5f)
+
+/** Bildrate der Blitz-Pulse (seit 1.34.0, die anderen Effekte bleiben bei [EFFECT_FPS]). */
+const val BOLT_FPS = 45
+/** Höchste Bildrate der übrigen Effekte. */
+const val EFFECT_FPS = 30
+/** Wackelbilder pro Sekunde (jedes hält drei Bilder lang). */
+const val BOLT_WOBBLE_FPS = 15
+/** Scheiben je Kachel: feiner = weichere Pulsbewegung (bis 1.33.0 sechs). */
+const val BOLT_SLICES = 12
+/** Bahnen des Blitz-Sheets, deren Enden auf gleicher Höhe liegen (nahtlose Übergänge; die mittlere passt nicht). */
+val BOLT_JOIN_ROWS = listOf(0, 2)
+
+/** Bildrate eines Effekts bei der Einstellung „Flüssigkeit“ [fps]: „Sparsam“ bleibt sparsam. */
+fun effectFps(effect: LockEffect, fps: Int) =
+    if (effect == LockEffect.Lightning && fps >= DefaultFps) BOLT_FPS else minOf(fps, EFFECT_FPS)
 
 /** Deckkraft des Leuchtens (breiter Durchgang in Akzentfarbe) relativ zum Kern; bis 1.29.0 0,75. */
 const val BOLT_GLOW_ALPHA = 1f

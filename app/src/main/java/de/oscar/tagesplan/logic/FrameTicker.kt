@@ -1,7 +1,7 @@
 package de.oscar.tagesplan.logic
 
 /** Abstand zwischen zwei Bildern in ms bei [fps] Bildern pro Sekunde. */
-fun frameIntervalMs(fps: Int): Long = 1000L / validFps(fps)
+fun frameIntervalMs(fps: Int): Long = 1000L / if (fps == BOLT_FPS) fps else validFps(fps)
 
 /**
  * Nächster geplanter Takt: fester Abstand zum vorigen Plan, damit die Bildrate nicht wegdriftet,

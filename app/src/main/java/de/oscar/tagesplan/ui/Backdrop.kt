@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import de.oscar.tagesplan.data.DefaultBackgroundId
 import de.oscar.tagesplan.logic.BG_AURORA_ALPHA
@@ -74,8 +75,11 @@ fun Modifier.backdrop(styleId: String?, color: Color, animate: Boolean, fps: Int
             }
         }
         onDrawBehind {
-            drawRect(glow)
-            draws.forEach { it(this, time) }
+            // Auf die eigene Fläche zuschneiden: Tropfen, Höfe und Verläufe ragen sonst aus den Vorschau-Feldern heraus.
+            clipRect {
+                drawRect(glow)
+                draws.forEach { it(this, time) }
+            }
         }
     }
 }

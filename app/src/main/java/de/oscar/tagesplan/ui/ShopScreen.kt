@@ -68,7 +68,7 @@ fun ShopScreen(points: Int, shop: ShopState, streak: Int, onPreview: (ShopItem) 
                     ShopCategory.Frame -> "Lange drücken: Vorschau auf der Karte."
                     ShopCategory.Color -> "Lange drücken: Karte mit deinem Rahmen in dieser Farbe."
                     ShopCategory.Background -> "Kauf bleibt dauerhaft. Die Stufe folgt deiner Streak: " +
-                        (2..BG_MAX_LEVEL).joinToString(", ") { "Stufe $it ab ${backgroundLevelStreak(it)} Tagen" } + ". Lange drücken: Karte mit diesem Hintergrund (bewegt)."
+                        (2..BG_MAX_LEVEL).joinToString(", ") { "Stufe $it ab ${backgroundLevelStreak(it)} Tagen" } + ". Lange drücken: Karte mit diesem Hintergrund, Wischen zeigt alle Stufen."
                     ShopCategory.Effect -> "Kauf gilt $EFFECT_RENT_DAYS Tage und wird gleich aktiv; nochmal kaufen verlängert. Stärkere Stufen gegen Punkte unter Optionen → Grafik. Lange drücken: Vorschau."
                 }
                 Text(hint, style = Type.RowHint, color = Ink.Tertiary)

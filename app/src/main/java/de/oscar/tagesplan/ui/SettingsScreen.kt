@@ -61,6 +61,7 @@ import de.oscar.tagesplan.logic.FpsChoices
 import de.oscar.tagesplan.logic.SwapStyle
 import de.oscar.tagesplan.data.ViewStore
 import de.oscar.tagesplan.logic.ShopState
+import de.oscar.tagesplan.data.ShopItem
 import de.oscar.tagesplan.lock.LockCardService
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.parseClock
@@ -125,6 +126,7 @@ fun SettingsScreen(
     shop: ShopState,
     onShopChange: (ShopState) -> Unit,
     onResetPoints: () -> Unit,
+    onPreview: (ShopItem) -> Unit,
     questsDown: Boolean = true,
     onQuestsDown: (Boolean) -> Unit = {},
 ) {
@@ -141,7 +143,7 @@ fun SettingsScreen(
         when (page) {
             SettingsPage.Home -> SettingsTiles(onOpen)
             SettingsPage.Graphics -> {
-                CardDesignSection(shop, active, streak, onShopChange)
+                CardDesignSection(shop, active, streak, onShopChange, onPreview)
                 Spacer(Modifier.height(44.dp))
                 Section("Sperrbildschirm-Effekt")
                 EffectSettings(shop, points, onShopChange, onUpgradeEffect)
@@ -294,7 +296,7 @@ private fun LockCardSection(active: Boolean) {
 
 /** Live-Vorschau, gekaufte Rahmen, gekaufte Rahmenfarben und Schalter für die Bewegung. */
 @Composable
-private fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onShopChange: (ShopState) -> Unit) {
+private fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onShopChange: (ShopState) -> Unit, onPreview: (ShopItem) -> Unit) {
     val frame = shop.frameItem
     val color = shop.colorItem
     val paint = cardPaint(color.id)
@@ -374,14 +376,16 @@ private fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onS
         Text(
             "Streak: $streak ${if (streak == 1) "Tag" else "Tage"} · Hintergründe auf " + layerLabel(bgLevel, backgroundLayers(bgLevel)) +
                 (if (bgLevel < BG_MAX_LEVEL) " · Stufe ${bgLevel + 1} ab ${backgroundLevelStreak(bgLevel + 1)} Tagen Streak" else "") +
-                ". Reißt die Streak ab, gilt wieder Stufe 1; der Schonfall hält die Stufe.",
+                ". Reißt die Streak ab, gilt wieder Stufe 1; der Schonfall hält die Stufe. Vorschaubild antippen: alle Stufen ansehen.",
             style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp),
         )
         Backgrounds.filter(shop::owns).forEach { item ->
             val isSelected = item == chosen
             Column(Modifier.selectable(isSelected, role = Role.RadioButton) { onShopChange(shop.select(item)) }) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FramePreview(frame.id, paint, backgroundId = item.id, backgroundLevel = bgLevel, motion = isSelected && active && shop.motion, fps = shop.fps)
+                    Box(Modifier.clickable(onClickLabel = "Stufen ansehen") { onPreview(item) }) {
+                        FramePreview(frame.id, paint, backgroundId = item.id, backgroundLevel = bgLevel, motion = isSelected && active && shop.motion, fps = shop.fps)
+                    }
                     Spacer(Modifier.width(18.dp))
                     Column(Modifier.weight(1f)) {
                         Text(item.name, style = Type.RowTitle, color = if (isSelected) Ink.Primary else Ink.Secondary)

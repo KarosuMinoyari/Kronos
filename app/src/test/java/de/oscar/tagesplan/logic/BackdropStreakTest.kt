@@ -44,6 +44,14 @@ class BackdropLevelTest {
         assertTrue(BG_MAX_ALPHA <= 0.6f)
     }
 
+    @Test fun swipeChangesPreviewLevelWithinBounds() {
+        assertEquals(2, previewLevelAfterSwipe(1, -BG_PREVIEW_SWIPE_DP)) // nach links: höher
+        assertEquals(1, previewLevelAfterSwipe(2, BG_PREVIEW_SWIPE_DP))
+        assertEquals(2, previewLevelAfterSwipe(2, BG_PREVIEW_SWIPE_DP - 1)) // zu kurz
+        assertEquals(3, previewLevelAfterSwipe(3, -500f))
+        assertEquals(1, previewLevelAfterSwipe(1, 500f))
+    }
+
     @Test fun moreVisibleThanBefore() {
         // Bis 1.30.0: Regen 0,05–0,13, Partikel 0,10–0,25, Raster-Streifen 0,2, Aurora 0,10, Verlauf 0,10.
         assertTrue(BG_RAIN_ALPHA > 0.13f && BG_PARTICLE_ALPHA > 0.25f && BG_GRID_BAND_ALPHA > 0.2f && BG_AURORA_ALPHA > 0.1f && BG_GLOW_ALPHA > 0.1f)
