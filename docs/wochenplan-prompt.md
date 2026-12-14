@@ -48,4 +48,4 @@ Dienstag, 16:00, 17:00, Nachhilfe
 Donnerstag, 18:00, 19:30, Nachhilfe Mathe
 ```
 
-Eigene Tagesvorlagen (`"vorlage"`, ein kompletter Tagesplan für einen Wochentag) erzeugt dieser Prompt nicht. Sie lassen sich von Hand ergänzen, siehe [wochenplan-format.md](wochenplan-format.md).
+Eigene Tagesvorlagen (`"vorlage"`, ein kompletter Tagesplan für einen Wochentag) erzeugt dieser Prompt nicht. Sie lassen sich von Hand ergänzen, siehe [wochenplan-format.md](wochenplan-format.md). Dort kann jeder Vorlage-Block das optionale Feld `"wecker": true` bekommen (Standard `false`): dann klingelt der Wecker am Ende des Blocks, z. B. nach einem Nap.

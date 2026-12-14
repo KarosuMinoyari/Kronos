@@ -15,6 +15,7 @@ import de.oscar.tagesplan.logic.REPEAT_LIMIT_MINUTES
 import de.oscar.tagesplan.logic.SNOOZE_MINUTES
 import de.oscar.tagesplan.logic.breakfastDone
 import de.oscar.tagesplan.logic.formatClock
+import de.oscar.tagesplan.logic.nextBlockAlarm
 import de.oscar.tagesplan.logic.nextWakeTime
 import de.oscar.tagesplan.logic.scoreMorning
 import java.time.LocalDateTime
@@ -65,6 +66,7 @@ object Alarm {
             }
             nextWakeTime(PlanStore(context).load(), now)?.let { candidates += it to AlarmKind.Wake }
         }
+        if (store.napEnabled) nextBlockAlarm(PlanStore(context).week(), now)?.let { candidates += it to AlarmKind.BlockEnd }
         return candidates.minByOrNull { it.first }
     }
 

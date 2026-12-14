@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
         if (notice?.error == false) {
             imported++
             LockCardService.refresh(this)
+            Alarm.sync(this) // Block-Wecker des neuen Wochenplans
         }
     }
 

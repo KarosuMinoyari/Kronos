@@ -104,7 +104,7 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
         hint = "Aufstehen: alle Punkte bis $WAKE_FULL_MINUTES Min nach dem Wecker, die Hälfte bis $WAKE_HALF_MINUTES. " +
             "Schlafzeit: jede Minute Bildschirm zieht ab, ab 60 Min gibt es 0 (bis 1 Min am Stück zählt nicht).",
         value = next?.let { (at, kind) ->
-            val label = when (kind) { AlarmKind.Wake -> ""; AlarmKind.Repeat -> "WDH "; AlarmKind.Test -> "PROBE " }
+            val label = when (kind) { AlarmKind.Wake -> ""; AlarmKind.Repeat -> "WDH "; AlarmKind.Test -> "PROBE "; AlarmKind.BlockEnd -> "NAP " }
             "$label${DAY.format(at).uppercase()} ${formatClock(at.toLocalTime())}"
         } ?: "–",
         valueColor = if (next != null) Ink.Primary else Ink.Tertiary,
@@ -195,6 +195,20 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
         )
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
+    var nap by remember { mutableStateOf(store.napEnabled) }
+    SettingRow(
+        label = "Nap-Wecker",
+        hint = "Klingelt am Ende von Blöcken, die in der Wochenplan-Vorlage „wecker“: true haben, nur an deren Wochentag. " +
+            "Gleicher Ton und gleiche Lautstärke, ohne Punkte, ohne Wiederholung. Gilt unabhängig vom Wecker oben.",
+        value = if (nap) "AN" else "AUS",
+        valueColor = if (nap) BlockColors.Green else Ink.Tertiary,
+        modifier = Modifier.toggleable(nap, role = Role.Switch) { on ->
+            nap = on
+            store.napEnabled = on
+            Alarm.sync(context)
+            recheck++
+        },
+    )
     SettingRow(
         label = "Probe-Wecker in 1 Minute",
         hint = "Testet Ton, Vollbild und Sperrbildschirm. Bildschirm ausschalten und warten. Ohne Punkte, ohne Wiederholung.",

@@ -29,6 +29,7 @@ Die App nimmt automatisch den heutigen Wochentag und baut den Tag so auf:
       "vorlage": [
         { "start": "06:30", "titel": "Aufstehen und Frühstück", "farbe": "coral" },
         { "start": "07:15", "titel": "Weg zur Uni", "farbe": "teal" },
+        { "start": "13:30", "titel": "Nap", "farbe": "violet", "wecker": true },
         { "start": "14:00", "titel": "Lernen", "hinweis": "Stoff vom Tag wiederholen", "farbe": "blue", "punkte": 20 },
         { "start": "18:00", "titel": "Kochen und Abendessen", "farbe": "orange" },
         { "start": "19:00", "titel": "Freizeit", "farbe": "green" },
@@ -79,6 +80,7 @@ Die Vorlage hat dieselbe Struktur wie der Tagesplan in der App: Blöcke mit **St
 | `hinweis` | nein | kurzer Text unter dem Namen |
 | `farbe` | nein | eine der 15 Blockfarben: `coral`, `orange`, `yellow`, `lime`, `spring`, `green`, `teal`, `cyan`, `blue`, `indigo`, `violet`, `purple`, `magenta`, `rose`, `red`. Ohne Angabe: der Reihe nach. |
 | `punkte` | nein | Punkte für „Erledigt“, 0–999. Ohne Angabe wie im Tagesplan: Lernen 20, Aufstehen 20, Schlafen 30, sonst 0. |
+| `wecker` | nein | `true` oder `false` (ohne Anführungszeichen), Standard `false`. Bei `true` klingelt der Wecker am Ende des Blocks, also zum Start des nächsten Blocks, nur an diesem Wochentag (z. B. nach einem Nap). Gleicher Ton und gleiche Lautstärke wie der Wecker, ohne Punkte und ohne Wiederholung. Abschaltbar in Optionen → Wecker → „Nap-Wecker“. |
 
 ## Regeln
 
@@ -88,7 +90,7 @@ Die Vorlage hat dieselbe Struktur wie der Tagesplan in der App: Blöcke mit **St
 - Ungültige Dateien werden abgelehnt, mit einer Meldung, was wo falsch ist (z. B. „Montag, Termin 2: …“ oder „Montag, Vorlage-Block 1: …“). Der bisherige Wochenplan bleibt dann unverändert.
 - Eine neue Datei ersetzt den ganzen bisherigen Wochenplan. „Wochenplan entfernen“ löscht ihn wieder.
 - Der eigene Tagesplan (Kalender → Bearbeiten) wird durch den Import nicht verändert.
-- Wecker und Schlaf-Wertung richten sich weiter nach dem normalen Tagesplan, nicht nach einer Vorlage.
+- Wecker und Schlaf-Wertung richten sich weiter nach dem normalen Tagesplan, nicht nach einer Vorlage. Ausnahme: Block-Wecker über `wecker` in der Vorlage. Ein neuer Wochenplan ersetzt die alten Block-Wecker.
 - Dateien im alten Format (`"version": 1`: `typ` frei, Tage nur als Listen) werden weiter gelesen.
 
 Ein Prompt, mit dem ein KI-Chat aus einem Stundenplan-Foto eine passende Datei erstellt: [wochenplan-prompt.md](wochenplan-prompt.md).

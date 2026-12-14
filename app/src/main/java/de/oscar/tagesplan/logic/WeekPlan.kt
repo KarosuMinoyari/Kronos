@@ -7,6 +7,7 @@ import de.oscar.tagesplan.ui.theme.BlockColors
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.DayOfWeek
+import java.time.LocalDateTime
 
 /*
  * Wochenplan-Import (Format in docs/wochenplan-format.md). Jeder Wochentag hat eigene Termine; sie werden über den
@@ -147,7 +148,12 @@ private fun readTemplate(list: JSONArray, day: String): List<PlanBlock> {
             is Int -> p.takeIf { it in 0..MAX_BLOCK_POINTS } ?: throw Invalid("$where: „punkte“ muss zwischen 0 und $MAX_BLOCK_POINTS liegen.")
             else -> throw Invalid("$where: „punkte“ muss eine ganze Zahl sein.")
         }
-        PlanBlock(title, start, readText(o, "hinweis", where).ifBlank { null }, color, points)
+        val alarm = when (val a = o.opt("wecker")) {
+            null, JSONObject.NULL -> false
+            is Boolean -> a
+            else -> throw Invalid("$where: „wecker“ muss true oder false sein (ohne Anführungszeichen).")
+        }
+        PlanBlock(title, start, readText(o, "hinweis", where).ifBlank { null }, color, points, alarm)
     }
     validatePlan(blocks)?.let { throw Invalid("$day, Vorlage: $it") }
     return blocks.sortedBy { it.start }
@@ -213,3 +219,18 @@ fun planForDay(base: List<PlanBlock>, entries: List<WeekEntry>): List<PlanBlock>
 
 /** Freie Typen (Version 1): gleicher Typ = gleiche Farbe, unabhängig von Groß-/Kleinschreibung. */
 private fun colorFor(key: String) = BlockColors.All[Math.floorMod(key.trim().lowercase().hashCode(), BlockColors.All.size)]
+
+/**
+ * Nächster Block-Wecker nach [now]: Ende (= Start des nächsten Blocks) jedes Vorlage-Blocks mit „wecker“,
+ * nur an dem Wochentag, dessen Vorlage den Block hat. Der letzte Block endet am Folgetag beim ersten.
+ */
+fun nextBlockAlarm(week: WeekPlan?, now: LocalDateTime): LocalDateTime? = week?.let {
+    (-1L..7L).flatMap { offset ->
+        val date = now.toLocalDate().plusDays(offset)
+        val blocks = week[date.dayOfWeek]?.template.orEmpty()
+        blocks.indices.filter { blocks[it].alarm }.map { i ->
+            val end = blocks[(i + 1) % blocks.size].start
+            date.atTime(end).let { if (end <= blocks[i].start) it.plusDays(1) else it }
+        }
+    }.filter { it.isAfter(now) }.minOrNull()
+}

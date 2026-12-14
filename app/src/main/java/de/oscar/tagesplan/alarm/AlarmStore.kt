@@ -11,7 +11,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** Was der nächste gesetzte Wecker ist. */
-enum class AlarmKind { Wake, Repeat, Test }
+enum class AlarmKind { Wake, Repeat, Test, BlockEnd }
 
 /** Zustand des Weckers (SharedPreferences „alarm“). Zeiten als Text, nur lokal. */
 class AlarmStore(context: Context) {
@@ -24,6 +24,11 @@ class AlarmStore(context: Context) {
     var enabled: Boolean
         get() = prefs.getBoolean("enabled", false)
         set(v) = prefs.edit().putBoolean("enabled", v).apply()
+
+    /** „Nap-Wecker“: alle Block-Wecker aus dem Wochenplan an/aus. Standard an (wirkt nur, wo eine Vorlage „wecker“ setzt). */
+    var napEnabled: Boolean
+        get() = prefs.getBoolean("napEnabled", true)
+        set(v) = prefs.edit().putBoolean("napEnabled", v).apply()
 
     /** Gewählter Weckton als URI (null = Standard-Weckton des Handys) und sein Name für die Anzeige. */
     var tone: String? get() = prefs.getString("tone", null); set(v) = put("tone", v)

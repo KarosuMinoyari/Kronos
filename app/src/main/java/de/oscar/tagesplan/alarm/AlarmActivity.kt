@@ -73,7 +73,7 @@ class AlarmActivity : ComponentActivity() {
                 LaunchedEffect(ringing, done) { if (ringing == null && !done) { delay(1500); if (!done) finish() } }
                 LaunchedEffect(done) { if (done) { delay(20_000); finish() } }
                 AlarmScreen(kind, summary, done, onWake = {
-                    if (kind != AlarmKind.Test) summary = Alarm.wakeUp(this)
+                    if (kind.countsAsWake()) summary = Alarm.wakeUp(this)
                     done = true
                     AlarmService.dismiss(this)
                 }, onClose = ::finish)
@@ -105,6 +105,7 @@ private fun AlarmScreen(kind: AlarmKind, summary: String?, done: Boolean, onWake
                     AlarmKind.Wake -> "Wecker"
                     AlarmKind.Repeat -> "Wecker · Frühstück noch offen"
                     AlarmKind.Test -> "Probe-Wecker"
+                    AlarmKind.BlockEnd -> "Nap-Wecker"
                 },
                 color = accent,
             )
@@ -113,7 +114,7 @@ private fun AlarmScreen(kind: AlarmKind, summary: String?, done: Boolean, onWake
             Spacer(Modifier.weight(1f))
             if (!done) {
                 Text(
-                    if (kind == AlarmKind.Repeat) "Erst wenn Frühstück abgehakt ist, hört der Wecker auf." else "Guten Morgen.",
+                    when (kind) { AlarmKind.Repeat -> "Erst wenn Frühstück abgehakt ist, hört der Wecker auf."; AlarmKind.BlockEnd -> "Block zu Ende."; else -> "Guten Morgen." },
                     style = Type.Hint,
                     color = Ink.Secondary,
                 )
@@ -134,7 +135,7 @@ private fun AlarmScreen(kind: AlarmKind, summary: String?, done: Boolean, onWake
                     Text(line, style = Type.Hint, color = Ink.Primary)
                     Spacer(Modifier.height(6.dp))
                 }
-                if (kind != AlarmKind.Test) {
+                if (kind.countsAsWake()) {
                     Spacer(Modifier.height(10.dp))
                     Text("Frühstück in der To-do-Liste abhaken, sonst klingelt es in 10 Minuten wieder.", style = Type.RowHint, color = Ink.Secondary)
                 }

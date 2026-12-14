@@ -191,6 +191,7 @@ fun KronosApp(
                                     if (it is WeekImport.Ok) {
                                         week = it.week
                                         LockCardService.refresh(context)
+                                        Alarm.sync(context) // Block-Wecker des neuen Wochenplans ersetzen die alten
                                     }
                                 }
                             },
@@ -198,6 +199,7 @@ fun KronosApp(
                                 planStore.clearWeek()
                                 week = null
                                 LockCardService.refresh(context)
+                                Alarm.sync(context)
                             },
                             points = quests.points,
                             streak = streak.count,

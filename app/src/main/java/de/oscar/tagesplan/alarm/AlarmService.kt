@@ -61,7 +61,7 @@ class AlarmService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_DISMISS -> {
-                if (ringingKind.value != AlarmKind.Test) Alarm.wakeUp(this)
+                if (ringingKind.value.countsAsWake()) Alarm.wakeUp(this)
                 stop(dismissed = true)
             }
             else -> fire()
@@ -83,6 +83,7 @@ class AlarmService : Service() {
                 }
                 !store.enabled || block == null
             }
+            AlarmKind.BlockEnd -> !store.napEnabled
             null -> true
         }
         // Android verlangt den Vordergrund sofort; beim Überspringen ohne Vollbild, damit der Bildschirm nicht angeht.
@@ -127,7 +128,8 @@ class AlarmService : Service() {
         val kind = ringingKind.value
         ringingKind.value = null
         // Probe: keine Wiederholung. Sonst alle 10 Minuten wieder, bis Frühstück abgehakt ist.
-        if (kind == AlarmKind.Test || kind == null) Alarm.sync(this) else Alarm.planRepeat(this)
+        // Probe und Block-Wecker: keine Wiederholung. Sonst alle 10 Minuten wieder, bis Frühstück abgehakt ist.
+        if (kind.countsAsWake()) Alarm.planRepeat(this) else Alarm.sync(this)
         if (!dismissed) Log.i("Kronos", "Wecker ohne Antwort beendet, Wiederholung geplant")
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -156,7 +158,7 @@ class AlarmService : Service() {
         val dismiss = PendingIntent.getService(this, 2, Intent(this, AlarmService::class.java).setAction(ACTION_DISMISS), PendingIntent.FLAG_IMMUTABLE)
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_kronos)
-            .setContentTitle(if (kind == AlarmKind.Repeat) "Wecker · Frühstück noch offen" else "Wecker · Aufstehen")
+            .setContentTitle(when (kind) { AlarmKind.Repeat -> "Wecker · Frühstück noch offen"; AlarmKind.BlockEnd -> "Nap-Wecker"; else -> "Wecker · Aufstehen" })
             .setContentText("Tippen öffnet den Wecker.")
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -236,3 +238,6 @@ class AlarmService : Service() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
     }
 }
+
+/** Nur Wecker und Wiederholung zählen als Aufstehen (Punkte, Wiederholung bis Frühstück); Probe und Block-Wecker nicht. */
+fun AlarmKind?.countsAsWake() = this == AlarmKind.Wake || this == AlarmKind.Repeat
