@@ -14,6 +14,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -53,6 +55,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
 import de.oscar.tagesplan.data.DefaultPlan
 import de.oscar.tagesplan.data.PlanBlock
@@ -73,6 +77,8 @@ import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.planStatusAt
 import de.oscar.tagesplan.logic.swipeTarget
 import de.oscar.tagesplan.ui.DrainingBar
+import de.oscar.tagesplan.ui.DrainingBarWidth
+import de.oscar.tagesplan.logic.barInset
 import de.oscar.tagesplan.ui.blockTransition
 import de.oscar.tagesplan.logic.DAY_MINUTES
 import de.oscar.tagesplan.logic.minuteOf
@@ -185,7 +191,19 @@ internal fun LockCard(
             .semantics { customActions = listOf(CustomAccessibilityAction("Schließen") { onDismiss(); true }) },
     ) {
         val width = with(density) { maxWidth.toPx() }
-        Row(
+        // Sanduhr bei aktivem Effekt innerhalb des Effektrahmens (fester Platz je Stufe, weich animiert beim Wechsel).
+        val safe = WindowInsets.safeDrawing.asPaddingValues()
+        val screenW = maxWidth.value
+        val screenH = maxHeight.value
+        fun inset(base: Float, edge: Dp) = barInset(effect, effectLevel, screenW, screenH, edge.value, base).dp
+        val barStart by animateDpAsState(inset(10f, safe.calculateLeftPadding(LayoutDirection.Ltr)), tween(600), label = "barStart")
+        val barTop by animateDpAsState(inset(24f, safe.calculateTopPadding()), tween(600), label = "barTop")
+        val barBottom by animateDpAsState(inset(24f, safe.calculateBottomPadding()), tween(600), label = "barBottom")
+        val textStart = barStart + DrainingBarWidth + 22.dp
+        // Uhrzeit (5 Mono-Ziffern ≈ 2,9 em) schrumpft, falls der Text wegen eingerückter Leiste schmaler wird.
+        val textWidth = maxWidth - safe.calculateLeftPadding(LayoutDirection.Ltr) - safe.calculateRightPadding(LayoutDirection.Ltr) - textStart - 28.dp
+        val clockSize = minOf(76f, textWidth.value / 2.9f).sp
+        Box(
             Modifier
                 .fillMaxSize()
                 .draggable(
@@ -214,14 +232,13 @@ internal fun LockCard(
                 .backdrop(backgroundId, paint.accent, motion, fps)
                 .safeDrawingPadding()
                 // Gewählter Rahmen in der Rahmenfarbe (fest, nicht die Blockfarbe), knapp innerhalb der sicheren Fläche; Sanduhr liegt innen.
-                .cardFrame(frameId, paint, motion, fps, rebuildKey = block.start)
-                // Effekt über dem Inhalt, unter dem Rahmen; reicht bis an den Bildschirmrand und blendet zur Mitte aus.
-                .lockEffect(effect, effectLevel, motion, fps, paint.accent, bleed = WindowInsets.safeDrawing.asPaddingValues()),
+                .cardFrame(frameId, paint, motion, fps, rebuildKey = block.start),
         ) {
-            // Sanduhr am linken Rand über die ganze Höhe: Restzeit in Blockfarbe, läuft von oben nach unten ab.
-            DrainingBar(1f - status.progress, paint.accent, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight(), paint.vertical)
-            Column(Modifier.fillMaxSize().padding(start = 22.dp, end = 28.dp, top = 20.dp, bottom = 24.dp)) {
-                Text(formatClock(now.toLocalTime()), style = Type.Countdown.copy(fontSize = 76.sp), color = Ink.Primary)
+            // Reihenfolge: Text, darüber der Effekt (reicht bis an den Bildschirmrand, blendet zur Mitte aus), darüber die
+            // Sanduhr, ganz oben der Rahmen (cardFrame zeichnet über seinem Inhalt).
+            Box(Modifier.fillMaxSize().lockEffect(effect, effectLevel, motion, fps, paint.accent, bleed = safe)) {
+            Column(Modifier.fillMaxSize().padding(start = textStart, end = 28.dp, top = 20.dp, bottom = 24.dp)) {
+                Text(formatClock(now.toLocalTime()), style = Type.Countdown.copy(fontSize = clockSize), color = Ink.Primary, maxLines = 1, softWrap = false)
                 Label(now.format(DATE_FORMAT), color = Ink.Secondary)
 
                 Spacer(Modifier.weight(1f))
@@ -256,6 +273,9 @@ internal fun LockCard(
                     footer()
                 }
             }
+            }
+            // Sanduhr über dem Effekt: Restzeit in Rahmenfarbe, läuft von oben nach unten ab.
+            DrainingBar(1f - status.progress, paint.accent, Modifier.padding(start = barStart, top = barTop, bottom = barBottom).fillMaxHeight(), paint.vertical)
         }
     }
 }

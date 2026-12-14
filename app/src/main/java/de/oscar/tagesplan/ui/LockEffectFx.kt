@@ -39,7 +39,11 @@ import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.R
 import de.oscar.tagesplan.logic.EffectStrength
 import de.oscar.tagesplan.logic.LockEffect
-import de.oscar.tagesplan.logic.boltStep
+import de.oscar.tagesplan.logic.boltPulses
+import de.oscar.tagesplan.logic.boltTrail
+import de.oscar.tagesplan.logic.effectAlpha
+import de.oscar.tagesplan.logic.pulseAlpha
+import de.oscar.tagesplan.logic.pulseHead
 import de.oscar.tagesplan.logic.effectBand
 import de.oscar.tagesplan.logic.effectCount
 import de.oscar.tagesplan.logic.effectStrength
@@ -70,8 +74,6 @@ private val GlitchCyan = Color(0xFF22D3EE)
 
 /** Bilder je Sheet (res/drawable-nodpi, Herkunft in docs/credits.md). */
 private const val FIRE_FRAMES = 5
-private const val BOLT_FRAMES = 3
-private const val BURST_FRAMES = 4
 
 /**
  * Effekt auf der Sperrbildschirm-Karte (und Shop-Vorschau). Seit 1.26.0 über dem Inhalt und unter dem Rahmen: diesen
@@ -100,12 +102,13 @@ fun Modifier.lockEffect(
     }
     fun need(vararg e: LockEffect) = effect in e
     val fire = if (need(LockEffect.Flames)) ImageBitmap.imageResource(R.drawable.fx_fire_particles) else null
-    val bolts = if (need(LockEffect.Lightning)) ImageBitmap.imageResource(R.drawable.fx_bolts) else null
-    val bursts = if (need(LockEffect.Lightning)) ImageBitmap.imageResource(R.drawable.fx_bursts) else null
+    val strip = if (need(LockEffect.Lightning)) ImageBitmap.imageResource(R.drawable.fx_bolt_strip) else null
     val ice = if (need(LockEffect.Frost)) ImageBitmap.imageResource(R.drawable.fx_ice) else null
     val glint = if (need(LockEffect.Frost)) ImageBitmap.imageResource(R.drawable.fx_ice_glint) else null
-    val dot = if (need(LockEffect.Frost)) ImageBitmap.imageResource(R.drawable.fx_dot) else null
-    val s = effectStrength(level)
+    val fine = if (need(LockEffect.Frost)) ImageBitmap.imageResource(R.drawable.fx_ice_fine) else null
+    val dot = if (need(LockEffect.Frost, LockEffect.Flames)) ImageBitmap.imageResource(R.drawable.fx_dot) else null
+    // Deckkraft zentral aus der Logik (seit 1.27.0 für alle außer Blitze um ein Drittel gesenkt).
+    val s = effectStrength(level).copy(alpha = effectAlpha(effect, level))
     return drawWithCache {
         val left = bleed.calculateLeftPadding(layoutDirection).toPx()
         val top = bleed.calculateTopPadding().toPx()
@@ -118,9 +121,9 @@ fun Modifier.lockEffect(
         var reachY = band * 1.5f
         val draw: DrawScope.(Float) -> Unit = when (effect) {
             LockEffect.Waves -> { reachX = height * 1.25f; reachY = reachX; waves(w, h, u, height, s, accent) }
-            LockEffect.Flames -> { reachX = height * 1.2f; reachY = reachX; fire(w, h, u, height, s, level, accent, fire!!) }
-            LockEffect.Frost -> { reachX = band * 1.3f; reachY = reachX; frost(w, h, u, band, s, level, ice!!, glint!!, dot!!) }
-            LockEffect.Lightning -> { reachX = band * 1.7f; reachY = reachX; lightning(w, h, band, s, level, accent, bolts!!, bursts!!, rate, animate) }
+            LockEffect.Flames -> { reachX = height * 1.2f; reachY = reachX; fire(w, h, u, height, s, level, accent, fire!!, dot!!) }
+            LockEffect.Frost -> { reachX = band * 1.3f; reachY = reachX; frost(w, h, u, band, s, level, ice!!, glint!!, fine!!, dot!!) }
+            LockEffect.Lightning -> { reachX = band * 1.7f; reachY = reachX; lightning(w, h, band, s, level, accent, strip!!, animate) }
             LockEffect.Glitch -> { reachY = h * 0.3f; glitch(w, h, u, band, s, level, animate) }
         }
         val bounds = Rect(0f, 0f, w, h)
@@ -231,26 +234,29 @@ private fun DrawScope.sprite(sheet: ImageBitmap, frame: Int, frames: Int, center
 }
 
 /**
- * Wellen (hieß bis 1.24 „Flammen“), rundherum: drei weiche Schichten (hinten hoch und dunkel, vorne niedrig und hell),
- * Kontur aus überlagertem Rauschen und Sinuswellen; Verlauf hell am Rand → dunkel an der Spitze, Saum als Leuchten.
- * Ohne Naht über den Umfang (loopNoise, ganzzahlige Wellenzahl), Ecken auf Gehrung.
+ * Wellen (hieß bis 1.24 „Flammen“), rundherum: fünf weiche Schichten (hinten hoch und dunkel, vorne niedrig und hell),
+ * Kontur aus überlagertem Rauschen und Sinuswellen; Verlauf hell am Rand → dunkel an der Spitze, Saum als Leuchten,
+ * feine Schaumlinien auf den vorderen Kämmen. Ohne Naht über den Umfang (loopNoise, ganzzahlige Wellenzahl), Ecken auf Gehrung.
  */
 private fun waves(w: Float, h: Float, u: Float, height: Float, s: EffectStrength, accent: Color): DrawScope.(Float) -> Unit {
-    val dark = lerp(accent, Color.Black, 0.45f)
+    val dark = lerp(accent, Color.Black, 0.5f)
     val light = lerp(accent, Color.White, 0.7f)
     val perimeter = 2 * (w + h)
-    class Layer(val scale: Float, val waves: Int, val speed: Float, val seed: Int, val alpha: Float, val tip: Color, val core: Color)
+    class Layer(val scale: Float, val waves: Int, val speed: Float, val seed: Int, val alpha: Float, val tip: Color, val core: Color, val foam: Boolean)
     val tongue = 44 * u / (0.8f + 0.2f * s.count)
     fun count(f: Float) = max(4, (perimeter / (tongue * f)).roundToInt()) // ganzzahlig: schließt sich rundherum
     val layers = listOf(
-        Layer(1.00f, count(1.25f), 1.1f, 3, 0.55f, dark, accent),
-        Layer(0.78f, count(1f), 1.5f, 11, 0.70f, accent, light),
-        Layer(0.50f, count(0.8f), 2.0f, 23, 0.85f, light, Color.White),
+        Layer(1.00f, count(1.4f), 0.9f, 3, 0.45f, dark, lerp(dark, accent, 0.5f), false),
+        Layer(0.85f, count(1.15f), 1.2f, 7, 0.55f, lerp(dark, accent, 0.5f), accent, false),
+        Layer(0.70f, count(1f), 1.5f, 11, 0.65f, accent, light, false),
+        Layer(0.55f, count(0.85f), 1.8f, 17, 0.75f, lerp(accent, light, 0.5f), light, true),
+        Layer(0.40f, count(0.7f), 2.2f, 23, 0.85f, light, Color.White, true),
     )
     val step = 6 * u
     val clips = miters(w, h)
     val path = Path()
     val noiseScale = tongue * 2.5f
+    val foamStroke = Stroke(max(1f, 1.1f * u), join = StrokeJoin.Round)
     return { t ->
         edgeGlow(accent.copy(alpha = 0.30f * s.alpha), height * 1.2f, w, h)
         layers.forEach { l ->
@@ -291,6 +297,8 @@ private fun waves(w: Float, h: Float, u: Float, height: Float, s: EffectStrength
                             start = edgePoint(e, 0f, top, w, h), end = edgePoint(e, 0f, 0f, w, h),
                         ),
                     )
+                    // Schaum: feine helle Linie auf dem Kamm (Rand der Fläche außerhalb der Karte wird abgeschnitten).
+                    if (l.foam) drawPath(path, Color.White.copy(alpha = 0.45f * a), style = foamStroke)
                 }
             }
         }
@@ -298,21 +306,21 @@ private fun waves(w: Float, h: Float, u: Float, height: Float, s: EffectStrength
 }
 
 /**
- * Flammen (seit 1.26.0 als Partikelfeuer): an jedem Emitter rundherum steigen Flammenwolken aus echten Feuertexturen
- * (Kenney Particle Pack, CC0) auf, drehen sich, wachsen erst und schrumpfen dann, färben sich vom hellen Kern über die
- * Akzentfarbe zu dunkel und blenden aus; additiv überlagert ergibt das lebendiges Feuer. Glut am Rand als Leuchten.
+ * Flammen (Partikelfeuer): an jedem Emitter rundherum steigen Flammenwolken aus echten Feuertexturen (Kenney Particle
+ * Pack, CC0) auf, drehen sich, wachsen erst und schrumpfen dann, färben sich vom hellen Kern über die Akzentfarbe zu dunkel
+ * und blenden aus; additiv. Seit 1.27.0 vier Partikel je Emitter in deutlich verschiedenen Größen und kleine Funken.
  * Zufall nur je Partikel-Generation (ohne Zustand, nur aus der Zeit). Stufe: Höhe und Dichte.
  */
-private fun fire(w: Float, h: Float, u: Float, height: Float, s: EffectStrength, level: Int, accent: Color, sheet: ImageBitmap): DrawScope.(Float) -> Unit {
+private fun fire(w: Float, h: Float, u: Float, height: Float, s: EffectStrength, level: Int, accent: Color, sheet: ImageBitmap, dot: ImageBitmap): DrawScope.(Float) -> Unit {
     val hot = lerp(accent, Color.White, 0.8f)
     val dark = lerp(accent, Color.Black, 0.55f)
-    // Farbe nach Alter: heller Kern → Akzent → dunkel; vorab in 8 Stufen, damit beim Zeichnen nichts neu entsteht.
     val tints = List(8) { i ->
         val a = i / 7f
         ColorFilter.tint(if (a < 0.35f) lerp(hot, accent, a / 0.35f) else lerp(accent, dark, (a - 0.35f) / 0.65f), BlendMode.Modulate)
     }
+    val sparkTint = ColorFilter.tint(hot, BlendMode.Modulate)
     val spacing = height * 0.42f
-    val perParticle = 3
+    val perParticle = 4
     class Emitter(val edge: Int, val along: Float, val seed: Int, val life: Float)
     val rnd = Random(41)
     val emitters = (0..3).flatMap { e ->
@@ -320,6 +328,8 @@ private fun fire(w: Float, h: Float, u: Float, height: Float, s: EffectStrength,
         val n = flameTongues(len + spacing, spacing, level)
         List(n) { i -> Emitter(e, (i + 0.5f) / n * (len + spacing) - spacing / 2, rnd.nextInt(100_000), 0.85f + rnd.nextFloat() * 0.5f) }
     }
+    class Spark(val edge: Int, val along: Float, val life: Float, val phase: Float, val size: Float)
+    val sparks = List(effectCount(28, level)) { val e = rnd.nextInt(4); Spark(e, rnd.nextFloat() * edgeLength(e, w, h), 0.7f + rnd.nextFloat() * 1.1f, rnd.nextFloat(), (1.5f + rnd.nextFloat() * 2f) * u) }
     return { t ->
         edgeGlow(accent.copy(alpha = (0.40f + 0.08f * noise1(t * 3f, 5)) * s.alpha), height * 0.9f, w, h, BlendMode.Plus)
         emitters.forEach { em ->
@@ -330,8 +340,10 @@ private fun fire(w: Float, h: Float, u: Float, height: Float, s: EffectStrength,
                 val r = Random(em.seed * 31 + k * 7 + gen * 131)
                 val frame = r.nextInt(FIRE_FRAMES)
                 val side = (r.nextFloat() - 0.5f) * spacing * 0.9f + sin(t * 3f + em.seed) * 5 * u * a
-                val size = height * (0.55f + 0.45f * sin(PI.toFloat() * min(1f, a * 1.4f))) * (0.75f + 0.5f * r.nextFloat())
-                val inward = a * height * 0.85f - size * 0.2f
+                // Größen von klein bis groß: kleine Zungen züngeln höher, große bleiben am Rand.
+                val big = r.nextFloat()
+                val size = height * (0.55f + 0.45f * sin(PI.toFloat() * min(1f, a * 1.4f))) * (0.4f + 0.95f * big)
+                val inward = a * height * (0.95f - 0.25f * big) - size * 0.2f
                 val spin = (r.nextFloat() - 0.5f) * 90f
                 val alpha = min(1f, a / 0.12f) * (1f - a).pow(0.8f) * 0.85f * s.alpha
                 val c = edgePoint(em.edge, em.along + side, inward, w, h)
@@ -340,31 +352,41 @@ private fun fire(w: Float, h: Float, u: Float, height: Float, s: EffectStrength,
                 }
             }
         }
+        sparks.forEach { sp ->
+            val p = (t / sp.life + sp.phase) % 1f
+            val at = edgePoint(sp.edge, sp.along + sin(t * 2.5f + sp.phase * 9f) * 8 * u, p * height * 1.3f, w, h)
+            sprite(dot, 0, 1, at, sp.size * (1.2f - 0.6f * p), sp.size * (1.2f - 0.6f * p), (1f - p) * s.alpha, sparkTint)
+        }
     }
 }
 
 /**
- * Frost: Eisschicht am ganzen Rand aus einer Eistextur (ambientCG Ice 002, CC0), darüber eine zweite, langsam wandernde
- * Eisebene als Glanz (ambientCG Ice 001, additiv), buckelige pulsierende Grenze, wandernde Lichtreflexe und weiche
- * glitzernde Lichtpunkte (Kenney circle_05). Seit 1.26.0 ohne gezeichnete Kristall-Linien und Sterne.
+ * Frost: Eisschicht am ganzen Rand aus Eistexturen in drei Größen (ambientCG Ice 002 groß, Ice 001 als wandernder Glanz,
+ * Ice 003 halb so groß für feine Kristalle und Verästelungen; alle CC0, additiv), buckelige pulsierende Grenze, wandernde
+ * Lichtreflexe und Glitzern in zwei Größen (viele feine, wenige größere Lichtpunkte, Kenney circle_05).
  */
-private fun frost(w: Float, h: Float, u: Float, band: Float, s: EffectStrength, level: Int, ice: ImageBitmap, glint: ImageBitmap, dot: ImageBitmap): DrawScope.(Float) -> Unit {
+private fun frost(w: Float, h: Float, u: Float, band: Float, s: EffectStrength, level: Int, ice: ImageBitmap, glint: ImageBitmap, fine: ImageBitmap, dot: ImageBitmap): DrawScope.(Float) -> Unit {
     val rnd = Random(17)
     class Bump(val edge: Int, val along: Float, val seed: Float)
-    val spacing = 24 * u
+    val spacing = 20 * u
     val bumps = (0..3).flatMap { e -> List((edgeLength(e, w, h) / spacing).toInt() + 1) { i -> Bump(e, i * spacing, rnd.nextFloat() * 40f) } }
-    class Sparkle(val at: Offset, val rate: Float, val phase: Float)
-    val sparkles = List(effectCount(26, level)) {
+    class Sparkle(val at: Offset, val rate: Float, val phase: Float, val size: Float)
+    fun sparkle(count: Int, small: Float, big: Float) = List(count) {
         val e = rnd.nextInt(4)
-        Sparkle(edgePoint(e, rnd.nextFloat() * edgeLength(e, w, h), band * (0.05f + rnd.nextFloat() * 0.8f), w, h), 0.8f + rnd.nextFloat() * 1.6f, rnd.nextFloat() * TAU)
+        Sparkle(edgePoint(e, rnd.nextFloat() * edgeLength(e, w, h), band * (0.03f + rnd.nextFloat() * 0.85f), w, h), 0.8f + rnd.nextFloat() * 2f, rnd.nextFloat() * TAU, (small + rnd.nextFloat() * (big - small)) * u)
     }
+    val sparkles = sparkle(effectCount(44, level), 2f, 5f) + sparkle(effectCount(8, level), 6f, 11f)
     val iceBrush = ShaderBrush(ImageShader(ice, TileMode.Repeated, TileMode.Repeated))
     val glintBrush = ShaderBrush(ImageShader(glint, TileMode.Repeated, TileMode.Repeated))
+    val fineBrush = ShaderBrush(ImageShader(fine, TileMode.Repeated, TileMode.Repeated))
     val iceTint = ColorFilter.tint(Ice, BlendMode.Modulate)
     return { t ->
         edgeGlow(Ice.copy(alpha = 0.18f * s.alpha), band * 1.1f, w, h)
         drawRect(iceBrush, size = Size(w, h), alpha = (0.75f + 0.1f * sin(t * 0.5f)) * s.alpha, colorFilter = iceTint)
-        // Glanzebene wandert langsam schräg (die Textur verschiebt sich, die Fläche bleibt), pulsiert leicht.
+        // Feine Kristalle: dritte Eistextur halb so groß gekachelt.
+        withTransform({ scale(0.5f, 0.5f, Offset.Zero) }) {
+            drawRect(fineBrush, size = Size(2 * w, 2 * h), alpha = 0.38f * s.alpha, colorFilter = iceTint, blendMode = BlendMode.Plus)
+        }
         val dx = (t * 7 * u) % glint.width
         val dy = (t * 4 * u) % glint.height
         translate(dx, dy) {
@@ -379,9 +401,9 @@ private fun frost(w: Float, h: Float, u: Float, band: Float, s: EffectStrength, 
         drawRect(Brush.horizontalGradient(listOf(Color.Transparent, erase), depth * 0.3f, depth), Offset(depth * 0.3f, depth), Size(depth * 0.7f, max(0f, h - 2 * depth)), blendMode = BlendMode.DstOut)
         drawRect(Brush.horizontalGradient(listOf(erase, Color.Transparent), w - depth, w - depth * 0.3f), Offset(w - depth, depth), Size(depth * 0.7f, max(0f, h - 2 * depth)), blendMode = BlendMode.DstOut)
         bumps.forEach { b ->
-            val r = band * (0.35f + 0.45f * fbm(b.seed + t * 0.04f, 2)) * (1f + 0.08f * sin(t * 0.8f + b.seed))
+            val r = band * (0.3f + 0.45f * fbm(b.seed + t * 0.04f, 2)) * (1f + 0.08f * sin(t * 0.8f + b.seed))
             val c = edgePoint(b.edge, b.along, 0f, w, h)
-            drawCircle(Brush.radialGradient(listOf(Ice.copy(alpha = 0.26f * s.alpha), Color.Transparent), c, r), r, c)
+            drawCircle(Brush.radialGradient(listOf(Ice.copy(alpha = 0.24f * s.alpha), Color.Transparent), c, r), r, c)
         }
         val sweep = w + h + 6 * band
         listOf(0f, 0.5f).forEach { off ->
@@ -397,81 +419,81 @@ private fun frost(w: Float, h: Float, u: Float, band: Float, s: EffectStrength, 
         }
         sparkles.forEach { g ->
             val k = max(0f, sin(t * g.rate + g.phase)).pow(8) // kurzes Aufleuchten
-            if (k > 0.02f) sprite(dot, 0, 1, g.at, (4 + 8 * k) * u, (4 + 8 * k) * u, k * s.alpha, null)
+            if (k > 0.02f) sprite(dot, 0, 1, g.at, g.size * (0.5f + 0.5f * k), g.size * (0.5f + 0.5f * k), k * s.alpha * 1.3f, null)
         }
     }
 }
 
+/** Bahnen im Blitz-Sheet (fx_bolt_strip.webp: drei waagerechte Bahnen untereinander, je 512 × 128). */
+private const val BOLT_ROWS = 3
+/** Scheiben je Kachel: der Puls hellt scheibenweise auf (scharfer Kopf, weicher Schweif) ohne Pfade oder Ebenen. */
+private const val BOLT_SLICES = 6
+
 /**
- * Blitze (seit 1.26.0 aus Texturen): Blitzbahnen aus echten Blitz-Sprites (Kenney spark_05/06/07, CC0), aneinandergereiht
- * entlang der Kante, wandern rundherum; mehrere Bahnen zeitversetzt. Jedes Stück zweimal additiv: breit in der Akzentfarbe
- * (Leuchten), schmal fast weiß (Kern). Am Kopf eine Entladung (spark_01..04), nach hinten ausklingend. Bild, Spiegelung,
- * Lage und Helligkeit werden alle 2 bis 4 Bilder neu gewürfelt ([boltStep]), dazwischen bleibt alles zwischengespeichert.
+ * Blitze (seit 1.27.0 neu): Die Blitz-Textur (Kenney spark_05/06/07, CC0) liegt fest und nahtlos rundherum am Rand
+ * (Kacheln je Kante genau eingepasst, Ecken treffen sich auf der Innenlinie), ist aber durchsichtig. Sichtbar wird sie
+ * nur, wo ein Puls ([pulseHead], [pulseAlpha]) gerade drüberläuft: am Kopf schlagartig hell, dahinter weich ausklingend.
+ * Die Textur selbst bewegt sich nicht; sie wackelt nur durch schnelles Wechseln zwischen 4 Varianten derselben Bahn
+ * (gespiegelt/leicht versetzt, 10 Bilder/s). Additiv: breit in der Akzentfarbe (Leuchten) und schmal fast weiß (Kern),
+ * Randschein nur am Kopf. Kacheln werden einmal berechnet; je Bild nur beleuchtete Scheiben gezeichnet.
+ * Stufe: Anzahl der Pulse, Länge des Pulses, Dicke und Leuchten.
  */
-private fun lightning(w: Float, h: Float, band: Float, s: EffectStrength, level: Int, accent: Color, bolts: ImageBitmap, bursts: ImageBitmap, fps: Int, animate: Boolean): DrawScope.(Float) -> Unit {
+private fun lightning(w: Float, h: Float, band: Float, s: EffectStrength, level: Int, accent: Color, strip: ImageBitmap, animate: Boolean): DrawScope.(Float) -> Unit {
     val perimeter = 2 * (w + h)
-    val count = effectCount(2, level) // 2 · 3 · 5
-    val pieces = 4
-    val fade = floatArrayOf(1f, 0.72f, 0.48f, 0.26f) // Kopf → Ende
-    val segLen = band * 2.4f
-    val segW = band * (0.5f + 0.12f * level) // Stufe: dicker
+    val line = band * 0.38f // Tiefe der Bahn vom Rand
+    val thick = band * (0.42f + 0.12f * level) // Stufe: dicker
+    val glow = 1.5f + 0.25f * level // Stufe: breiteres Leuchten
+    val rowH = strip.height / BOLT_ROWS
     val glowTint = ColorFilter.tint(accent, BlendMode.Modulate)
-    val coreTint = ColorFilter.tint(lerp(accent, Color.White, 0.8f), BlendMode.Modulate)
-    class Piece(var center: Offset = Offset.Zero, var angle: Float = 0f, var frame: Int = 0, var flip: Boolean = false, var len: Float = 0f)
-    class Bahn(val speed: Float, val offset: Float) {
-        val parts = List(pieces) { Piece() }
-        var head = Offset.Zero
-        var burst = 0
-        var burstAngle = 0f
-        var bright = 1f
-        var strike = false
-    }
-    val bahnen = List(count) { i -> Bahn(perimeter / (6f + (i % 3) * 1.5f), i.toFloat() / count * perimeter) }
-    var cached = Long.MIN_VALUE
-    fun rebuild(t: Float, step: Long) {
-        bahnen.forEachIndexed { i, b ->
-            val r = Random(step * 131 + i)
-            b.bright = 0.7f + 0.3f * r.nextFloat()
-            b.strike = r.nextFloat() < 0.12f
-            val head = (t * b.speed + b.offset) % perimeter
-            b.parts.forEachIndexed { j, p ->
-                val arc = head - (j + 0.5f) * segLen * 0.85f
-                val (edge, along) = borderAt(arc, w, h)
-                p.center = edgePoint(edge, along, band * (0.32f + (r.nextFloat() - 0.5f) * 0.18f), w, h)
-                p.angle = (edge * 90f + 90f) + (r.nextFloat() - 0.5f) * 10f // Sprite steht senkrecht → entlang der Kante drehen
-                p.frame = r.nextInt(BOLT_FRAMES)
-                p.flip = r.nextBoolean()
-                p.len = segLen * (0.85f + 0.3f * r.nextFloat())
+    val coreTint = ColorFilter.tint(lerp(accent, Color.White, 0.85f), BlendMode.Modulate)
+    class Slice(val center: Offset, val angle: Float, val len: Float, val row: Int, val srcX: Int, val srcW: Int, val arc: Float)
+    val rnd = Random(53)
+    val slices = (0..3).flatMap { e ->
+        val inner = edgeLength(e, w, h) - 2 * line // von Ecke zu Ecke auf der Innenlinie
+        val tiles = max(1, (inner / (band * 1.8f)).roundToInt())
+        val tileLen = inner / tiles
+        (0 until tiles).flatMap { i ->
+            val row = rnd.nextInt(BOLT_ROWS)
+            List(BOLT_SLICES) { k ->
+                val along = line + i * tileLen + (k + 0.5f) * tileLen / BOLT_SLICES
+                val x0 = strip.width * k / BOLT_SLICES
+                Slice(edgePoint(e, along, line, w, h), e * 90f, tileLen / BOLT_SLICES + 1f, row, x0, strip.width * (k + 1) / BOLT_SLICES - x0, edgeStart(e, w, h) + along)
             }
-            val (edge, along) = borderAt(head, w, h)
-            b.head = edgePoint(edge, along, band * 0.32f, w, h)
-            b.burst = r.nextInt(BURST_FRAMES)
-            b.burstAngle = r.nextFloat() * 360f
         }
     }
+    val pulses = boltPulses(level)
+    val trail = boltTrail(level) * perimeter
+    val heads = FloatArray(pulses)
     return { t ->
-        val step = boltStep(if (animate) floor(t * fps).toLong() else 0L)
-        if (step != cached) {
-            rebuild(t, step)
-            cached = step
+        for (i in 0 until pulses) heads[i] = pulseHead(t, i, pulses, perimeter)
+        val variant = if (animate) Math.floorMod((t * 10f).toInt(), 4) else 0 // Wackelbild 10/s
+        val flip = if (variant % 2 == 1) -1f else 1f
+        val shift = (if (variant >= 2) 1f else -1f) * thick * 0.05f
+        // Sanfter Randschein nur direkt am Kopf.
+        heads.forEach { head ->
+            val (edge, along) = borderAt(head, w, h)
+            val c = edgePoint(edge, along, line, w, h)
+            val r = band * (1.1f + 0.3f * level)
+            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.32f * s.alpha), Color.Transparent), c, r), r, c, blendMode = BlendMode.Plus)
         }
-        if (bahnen.any { it.strike }) edgeGlow(accent.copy(alpha = 0.25f * s.alpha), band * 1.3f, w, h, BlendMode.Plus)
-        bahnen.forEach { b ->
-            val flash = if (b.strike) 1.5f else 1f
-            b.parts.forEachIndexed { j, p ->
-                val a = b.bright * fade[j] * flash * s.alpha
-                withTransform({
-                    rotate(p.angle, p.center)
-                    if (p.flip) scale(-1f, 1f, p.center)
-                }) {
-                    sprite(bolts, p.frame, BOLT_FRAMES, p.center, segW * 1.9f, p.len, 0.7f * a, glowTint)
-                    sprite(bolts, p.frame, BOLT_FRAMES, p.center, segW, p.len, 0.95f * a, coreTint)
+        slices.forEach { sl ->
+            var a = 0f
+            for (head in heads) a = max(a, pulseAlpha(sl.arc, head, trail, perimeter))
+            if (a < 0.004f) return@forEach // durchsichtig: nichts zeichnen
+            a *= s.alpha
+            withTransform({
+                rotate(sl.angle, sl.center)
+                scale(1f, flip, sl.center)
+            }) {
+                val src = IntOffset(sl.srcX, sl.row * rowH)
+                val srcSize = IntSize(sl.srcW, rowH)
+                val len = sl.len.roundToInt().coerceAtLeast(1)
+                fun pass(height: Float, alpha: Float, tint: ColorFilter) {
+                    val hh = height.roundToInt().coerceAtLeast(1)
+                    drawImage(strip, src, srcSize, IntOffset((sl.center.x - len / 2f).roundToInt(), (sl.center.y + shift - hh / 2f).roundToInt()), IntSize(len, hh), alpha = alpha.coerceIn(0f, 1f), colorFilter = tint, blendMode = BlendMode.Plus)
                 }
-            }
-            rotate(b.burstAngle, b.head) {
-                val size = band * (1.4f + 0.25f * level)
-                sprite(bursts, b.burst, BURST_FRAMES, b.head, size * 1.4f, size * 1.4f, 0.6f * b.bright * flash * s.alpha, glowTint)
-                sprite(bursts, b.burst, BURST_FRAMES, b.head, size, size, 0.9f * b.bright * flash * s.alpha, coreTint)
+                pass(thick * glow, 0.75f * a, glowTint)
+                pass(thick, a, coreTint)
             }
         }
     }
@@ -479,14 +501,29 @@ private fun lightning(w: Float, h: Float, band: Float, s: EffectStrength, level:
 
 /**
  * Glitch: ruhige Bildzeilen am Rand plus wiederkehrende Störungen (je Stufe öfter und länger) mit Farbversatz rot/cyan,
- * verschobenen Zeilen und Randversatz. Nur im oberen und unteren Teil und an den Seiten, die Mitte bleibt ruhig.
+ * verschobenen Zeilen und Randversatz; seit 1.27.0 zusätzlich viele kleine Störstreifen und kurze Mini-Störungen
+ * zwischen den großen. Nur im oberen und unteren Teil und an den Seiten, die Mitte bleibt ruhig.
  */
 private fun glitch(w: Float, h: Float, u: Float, band: Float, s: EffectStrength, level: Int, animate: Boolean): DrawScope.(Float) -> Unit {
     val period = 2.6f - 0.4f * (level - 1)
     val burst = 0.35f + 0.1f * (level - 1)
     val bars = effectCount(5, level)
+    val small = effectCount(14, level)
     val lineGap = 3 * u
     val scan = Color.White.copy(alpha = 0.06f * s.alpha)
+    val zone = h * 0.24f
+    fun DrawScope.tinyStripes(r: Random, count: Int, a: Float) = repeat(count) {
+        val side = r.nextInt(3) // oben, unten, Seite
+        val sw = (8 + r.nextFloat() * 60) * u
+        val sh = (1 + r.nextFloat() * 2.5f) * u
+        val (x, y) = when (side) {
+            0 -> r.nextFloat() * w to r.nextFloat() * zone
+            1 -> r.nextFloat() * w to h - r.nextFloat() * zone
+            else -> (if (r.nextBoolean()) r.nextFloat() * band else w - r.nextFloat() * band - sw) to r.nextFloat() * h
+        }
+        val c = when (r.nextInt(3)) { 0 -> GlitchRed; 1 -> GlitchCyan; else -> Color.White }
+        drawRect(c.copy(alpha = 0.5f * a), Offset(x, y), Size(sw, sh))
+    }
     return { tAnim ->
         val t = if (animate) tAnim else burst / 2 // Standbild mitten in einer Störung
         var y = 0f
@@ -504,7 +541,6 @@ private fun glitch(w: Float, h: Float, u: Float, band: Float, s: EffectStrength,
             drawRect(GlitchCyan.copy(alpha = 0.28f * a), Offset(w - band * 0.25f, 0f), Size(band * 0.25f, h))
             repeat(bars) {
                 val top = r.nextBoolean()
-                val zone = h * 0.24f
                 val yy = if (top) r.nextFloat() * zone else h - zone + r.nextFloat() * zone
                 val sh = (3 + r.nextFloat() * 12) * u
                 val x = r.nextFloat() * w * 0.5f - w * 0.1f
@@ -520,6 +556,11 @@ private fun glitch(w: Float, h: Float, u: Float, band: Float, s: EffectStrength,
                 val yy = r.nextFloat() * h
                 drawRect((if (left) GlitchCyan else GlitchRed).copy(alpha = 0.4f * a), Offset(x, yy), Size((2 + r.nextFloat() * 5) * u, h * (0.05f + r.nextFloat() * 0.12f)))
             }
+            tinyStripes(r, small, a)
+        } else {
+            // Mini-Störung: etwa alle 0,7 s für 80 ms ein paar feine Streifen.
+            val m = floor(t / 0.7f)
+            if (t - m * 0.7f < 0.08f) tinyStripes(Random(m.toInt() * 17 + 5), 2 + level, s.alpha * 0.7f)
         }
     }
 }

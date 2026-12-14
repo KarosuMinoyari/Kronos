@@ -3,6 +3,7 @@ package de.oscar.tagesplan.logic
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -73,23 +74,75 @@ fun upgradePrice(level: Int): Int? = EFFECT_UPGRADE_PRICES.getOrNull(level.coerc
  */
 data class EffectStrength(val alpha: Float, val depth: Float, val count: Float)
 
+// Seit 1.27.0 Rahmentiefe 30 % größer (0,09/0,13/0,17 → ×1,3), gedeckelt durch EFFECT_MAX_DEPTH und EFFECT_MAX_REACH.
 val EFFECT_STRENGTHS = listOf(
-    EffectStrength(alpha = 0.6f, depth = 0.09f, count = 1f),
-    EffectStrength(alpha = 0.8f, depth = 0.13f, count = 1.6f),
-    EffectStrength(alpha = 1f, depth = 0.17f, count = 2.3f),
+    EffectStrength(alpha = 0.6f, depth = 0.117f, count = 1f),
+    EffectStrength(alpha = 0.8f, depth = 0.169f, count = 1.6f),
+    EffectStrength(alpha = 1f, depth = 0.221f, count = 2.3f),
 )
 
-/** Höchstens so tief (Anteil der kürzeren Seite) reicht ein Effekt vom Rand hinein; die Mitte bleibt frei. */
-const val EFFECT_MAX_DEPTH = 0.2f
+/** Höchstens so tief (Anteil der kürzeren Seite) reicht der Randstreifen eines Effekts; die Mitte bleibt frei. */
+const val EFFECT_MAX_DEPTH = 0.25f
+/** Obergrenze für jeden Effekt einschließlich Wellen und Flammen (Anteil der kürzeren Seite je Rand). */
+const val EFFECT_MAX_REACH = 0.28f
 /** Wellen und Flammen (rundherum) reichen etwas weiter hinein als der Randstreifen der anderen Effekte. */
 const val FLAME_HEIGHT_FACTOR = 1.25f
+/**
+ * Deckkraft von Wellen, Flammen, Frost und Glitch seit 1.27.0 um ein Drittel gesenkt, damit Leiste und Text lesbar
+ * bleiben (Stufen steigern weiter, auf niedrigerem Niveau). Blitze sind fast überall durchsichtig und bleiben voll.
+ */
+const val EFFECT_SOFT_ALPHA = 0.67f
 
 fun effectStrength(level: Int) = EFFECT_STRENGTHS[level.coerceIn(1, EFFECT_MAX_LEVEL) - 1]
 
-/** Randstreifen in px für eine Karte von [w] × [h]: folgt der kürzeren Seite, sieht gedreht gleich aus. */
-fun effectBand(level: Int, w: Float, h: Float) = min(w, h) * effectStrength(level).depth
+/** Deckkraft-Faktor eines Effekts auf [level] (zentral: Stufe × Dämpfung je Effekt). */
+fun effectAlpha(effect: LockEffect, level: Int) = effectStrength(level).alpha * if (effect == LockEffect.Lightning) 1f else EFFECT_SOFT_ALPHA
 
-fun flameHeight(level: Int, w: Float, h: Float) = effectBand(level, w, h) * FLAME_HEIGHT_FACTOR
+/** Randstreifen in px für eine Karte von [w] × [h]: folgt der kürzeren Seite, sieht gedreht gleich aus. */
+fun effectBand(level: Int, w: Float, h: Float) = min(w, h) * min(effectStrength(level).depth, EFFECT_MAX_DEPTH)
+
+fun flameHeight(level: Int, w: Float, h: Float) = min(effectBand(level, w, h) * FLAME_HEIGHT_FACTOR, min(w, h) * EFFECT_MAX_REACH)
+
+/** Sichtbare Rahmentiefe eines Effekts (Wellen und Flammen höher als der Randstreifen). */
+fun effectDepth(effect: LockEffect, level: Int, w: Float, h: Float) =
+    if (effect == LockEffect.Waves || effect == LockEffect.Flames) flameHeight(level, w, h) else effectBand(level, w, h)
+
+/** Abstand der Sanduhr zur Innenkante des Effektrahmens (dp). */
+const val BAR_EFFECT_GAP = 8f
+
+/**
+ * Abstand der Sanduhr vom Rand ihrer Fläche (alles in dp). Ohne Effekt [base] (alte Lage). Mit Effekt liegt sie ganz
+ * innerhalb des Effektrahmens: Rahmentiefe (gemessen vom Bildschirmrand, Bildschirm [w] × [h]) plus [BAR_EFFECT_GAP],
+ * abzüglich [inset] (Abstand der Fläche zum Bildschirmrand, sichere Fläche); nie näher am Rand als [base].
+ */
+fun barInset(effect: LockEffect?, level: Int, w: Float, h: Float, inset: Float, base: Float): Float =
+    if (effect == null) base else max(base, effectDepth(effect, level, w, h) + BAR_EFFECT_GAP - inset)
+
+/** Anzahl der Blitz-Pulse je Stufe (zeitversetzt rundherum). */
+fun boltPulses(level: Int) = level.coerceIn(1, EFFECT_MAX_LEVEL)
+
+/** Länge des Pulses (abklingender Schweif) als Anteil des Umfangs je Stufe. */
+fun boltTrail(level: Int) = 0.08f + 0.04f * (level.coerceIn(1, EFFECT_MAX_LEVEL) - 1)
+
+/** Dauer einer Runde eines Pulses um die ganze Karte in Sekunden. */
+const val BOLT_LAP_SECONDS = 4.5f
+
+/** Lage des Kopfs von Puls [index] (von [count]) auf dem Umfang [perimeter] zur Zeit [t]: zyklisch, gleichmäßig versetzt. */
+fun pulseHead(t: Float, index: Int, count: Int, perimeter: Float): Float {
+    val lap = t / BOLT_LAP_SECONDS + index.toFloat() / count
+    return (lap - floor(lap)) * perimeter
+}
+
+/**
+ * Sichtbarkeit der Blitz-Textur an Stelle [s] des Umfangs bei Pulskopf [head]: direkt am Kopf schlagartig 1, davor 0,
+ * dahinter weich abklingend bis 0 nach [trail]; sonst ganz durchsichtig.
+ */
+fun pulseAlpha(s: Float, head: Float, trail: Float, perimeter: Float): Float {
+    val behind = (((head - s) % perimeter) + perimeter) % perimeter
+    if (behind > trail) return 0f
+    val k = 1f - behind / trail
+    return k * k
+}
 
 /** Anzahl der Elemente auf [level] bei [base] Elementen auf Stufe 1. */
 fun effectCount(base: Int, level: Int) = (base * effectStrength(level).count).roundToInt()
@@ -124,23 +177,6 @@ fun loopNoise(x: Float, period: Float, seed: Int = 0): Float {
     val b = (p - from) / (period - from)
     val s = b * b * (3 - 2 * b)
     return fbm(p, seed) * (1 - s) + fbm(p - period, seed) * s
-}
-
-/**
- * Takt der Blitze: die Form wird alle 2 bis 4 Bilder neu gewürfelt (ruckartiges Zucken). Je 12 Bilder ein Block mit
- * einem von sechs Mustern aus vier Schritten der Länge 2..4; Ergebnis = fortlaufende Schrittnummer zum Bild [frame].
- */
-private val BOLT_PATTERNS = listOf(intArrayOf(3, 3, 3, 3), intArrayOf(2, 3, 3, 4), intArrayOf(4, 2, 3, 3), intArrayOf(2, 2, 4, 4), intArrayOf(3, 4, 2, 3), intArrayOf(4, 4, 2, 2))
-
-fun boltStep(frame: Long): Long {
-    val block = Math.floorDiv(frame, 12L)
-    val pattern = BOLT_PATTERNS[(hash01(block.toInt(), 77) * BOLT_PATTERNS.size).toInt().coerceAtMost(BOLT_PATTERNS.size - 1)]
-    var left = Math.floorMod(frame, 12L).toInt()
-    pattern.forEachIndexed { i, len ->
-        if (left < len) return block * 4 + i
-        left -= len
-    }
-    return block * 4 + pattern.size - 1
 }
 
 /** Flammenzungen je Kante: Stufe 1..3 steigert die Dichte (mehr, enger stehende Zungen). */
