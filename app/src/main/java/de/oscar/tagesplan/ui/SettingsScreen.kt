@@ -1,5 +1,6 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.data.RatingStore
 import de.oscar.tagesplan.R
 import android.Manifest
 import android.content.Intent
@@ -257,6 +258,15 @@ private fun LockCardSection(active: Boolean) {
     val openOverlay = { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) }
     val openAppInfo = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }
 
+    val ratings = remember { RatingStore(context) }
+    var night by remember { mutableStateOf(ratings.nightOn) }
+    SettingRow(
+        label = "Tages-Rating zum Schlafengehen",
+        hint = "Ab der Schlafenszeit zeigt die Karte gedimmt das vorläufige Rating des Tages.",
+        value = if (night) "AN" else "AUS",
+        valueColor = if (night) BlockColors.Green else Ink.Tertiary,
+        modifier = Modifier.toggleable(night, role = Role.Switch) { on -> night = on; ratings.nightOn = on },
+    )
     SettingRow(
         label = "Sperrbildschirm-Karte",
         hint = "Erscheint, wenn der Bildschirm ausgeht. Zur Seite wischen schließt sie.",

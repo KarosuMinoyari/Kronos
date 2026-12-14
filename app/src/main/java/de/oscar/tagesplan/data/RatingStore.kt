@@ -4,6 +4,7 @@ import android.content.Context
 import de.oscar.tagesplan.logic.DayInput
 import de.oscar.tagesplan.logic.DayRating
 import de.oscar.tagesplan.logic.Streak
+import de.oscar.tagesplan.logic.WeekPlan
 import de.oscar.tagesplan.logic.after
 import de.oscar.tagesplan.logic.blockQuest
 import de.oscar.tagesplan.logic.daysToRate
@@ -63,6 +64,34 @@ class RatingStore(private val context: Context) {
         return last?.let { mapOf(it.day to it.rating.total) + days } ?: days
     }
 
+    /** Rating von [day] nach dem jetzigen Stand (auch vorläufig für den laufenden Tag). */
+    fun rate(
+        day: LocalDate,
+        history: Map<LocalDate, Set<String>> = QuestStore(context).history(),
+        plans: PlanStore = PlanStore(context),
+        base: List<PlanBlock> = plans.load(),
+        week: WeekPlan? = plans.week(),
+    ): DayRating {
+        val done = history[day].orEmpty()
+        // shortcut: nimmt den heutigen Tages- und Wochenplan auch für vergangene Tage; wurde der Plan seitdem geändert, zählt der neue.
+        val checkable = week.planFor(base, day.dayOfWeek, plans.eveningChoice(day)).filter { it.points > 0 && !isAutoScored(it) }
+        val morning = morning(day)
+        return rateDay(
+            DayInput(
+                minutesLate = morning?.first,
+                sleepScreenMinutes = morning?.second,
+                blocksTotal = checkable.size,
+                blocksDone = checkable.count { blockQuest(it).id in done },
+                questsDone = ExtraQuests.count { it.id in done },
+            ),
+        )
+    }
+
+    /** Tages-Rating zum Schlafengehen auf der Karte (Optionen → Sperrbildschirm), Standard an. */
+    var nightOn: Boolean
+        get() = prefs.getBoolean("nightOn", true)
+        set(v) = prefs.edit().putBoolean("nightOn", v).apply()
+
     /** Alle noch offenen Tage bis gestern bewerten (rückwirkend, auch wenn die App erst am nächsten Morgen geöffnet wird). */
     fun catchUp(today: LocalDate = LocalDate.now()) {
         var streak = streak
@@ -75,19 +104,7 @@ class RatingStore(private val context: Context) {
         var lastRated: RatedDay? = null
         val totals = mutableMapOf<LocalDate, Int>()
         days.forEach { day ->
-            val done = history[day].orEmpty()
-            // shortcut: nimmt den heutigen Tages- und Wochenplan auch für vergangene Tage; wurde der Plan seitdem geändert, zählt der neue.
-            val checkable = week.planFor(base, day.dayOfWeek, plans.eveningChoice(day)).filter { it.points > 0 && !isAutoScored(it) }
-            val morning = morning(day)
-            val rating = rateDay(
-                DayInput(
-                    minutesLate = morning?.first,
-                    sleepScreenMinutes = morning?.second,
-                    blocksTotal = checkable.size,
-                    blocksDone = checkable.count { blockQuest(it).id in done },
-                    questsDone = ExtraQuests.count { it.id in done },
-                ),
-            )
+            val rating = rate(day, history, plans, base, week)
             streak = streak.after(day, rating.total)
             lastRated = RatedDay(day, rating)
             totals[day] = rating.total

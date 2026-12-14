@@ -1,5 +1,8 @@
 package de.oscar.tagesplan.lock
 
+import de.oscar.tagesplan.logic.nightAt
+import de.oscar.tagesplan.ui.NightRating
+import de.oscar.tagesplan.ui.NightPanel
 import de.oscar.tagesplan.ui.MealCheck
 import de.oscar.tagesplan.ui.MealSheet
 import de.oscar.tagesplan.ui.MealUi
@@ -139,8 +142,14 @@ class LockCardActivity : ComponentActivity() {
         setContent {
             TagesplanTheme {
                 Box {
+                val now = rememberNow(shown)
+                // Nachts: vorläufiges Rating des Tages, neu gerechnet je Minute und nach jedem Öffnen.
+                val night = remember(now, meals.version, plan) {
+                    val ratings = RatingStore(this@LockCardActivity)
+                    nightAt(plan, now)?.takeIf { ratings.nightOn }?.let { NightRating(it.day, it.since, ratings.rate(it.day), ratings.streak.count) }
+                }
                 LockCard(
-                    rememberNow(shown), plan, shop.frameItem.id, cardPaint(shop.colorItem.id), motion = shown && shop.motion, fps = shop.fps,
+                    now, plan, shop.frameItem.id, cardPaint(shop.colorItem.id), motion = shown && shop.motion, fps = shop.fps,
                     backgroundId = shop.backgroundItem.id.takeIf { shop.backgroundOn }, backgroundLevel = backgroundLevel, frameLevel = shop.frameLevelOf(shop.frameItem.id), onDismiss = ::finish,
                     effect = effect, effectLevel = effect?.let(shop::effectLevelOf) ?: 1,
                     evening = evening, eveningChoice = eveningChoice,
@@ -149,6 +158,7 @@ class LockCardActivity : ComponentActivity() {
                         loadPlan()
                     },
                     meals = meals,
+                    night = night,
                 )
                 MealSheet(meals)
                 }
@@ -205,6 +215,7 @@ internal fun LockCard(
     eveningChoice: String? = null,
     onEvening: (String) -> Unit = {},
     meals: MealUi? = null,
+    night: NightRating? = null,
     footer: @Composable () -> Unit = { Label("←  Zur Seite wischen  →") },
 ) {
     val status = planStatusAt(now.toLocalTime(), plan)
@@ -293,7 +304,10 @@ internal fun LockCard(
                 Text(countdown(status.remaining), style = Type.Countdown, color = paint.accent)
                 // Abend-Wahl nur vor „ab“; danach zeigt die Karte nur noch die gewählte Variante (steckt im Plan).
                 evening?.takeIf { minuteOf(now.toLocalTime()) < it.fromMin }?.let { EveningChips(it, eveningChoice, onEvening) }
-                meals?.let {
+                if (night != null) {
+                    Spacer(Modifier.height(20.dp))
+                    NightPanel(night)
+                } else meals?.let {
                     Spacer(Modifier.height(20.dp))
                     MealCheck(it, now, plan, motion)
                 }

@@ -180,7 +180,7 @@ private fun DayRatingCard(rated: RatedDay, streak: Int) {
 }
 
 @Composable
-private fun RatingPart(label: String, value: Int, max: Int, prefix: String = "") {
+internal fun RatingPart(label: String, value: Int, max: Int, prefix: String = "") {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = Type.RowHint, color = Ink.Secondary, modifier = Modifier.weight(1f))
         Box(Modifier.width(72.dp).height(2.dp).background(Ink.Track)) {

@@ -37,7 +37,7 @@ import de.oscar.tagesplan.ui.theme.Type
 import java.time.LocalDate
 
 /** Flamme im 24er-Raster. */
-private const val FLAME = "M12 21 C7.5 21 5 18 5 14.5 C5 10.5 8.5 8.5 9 4 C11.5 6 12.8 8.8 12.2 11 C13.6 10.4 14.6 9 14.6 7.4 C17.6 10 19 12.6 19 15 C19 18.5 16.5 21 12 21 Z"
+internal const val FLAME = "M12 21 C7.5 21 5 18 5 14.5 C5 10.5 8.5 8.5 9 4 C11.5 6 12.8 8.8 12.2 11 C13.6 10.4 14.6 9 14.6 7.4 C17.6 10 19 12.6 19 15 C19 18.5 16.5 21 12 21 Z"
 private val WEEKDAYS = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
 /**
@@ -76,7 +76,7 @@ internal fun StreakOverview(ratings: Map<LocalDate, Int>, today: LocalDate) {
 }
 
 @Composable
-private fun FlameMark(d: StreakDay, flame: Path) {
+internal fun FlameMark(d: StreakDay, flame: Path) {
     val text = when {
         d.future -> "${d.day.dayOfMonth}., noch offen"
         d.total == null -> "${d.day.dayOfMonth}., nicht bewertet"
