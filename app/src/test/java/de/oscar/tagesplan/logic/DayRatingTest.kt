@@ -104,9 +104,9 @@ class DayRatingTest {
         assertEquals(100 - EFFECT_RENT_PRICE, quests.points)
         assertEquals(monday.plusDays(3), shop.effectUntil[frost.id])
         assertEquals(LockEffect.Frost.id, shop.effectChoice)
-        assertEquals(LockEffect.Frost, shop.activeEffect(0, monday))
-        assertEquals(LockEffect.Frost, shop.activeEffect(0, monday.plusDays(2)))
-        assertNull(shop.activeEffect(0, monday.plusDays(3))) // abgelaufen
+        assertEquals(LockEffect.Frost, shop.activeEffect(monday))
+        assertEquals(LockEffect.Frost, shop.activeEffect(monday.plusDays(2)))
+        assertNull(shop.activeEffect(monday.plusDays(3))) // abgelaufen
         assertEquals(3, rentDaysLeft(shop.effectUntil[frost.id], monday))
         assertEquals(0, rentDaysLeft(shop.effectUntil[frost.id], monday.plusDays(5)))
     }
@@ -122,28 +122,37 @@ class DayRatingTest {
         assertNull(ShopState().buy(frost, QuestState(points = EFFECT_RENT_PRICE - 1), monday))
     }
 
-    @Test fun streakUnlocksEffectsWhileItLasts() {
-        val shop = ShopState()
-        assertNull(shop.activeEffect(2, monday))
-        assertEquals(LockEffect.Frost, shop.activeEffect(3, monday))
-        assertEquals(LockEffect.Waves, shop.activeEffect(7, monday))
-        assertEquals(LockEffect.Glitch, shop.activeEffect(30, monday))
-        assertEquals(LockEffect.Flames, shop.activeEffect(50, monday))
+    @Test fun streakNoLongerUnlocksEffects() {
+        // Ohne Kauf nie ein Effekt, egal wie lang die Streak ist (seit 1.31.0 nur noch Shop).
+        assertNull(ShopState().activeEffect(monday))
         assertEquals("fx_flames", LockEffect.Waves.id) // alte Flammen-Käufe gehören zu Wellen
-        assertNull(shop.copy(effectChoice = EFFECT_OFF).activeEffect(30, monday))
-        assertEquals(LockEffect.Frost, shop.copy(effectChoice = LockEffect.Frost.id).activeEffect(30, monday))
-        assertNull(shop.copy(effectChoice = LockEffect.Glitch.id).activeEffect(14, monday)) // gewählt, aber nicht frei
+        val until = mapOf(LockEffect.Frost.id to monday.plusDays(3), LockEffect.Glitch.id to monday.plusDays(1))
+        val shop = ShopState(effectUntil = until, effectLevel = mapOf(LockEffect.Frost.id to 3))
+        assertEquals(LockEffect.Glitch, shop.activeEffect(monday)) // Automatisch: letzter laufender
+        assertEquals(LockEffect.Frost, shop.activeEffect(monday.plusDays(1)))
+        assertNull(shop.copy(effectChoice = EFFECT_OFF).activeEffect(monday))
+        assertEquals(LockEffect.Frost, shop.copy(effectChoice = LockEffect.Frost.id).activeEffect(monday))
+        assertNull(shop.copy(effectChoice = LockEffect.Flames.id).activeEffect(monday)) // gewählt, aber nicht gekauft
+        assertEquals(3, shop.effectLevelOf(LockEffect.Frost)) // gekaufte Stufen bleiben
+    }
+
+    @Test fun levelLabelsNameLayers() {
+        assertEquals("Stufe 1: eine Schicht", effectLevelLabel(LockEffect.Waves, 1))
+        assertEquals("Stufe 3: drei Schichten", effectLevelLabel(LockEffect.Frost, 3))
+        assertEquals("Stufe 2: zwei Schichten", effectLevelLabel(LockEffect.Flames, 2))
+        assertEquals("Stufe 3: vier Pulse", effectLevelLabel(LockEffect.Lightning, 3))
+        assertEquals("Stufe 2", effectLevelLabel(LockEffect.Glitch, 2))
     }
 
     @Test fun upgradeCostsPointsAndNeedsAvailableEffect() {
-        val shop = ShopState()
-        assertNull(shop.upgrade(LockEffect.Flames, QuestState(points = 1000), streak = 3, today = monday)) // nicht frei
-        val (s2, q2) = shop.upgrade(LockEffect.Frost, QuestState(points = 1000), streak = 3, today = monday)!!
+        val shop = ShopState(effectUntil = mapOf(LockEffect.Frost.id to monday.plusDays(3)))
+        assertNull(shop.upgrade(LockEffect.Flames, QuestState(points = 1000), today = monday)) // nicht frei
+        val (s2, q2) = shop.upgrade(LockEffect.Frost, QuestState(points = 1000), today = monday)!!
         assertEquals(2, s2.effectLevelOf(LockEffect.Frost))
         assertEquals(1000 - EFFECT_UPGRADE_PRICES[0], q2.points)
-        val (s3, _) = s2.upgrade(LockEffect.Frost, q2, streak = 3, today = monday)!!
+        val (s3, _) = s2.upgrade(LockEffect.Frost, q2, today = monday)!!
         assertEquals(EFFECT_MAX_LEVEL, s3.effectLevelOf(LockEffect.Frost))
-        assertNull(s3.upgrade(LockEffect.Frost, q2, streak = 3, today = monday)) // schon stärkste Stufe
-        assertNull(shop.upgrade(LockEffect.Frost, QuestState(points = 10), streak = 3, today = monday)) // zu wenig Punkte
+        assertNull(s3.upgrade(LockEffect.Frost, q2, today = monday)) // schon stärkste Stufe
+        assertNull(shop.upgrade(LockEffect.Frost, QuestState(points = 10), today = monday)) // zu wenig Punkte
     }
 }

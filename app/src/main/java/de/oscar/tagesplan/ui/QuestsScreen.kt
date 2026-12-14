@@ -118,11 +118,14 @@ fun QuestsScreen(
     morningSummary: String? = null,
     rating: RatedDay? = null,
     streak: Int = 0,
+    ratings: Map<LocalDate, Int> = emptyMap(),
+    today: LocalDate = LocalDate.now(),
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 32.dp)) {
         item {
             Text("Kein Muss. Nur Bonus.", style = Type.Hint, color = Ink.Tertiary)
             rating?.let { DayRatingCard(it, streak) }
+            StreakOverview(ratings, today)
             morningSummary?.let {
                 Spacer(Modifier.height(28.dp))
                 Label("Heute Morgen")

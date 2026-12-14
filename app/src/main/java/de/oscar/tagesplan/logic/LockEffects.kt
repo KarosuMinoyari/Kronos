@@ -9,14 +9,14 @@ import kotlin.math.roundToInt
 
 /**
  * Effekte auf der Sperrbildschirm-Karte. [id] nie ändern (gespeichert, gleich der Shop-ID).
- * [unlockStreak]: ab so vielen Tagen Streak ist der Effekt frei, solange die Streak hält.
+ * Seit 1.31.0 schaltet die Streak keine Effekte mehr frei: es gibt sie nur noch im Shop gegen Punkte ([EFFECT_RENT_DAYS] Tage).
  */
-enum class LockEffect(val id: String, val title: String, val unlockStreak: Int) {
-    Frost("fx_frost", "Frost", 3),
-    Waves("fx_flames", "Wellen", 7), // hieß bis 1.24 „Flammen“; ID bleibt, damit Käufe und Freischaltungen gelten
-    Lightning("fx_lightning", "Blitze", 14),
-    Glitch("fx_glitch", "Glitch", 30),
-    Flames("fx_fire", "Flammen", 50); // seit 1.25.0, Flammenrand aus Textur
+enum class LockEffect(val id: String, val title: String) {
+    Frost("fx_frost", "Frost"),
+    Waves("fx_flames", "Wellen"), // hieß bis 1.24 „Flammen“; ID bleibt, damit Käufe und Stufen gelten
+    Lightning("fx_lightning", "Blitze"),
+    Glitch("fx_glitch", "Glitch"),
+    Flames("fx_fire", "Flammen"); // seit 1.25.0, Flammenrand aus Textur
 
     companion object {
         fun of(id: String?) = entries.firstOrNull { it.id == id }
@@ -46,24 +46,34 @@ fun rentDaysLeft(until: LocalDate?, today: LocalDate): Long = if (until == null)
 fun rentUntilAfterPurchase(until: LocalDate?, today: LocalDate): LocalDate =
     (if (rentActive(until, today)) until!! else today).plusDays(EFFECT_RENT_DAYS)
 
-fun unlockedByStreak(effect: LockEffect, streak: Int) = streak >= effect.unlockStreak
-
-/** Verfügbar heute: durch die Streak freigeschaltet oder gekauft und nicht abgelaufen. */
-fun effectAvailable(effect: LockEffect, streak: Int, until: LocalDate?, today: LocalDate) =
-    unlockedByStreak(effect, streak) || rentActive(until, today)
-
 /**
- * Der Effekt, der auf der Karte läuft: bei [EFFECT_AUTO] der stärkste verfügbare (höchste Streak-Stufe), bei
- * [EFFECT_OFF] keiner, sonst der gewählte, falls verfügbar. Nicht (mehr) verfügbar = kein Effekt.
+ * Der Effekt, der auf der Karte läuft: bei [EFFECT_AUTO] der letzte gekaufte und noch laufende (Reihenfolge der
+ * Liste), bei [EFFECT_OFF] keiner, sonst der gewählte, falls gekauft und nicht abgelaufen.
  */
-fun activeEffect(choice: String, streak: Int, rentUntil: Map<String, LocalDate>, today: LocalDate): LockEffect? {
-    fun available(e: LockEffect) = effectAvailable(e, streak, rentUntil[e.id], today)
+fun activeEffect(choice: String, rentUntil: Map<String, LocalDate>, today: LocalDate): LockEffect? {
+    fun available(e: LockEffect) = rentActive(rentUntil[e.id], today)
     return when (choice) {
         EFFECT_OFF -> null
         EFFECT_AUTO -> LockEffect.entries.lastOrNull(::available)
         else -> LockEffect.of(choice)?.takeIf(::available)
     }
 }
+
+private val COUNT_WORDS = listOf("null", "eine", "zwei", "drei", "vier", "fünf")
+private fun countWord(n: Int) = COUNT_WORDS.getOrElse(n) { "$n" }
+
+/** Beschriftung einer Stufe: „Stufe 3: drei Schichten“ (Blitze: Pulse, Glitch nur die Stufe). */
+fun effectLevelLabel(effect: LockEffect, level: Int): String {
+    val l = level.coerceIn(1, EFFECT_MAX_LEVEL)
+    return when (effect) {
+        LockEffect.Lightning -> "Stufe $l: ${countWord(boltPulses(l))} Pulse"
+        LockEffect.Glitch -> "Stufe $l"
+        else -> effectLayers(effect, l).size.let { "Stufe $l: ${countWord(it)} ${if (it == 1) "Schicht" else "Schichten"}" }
+    }
+}
+
+/** „Stufe 2: zwei Schichten“ für Hintergründe. */
+fun layerLabel(level: Int, layers: Int) = "Stufe $level: ${countWord(layers)} ${if (layers == 1) "Schicht" else "Schichten"}"
 
 /** Preis für das nächste Upgrade von [level], oder null, wenn schon die stärkste Stufe. */
 fun upgradePrice(level: Int): Int? = EFFECT_UPGRADE_PRICES.getOrNull(level.coerceAtLeast(1) - 1)

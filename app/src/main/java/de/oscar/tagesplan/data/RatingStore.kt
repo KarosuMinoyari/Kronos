@@ -12,6 +12,9 @@ import de.oscar.tagesplan.logic.planFor
 import de.oscar.tagesplan.logic.rateDay
 import java.time.LocalDate
 
+/** So lange bleiben Morgen-Werte und Tagespunkte gespeichert (reicht für den 30-Tage-Graphen). */
+const val RATING_HISTORY_DAYS = 40L
+
 /** Ein bewerteter Tag mit Aufschlüsselung. */
 data class RatedDay(val day: LocalDate, val rating: DayRating)
 
@@ -47,6 +50,19 @@ class RatingStore(private val context: Context) {
             return RatedDay(day, DayRating(n[0], n[1], n[2], n[3] == 1))
         }
 
+    /**
+     * Verlauf der Tagespunkte (seit 1.31.0 je bewertetem Tag gespeichert, [RATING_HISTORY_DAYS] Tage). Der vorher schon
+     * gespeicherte letzte Tag zählt mit, ältere Tage vor 1.31.0 kennt die App nicht.
+     */
+    fun history(): Map<LocalDate, Int> {
+        val days = prefs.all.mapNotNull { (k, v) ->
+            if (!k.startsWith("d:")) return@mapNotNull null
+            val day = runCatching { LocalDate.parse(k.drop(2)) }.getOrNull() ?: return@mapNotNull null
+            (v as? Int)?.let { day to it }
+        }.toMap()
+        return last?.let { mapOf(it.day to it.rating.total) + days } ?: days
+    }
+
     /** Alle noch offenen Tage bis gestern bewerten (rückwirkend, auch wenn die App erst am nächsten Morgen geöffnet wird). */
     fun catchUp(today: LocalDate = LocalDate.now()) {
         var streak = streak
@@ -57,6 +73,7 @@ class RatingStore(private val context: Context) {
         val base = plans.load()
         val week = plans.week()
         var lastRated: RatedDay? = null
+        val totals = mutableMapOf<LocalDate, Int>()
         days.forEach { day ->
             val done = history[day].orEmpty()
             // shortcut: nimmt den heutigen Tages- und Wochenplan auch für vergangene Tage; wurde der Plan seitdem geändert, zählt der neue.
@@ -73,6 +90,7 @@ class RatingStore(private val context: Context) {
             )
             streak = streak.after(day, rating.total)
             lastRated = RatedDay(day, rating)
+            totals[day] = rating.total
         }
         val edit = prefs.edit()
             .putInt("streak", streak.count)
@@ -82,8 +100,9 @@ class RatingStore(private val context: Context) {
             edit.putString("lastDay", r.day.toString())
                 .putString("lastParts", listOf(r.rating.rhythm, r.rating.blocks, r.rating.bonus, if (r.rating.rhythmMeasured) 1 else 0).joinToString(","))
         }
-        // Alte Morgen-Werte aufräumen.
-        prefs.all.keys.filter { it.startsWith("m:") && runCatching { LocalDate.parse(it.drop(2)) }.getOrNull()?.isBefore(today.minusDays(40)) == true }
+        totals.forEach { (day, total) -> edit.putInt("d:$day", total) }
+        // Alte Morgen-Werte und Tagespunkte aufräumen.
+        prefs.all.keys.filter { (it.startsWith("m:") || it.startsWith("d:")) && runCatching { LocalDate.parse(it.drop(2)) }.getOrNull()?.isBefore(today.minusDays(RATING_HISTORY_DAYS)) == true }
             .forEach { edit.remove(it) }
         edit.apply()
     }

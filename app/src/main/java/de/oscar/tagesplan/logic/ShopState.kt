@@ -47,15 +47,15 @@ data class ShopState(
 
     fun effectLevelOf(effect: LockEffect) = (effectLevel[effect.id] ?: 1).coerceIn(1, EFFECT_MAX_LEVEL)
 
-    /** Upgrade auf die nächste Stufe (bleibt dauerhaft). Nur für einen heute verfügbaren Effekt und mit genug Punkten, sonst null. */
-    fun upgrade(effect: LockEffect, quests: QuestState, streak: Int, today: LocalDate): Pair<ShopState, QuestState>? {
+    /** Upgrade auf die nächste Stufe (bleibt dauerhaft). Nur für einen heute gekauften (laufenden) Effekt und mit genug Punkten, sonst null. */
+    fun upgrade(effect: LockEffect, quests: QuestState, today: LocalDate): Pair<ShopState, QuestState>? {
         val price = upgradePrice(effectLevelOf(effect)) ?: return null
-        if (!effectAvailable(effect, streak, effectUntil[effect.id], today) || quests.points < price) return null
+        if (!rentActive(effectUntil[effect.id], today) || quests.points < price) return null
         return copy(effectLevel = effectLevel + (effect.id to effectLevelOf(effect) + 1)) to quests.copy(points = quests.points - price)
     }
 
     /** Effekt, der heute auf der Karte läuft, oder null. */
-    fun activeEffect(streak: Int, today: LocalDate): LockEffect? = activeEffect(effectChoice, streak, effectUntil, today)
+    fun activeEffect(today: LocalDate): LockEffect? = activeEffect(effectChoice, effectUntil, today)
 
     /** Nur Gekauftes lässt sich wählen (Rahmen oder Farbe); sonst bleibt alles, wie es ist. */
     fun select(item: ShopItem): ShopState = when {

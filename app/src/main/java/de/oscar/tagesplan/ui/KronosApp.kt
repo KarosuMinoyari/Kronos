@@ -56,6 +56,7 @@ import de.oscar.tagesplan.data.ViewStore
 import de.oscar.tagesplan.lock.LockCard
 import de.oscar.tagesplan.lock.LockCardService
 import de.oscar.tagesplan.logic.QuestSort
+import de.oscar.tagesplan.logic.backgroundLevel
 import de.oscar.tagesplan.logic.QuestState
 import de.oscar.tagesplan.logic.blockQuest
 import de.oscar.tagesplan.logic.completeTodo
@@ -142,11 +143,13 @@ fun KronosApp(
     val ratingStore = remember { RatingStore(context) }
     var streak by remember { mutableStateOf(ratingStore.streak) }
     var lastRating by remember { mutableStateOf(ratingStore.last) }
+    var ratingHistory by remember { mutableStateOf(ratingStore.history()) }
     LaunchedEffect(active, now.toLocalDate()) {
         if (!active) return@LaunchedEffect
         ratingStore.catchUp(now.toLocalDate())
         streak = ratingStore.streak
         lastRating = ratingStore.last
+        ratingHistory = ratingStore.history()
     }
     var updateHidden by rememberSaveable { mutableStateOf(false) }
     // Eine Stelle für alle Planänderungen (Baukasten, Editor in Optionen): speichern, Karte und Benachrichtigung sofort neu. null = Standard.
@@ -210,7 +213,7 @@ fun KronosApp(
                             points = quests.points,
                             streak = streak.count,
                             onUpgradeEffect = { effect ->
-                                shop.upgrade(effect, quests, streak.count, LocalDateTime.now().toLocalDate())?.let { (s, q) ->
+                                shop.upgrade(effect, quests, LocalDateTime.now().toLocalDate())?.let { (s, q) ->
                                     shop = s
                                     quests = q
                                     shopStore.save(s)
@@ -239,6 +242,7 @@ fun KronosApp(
                             doneToday = doneToday,
                             onToggleBlock = { block -> toggleQuest(blockQuest(block)) },
                             backgroundId = shop.backgroundItem.id.takeIf { shop.backgroundOn },
+                            backgroundLevel = backgroundLevel(streak.count),
                             animate = active && shop.motion,
                             fps = shop.fps,
                             cookHint = cookHint,
@@ -259,6 +263,8 @@ fun KronosApp(
                             morningSummary = AlarmStore(context).let { s -> s.summary.takeIf { s.scoredOn == now.toLocalDate() } },
                             rating = lastRating,
                             streak = streak.count,
+                            ratings = ratingHistory,
+                            today = now.toLocalDate(),
                         )
                         Tab.Kueche -> KitchenScreen(now.toLocalDate(), onChange = { kitchenVersion++ }) {
                             todoSection(
@@ -278,7 +284,7 @@ fun KronosApp(
                                 onSort = { todoUi.sort = it; view.todoSort = it },
                             )
                         }
-                        Tab.Shop -> ShopScreen(quests.points, shop, onPreview = { preview = it }) { item ->
+                        Tab.Shop -> ShopScreen(quests.points, shop, streak.count, onPreview = { preview = it }) { item ->
                             shop.buy(item, quests)?.let { (s, q) ->
                                 shop = s
                                 quests = q
@@ -306,9 +312,9 @@ fun KronosApp(
                     val frameId = if (item.category == ShopCategory.Frame) item.id else shop.frameItem.id
                     val paint = cardPaint(if (item.category == ShopCategory.Color) item.id else shop.colorItem.id)
                     val backgroundId = if (item.category == ShopCategory.Background) item.id else shop.backgroundItem.id.takeIf { shop.backgroundOn }
-                    val effect = LockEffect.of(item.id) ?: shop.activeEffect(streak.count, now.toLocalDate())
+                    val effect = LockEffect.of(item.id) ?: shop.activeEffect(now.toLocalDate())
                     LockCard(
-                        now, dayPlan, frameId, paint, motion = active, fps = shop.fps, backgroundId = backgroundId, onDismiss = close,
+                        now, dayPlan, frameId, paint, motion = active, fps = shop.fps, backgroundId = backgroundId, backgroundLevel = backgroundLevel(streak.count), onDismiss = close,
                         effect = effect, effectLevel = effect?.let(shop::effectLevelOf) ?: 1,
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

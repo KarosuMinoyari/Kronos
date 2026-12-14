@@ -76,6 +76,7 @@ fun StartScreen(
     doneToday: Set<String> = emptySet(),
     onToggleBlock: (PlanBlock) -> Unit = {},
     backgroundId: String? = null,
+    backgroundLevel: Int = 1,
     animate: Boolean = false,
     fps: Int = DefaultFps,
     cookHint: String? = null,
@@ -93,7 +94,7 @@ fun StartScreen(
         Modifier
             .fillMaxSize()
             .blockTransition(block, block.title, swapSeed, animate && freshSwitch(block.start, now), fps, block.color)
-            .backdrop(backgroundId, color, animate, fps),
+            .backdrop(backgroundId, color, animate, fps, level = backgroundLevel),
     ) {
         // Sanduhr am linken Rand über die ganze Höhe.
         DrainingBar(1f - status.progress, color, Modifier.padding(start = 10.dp, top = 24.dp, bottom = 24.dp).fillMaxHeight())

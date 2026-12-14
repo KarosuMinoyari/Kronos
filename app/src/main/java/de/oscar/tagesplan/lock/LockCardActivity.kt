@@ -107,6 +107,7 @@ class LockCardActivity : ComponentActivity() {
     private var plan by mutableStateOf(DefaultPlan)
     private var shop by mutableStateOf(ShopState())
     private var effect by mutableStateOf<LockEffect?>(null)
+    private var backgroundLevel by mutableStateOf(1)
     private var evening by mutableStateOf<Evening?>(null)
     private var eveningChoice by mutableStateOf<String?>(null)
 
@@ -133,7 +134,7 @@ class LockCardActivity : ComponentActivity() {
             TagesplanTheme {
                 LockCard(
                     rememberNow(shown), plan, shop.frameItem.id, cardPaint(shop.colorItem.id), motion = shown && shop.motion, fps = shop.fps,
-                    backgroundId = shop.backgroundItem.id.takeIf { shop.backgroundOn }, onDismiss = ::finish,
+                    backgroundId = shop.backgroundItem.id.takeIf { shop.backgroundOn }, backgroundLevel = backgroundLevel, onDismiss = ::finish,
                     effect = effect, effectLevel = effect?.let(shop::effectLevelOf) ?: 1,
                     evening = evening, eveningChoice = eveningChoice,
                     onEvening = { name ->
@@ -149,9 +150,10 @@ class LockCardActivity : ComponentActivity() {
         super.onStart()
         loadPlan()
         shop = ShopStore(this).load()
-        // Vortag(e) bewerten, falls die App seitdem nicht offen war; danach gilt der Effekt der aktuellen Streak.
+        // Vortag(e) bewerten, falls die App seitdem nicht offen war; die Stufe des Hintergrunds folgt der aktuellen Streak.
         val ratings = RatingStore(this).apply { catchUp() }
-        effect = shop.activeEffect(ratings.streak.count, LocalDate.now())
+        effect = shop.activeEffect(LocalDate.now())
+        backgroundLevel = de.oscar.tagesplan.logic.backgroundLevel(ratings.streak.count)
         shown = true
     }
 
@@ -183,6 +185,7 @@ internal fun LockCard(
     motion: Boolean,
     fps: Int = DefaultFps,
     backgroundId: String? = null,
+    backgroundLevel: Int = 1,
     effect: LockEffect? = null,
     effectLevel: Int = 1,
     onDismiss: () -> Unit,
@@ -250,7 +253,7 @@ internal fun LockCard(
                 .blockTransition(block, block.title, now.toLocalDate().toEpochDay() * DAY_MINUTES + minuteOf(block.start), swapAnimate, fps, paint.accent)
                 .background(Ink.Background)
                 // Gedimmter Hintergrund über die ganze Fläche, hinter Rahmen und Text.
-                .backdrop(backgroundId, paint.accent, motion, fps)
+                .backdrop(backgroundId, paint.accent, motion, fps, level = backgroundLevel)
                 .safeDrawingPadding()
                 // Gewählter Rahmen in der Rahmenfarbe (fest, nicht die Blockfarbe), knapp innerhalb der sicheren Fläche; Sanduhr liegt innen.
                 .cardFrame(frameId, paint, motion, fps, rebuildKey = block.start),

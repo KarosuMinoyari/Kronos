@@ -35,6 +35,12 @@ import de.oscar.tagesplan.logic.ShopState
 import de.oscar.tagesplan.logic.EFFECT_RENT_DAYS
 import de.oscar.tagesplan.logic.LockEffect
 import de.oscar.tagesplan.logic.rentDaysLeft
+import de.oscar.tagesplan.logic.BG_MAX_LEVEL
+import de.oscar.tagesplan.logic.backgroundLayers
+import de.oscar.tagesplan.logic.backgroundLevel
+import de.oscar.tagesplan.logic.backgroundLevelStreak
+import de.oscar.tagesplan.logic.effectLevelLabel
+import de.oscar.tagesplan.logic.layerLabel
 import java.time.LocalDate
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
@@ -42,7 +48,8 @@ import de.oscar.tagesplan.ui.theme.Type
 
 /** Shop: Punkte gegen Artikel tauschen, nach Kategorie gruppiert. Kauf mit zweitem Tipp bestätigt. */
 @Composable
-fun ShopScreen(points: Int, shop: ShopState, onPreview: (ShopItem) -> Unit, onBuy: (ShopItem) -> Unit) {
+fun ShopScreen(points: Int, shop: ShopState, streak: Int, onPreview: (ShopItem) -> Unit, onBuy: (ShopItem) -> Unit) {
+    val bgLevel = backgroundLevel(streak)
     val myPaint = cardPaint(shop.colorItem.id)
     val myFrame = shop.frameItem.id
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 32.dp)) {
@@ -60,8 +67,9 @@ fun ShopScreen(points: Int, shop: ShopState, onPreview: (ShopItem) -> Unit, onBu
                 val hint = when (category) {
                     ShopCategory.Frame -> "Lange drücken: Vorschau auf der Karte."
                     ShopCategory.Color -> "Lange drücken: Karte mit deinem Rahmen in dieser Farbe."
-                    ShopCategory.Background -> "Lange drücken: Karte mit diesem Hintergrund (bewegt)."
-                    ShopCategory.Effect -> "Kauf gilt $EFFECT_RENT_DAYS Tage und wird gleich aktiv; nochmal kaufen verlängert. Mit Streak gibt es sie gratis. Lange drücken: Vorschau."
+                    ShopCategory.Background -> "Kauf bleibt dauerhaft. Die Stufe folgt deiner Streak: " +
+                        (2..BG_MAX_LEVEL).joinToString(", ") { "Stufe $it ab ${backgroundLevelStreak(it)} Tagen" } + ". Lange drücken: Karte mit diesem Hintergrund (bewegt)."
+                    ShopCategory.Effect -> "Kauf gilt $EFFECT_RENT_DAYS Tage und wird gleich aktiv; nochmal kaufen verlängert. Stärkere Stufen gegen Punkte unter Optionen → Grafik. Lange drücken: Vorschau."
                 }
                 Text(hint, style = Type.RowHint, color = Ink.Tertiary)
                 Spacer(Modifier.height(12.dp))
@@ -73,13 +81,17 @@ fun ShopScreen(points: Int, shop: ShopState, onPreview: (ShopItem) -> Unit, onBu
                 val (frame, paint, kicker) = when (category) {
                     ShopCategory.Frame -> Triple(item.id, if (owned) myPaint else CardPaint(listOf(Ink.Secondary)), "Stufe ${items.indexOf(item) + 1}")
                     ShopCategory.Color -> cardPaint(item.id).let { Triple(myFrame, it, if (it.isGradient) "Verlauf" else "Einfarbig") }
-                    ShopCategory.Background -> Triple(myFrame, myPaint, "Stufe ${items.indexOf(item) + 1}")
-                    ShopCategory.Effect -> Triple(myFrame, myPaint, "Effekt")
+                    ShopCategory.Background -> Triple(myFrame, myPaint, layerLabel(bgLevel, backgroundLayers(bgLevel)))
+                    ShopCategory.Effect -> Triple(myFrame, myPaint, LockEffect.of(item.id)?.let { effectLevelLabel(it, shop.effectLevelOf(it)) } ?: "Effekt")
                 }
                 val background = item.id.takeIf { category == ShopCategory.Background }
                 val daysLeft = rentDaysLeft(shop.effectUntil[item.id], LocalDate.now())
-                val status = if (category == ShopCategory.Effect && daysLeft > 0) "Gekauft: noch $daysLeft ${if (daysLeft == 1L) "Tag" else "Tage"}" else null
-                ShopRow(item, kicker, frame, paint, background, owned, points, status, LockEffect.of(item.id), onPreview = { onPreview(item) }) { onBuy(item) }
+                val status = when {
+                    category == ShopCategory.Effect && daysLeft > 0 -> "Gekauft: noch $daysLeft ${if (daysLeft == 1L) "Tag" else "Tage"}"
+                    category == ShopCategory.Background && bgLevel < BG_MAX_LEVEL -> (item.hint?.let { "$it · " } ?: "") + "Stufe ${bgLevel + 1} ab ${backgroundLevelStreak(bgLevel + 1)} Tagen Streak"
+                    else -> null
+                }
+                ShopRow(item, kicker, frame, paint, background, owned, points, status, LockEffect.of(item.id), bgLevel, onPreview = { onPreview(item) }) { onBuy(item) }
             }
         }
         item {
@@ -100,6 +112,7 @@ private fun ShopRow(
     points: Int,
     status: String?,
     previewEffect: LockEffect?,
+    backgroundLevel: Int,
     onPreview: () -> Unit,
     onBuy: () -> Unit,
 ) {
@@ -119,7 +132,7 @@ private fun ShopRow(
         ) { if (!owned) { if (armed && missing <= 0) onBuy() else armed = !armed } },
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            FramePreview(previewFrame, previewPaint, backgroundId = previewBackground, effect = previewEffect)
+            FramePreview(previewFrame, previewPaint, backgroundId = previewBackground, backgroundLevel = backgroundLevel, effect = previewEffect)
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
                 Label(kicker)
@@ -148,6 +161,7 @@ internal fun FramePreview(
     width: Dp = 38.dp,
     height: Dp = 56.dp,
     backgroundId: String? = null,
+    backgroundLevel: Int = 1,
     effect: LockEffect? = null,
 ) {
     val scale = width / 38.dp * 0.35f
@@ -155,7 +169,7 @@ internal fun FramePreview(
         Modifier
             .size(width = width, height = height)
             .background(Ink.Surface)
-            .backdrop(backgroundId, paint.accent, motion, fps, scale)
+            .backdrop(backgroundId, paint.accent, motion, fps, scale, backgroundLevel)
             .cardFrame(frameId, paint, motion, fps, scale = scale)
             .lockEffect(effect, 2, motion, fps, paint.accent, scale = width / 38.dp * 0.5f),
     )
