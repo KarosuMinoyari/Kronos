@@ -59,6 +59,10 @@ import de.oscar.tagesplan.logic.ShopState
 import de.oscar.tagesplan.ui.ActivityTitle
 import de.oscar.tagesplan.ui.CardPaint
 import de.oscar.tagesplan.ui.backdrop
+import de.oscar.tagesplan.ui.lockEffect
+import de.oscar.tagesplan.logic.LockEffect
+import de.oscar.tagesplan.data.RatingStore
+import java.time.LocalDate
 import de.oscar.tagesplan.ui.cardFrame
 import de.oscar.tagesplan.ui.cardPaint
 import de.oscar.tagesplan.logic.DefaultFps
@@ -90,6 +94,7 @@ class LockCardActivity : ComponentActivity() {
     private var shown by mutableStateOf(false)
     private var plan by mutableStateOf(DefaultPlan)
     private var shop by mutableStateOf(ShopState())
+    private var effect by mutableStateOf<LockEffect?>(null)
 
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = finish()
@@ -115,6 +120,7 @@ class LockCardActivity : ComponentActivity() {
                 LockCard(
                     rememberNow(shown), plan, shop.frameItem.id, cardPaint(shop.colorItem.id), motion = shown && shop.motion, fps = shop.fps,
                     backgroundId = shop.backgroundItem.id.takeIf { shop.backgroundOn }, onDismiss = ::finish,
+                    effect = effect, effectLevel = effect?.let(shop::effectLevelOf) ?: 1,
                 )
             }
         }
@@ -124,6 +130,9 @@ class LockCardActivity : ComponentActivity() {
         super.onStart()
         plan = PlanStore(this).forDay()
         shop = ShopStore(this).load()
+        // Vortag(e) bewerten, falls die App seitdem nicht offen war; danach gilt der Effekt der aktuellen Streak.
+        val ratings = RatingStore(this).apply { catchUp() }
+        effect = shop.activeEffect(ratings.streak.count, LocalDate.now())
         shown = true
     }
 
@@ -147,6 +156,8 @@ internal fun LockCard(
     motion: Boolean,
     fps: Int = DefaultFps,
     backgroundId: String? = null,
+    effect: LockEffect? = null,
+    effectLevel: Int = 1,
     onDismiss: () -> Unit,
     footer: @Composable () -> Unit = { Label("←  Zur Seite wischen  →") },
 ) {
@@ -198,6 +209,8 @@ internal fun LockCard(
                 .background(Ink.Background)
                 // Gedimmter Hintergrund über die ganze Fläche, hinter Rahmen und Text.
                 .backdrop(backgroundId, paint.accent, motion, fps)
+                // Effekt (Streak oder Kauf) nur an den Rändern, hinter Rahmen und Text.
+                .lockEffect(effect, effectLevel, motion, fps)
                 .safeDrawingPadding()
                 // Gewählter Rahmen in der Rahmenfarbe (fest, nicht die Blockfarbe), knapp innerhalb der sicheren Fläche; Sanduhr liegt innen.
                 .cardFrame(frameId, paint, motion, fps, rebuildKey = block.start),

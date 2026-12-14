@@ -1,0 +1,147 @@
+package de.oscar.tagesplan.logic
+
+import de.oscar.tagesplan.data.ShopCategory
+import de.oscar.tagesplan.data.ShopItems
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class DayRatingTest {
+    private val perfect = DayInput(minutesLate = 0, sleepScreenMinutes = 0, blocksTotal = 2, blocksDone = 2)
+
+    // --- Rating ---
+
+    @Test fun weightsAddUpAndQuestsAreOnlyBonus() {
+        assertEquals(100, RATING_RHYTHM_MAX + RATING_BLOCKS_MAX + RATING_QUEST_BONUS_MAX)
+        val r = rateDay(perfect)
+        assertEquals(55, r.rhythm)
+        assertEquals(30, r.blocks)
+        assertEquals(0, r.bonus)
+        assertEquals(85, r.total) // ohne Quests höchstens 85
+        assertEquals(100, rateDay(perfect.copy(questsDone = 9)).total) // Bonus gedeckelt bei 15
+        assertEquals(10, rateDay(perfect.copy(questsDone = 2)).bonus)
+        assertEquals(0, rateDay(perfect.copy(questsDone = -3)).bonus) // nie Abzug
+    }
+
+    @Test fun rhythmFollowsWakeAndSleep() {
+        assertEquals(55, rateDay(perfect.copy(minutesLate = 15)).rhythm)
+        // Halb verspätet (0,5) und 30 Min Bildschirm (0,5): Mittel 0,5.
+        assertEquals(28, rateDay(perfect.copy(minutesLate = 20, sleepScreenMinutes = 30)).rhythm)
+        assertEquals(0, rateDay(perfect.copy(minutesLate = 45, sleepScreenMinutes = 90)).rhythm)
+        // Nur das Aufstehen bekannt: zählt allein.
+        assertEquals(55, rateDay(DayInput(minutesLate = 0, blocksTotal = 1)).rhythm)
+    }
+
+    @Test fun unknownRhythmUsesBlockShare() {
+        val r = rateDay(DayInput(blocksTotal = 4, blocksDone = 2))
+        assertFalse(r.rhythmMeasured)
+        assertEquals(28, r.rhythm)
+        assertEquals(15, r.blocks)
+        assertEquals(0, rateDay(DayInput()).total) // nichts erfasst = nichts geschafft
+    }
+
+    @Test fun gradesAndThreshold() {
+        assertEquals(Grade.S, gradeFor(90))
+        assertEquals(Grade.A, gradeFor(89))
+        assertEquals(Grade.A, gradeFor(80))
+        assertEquals(Grade.B, gradeFor(70))
+        assertEquals(Grade.C, gradeFor(69))
+        assertTrue(rateDay(perfect).passed)
+        assertFalse(rateDay(perfect.copy(blocksDone = 0, minutesLate = 45)).passed)
+    }
+
+    // --- Streak und Schonfall ---
+
+    private val monday = LocalDate.of(2026, 12, 14)
+
+    @Test fun streakGrowsAndResets() {
+        val s = Streak().after(monday, 70).after(monday.plusDays(1), 85)
+        assertEquals(2, s.count)
+        assertEquals(monday.plusDays(1), s.lastRated)
+        // Erster schwacher Tag der Woche: Schonfall, Streak bleibt (steigt aber nicht).
+        val graced = s.after(monday.plusDays(2), 40)
+        assertEquals(2, graced.count)
+        assertEquals(isoWeek(monday), graced.graceWeek)
+        // Zweiter schwacher Tag in derselben Woche: zurück auf 0.
+        assertEquals(0, graced.after(monday.plusDays(3), 69).count)
+    }
+
+    @Test fun graceAgainNextWeek() {
+        val s = Streak(count = 5, graceWeek = isoWeek(monday)).after(monday.plusDays(6), 10) // Sonntag, gleiche Woche
+        assertEquals(0, s.count)
+        val nextWeek = Streak(count = 5, graceWeek = isoWeek(monday)).after(monday.plusDays(7), 10) // Montag danach
+        assertEquals(5, nextWeek.count)
+        assertEquals(isoWeek(monday.plusDays(7)), nextWeek.graceWeek)
+    }
+
+    @Test fun noGraceWithoutStreak() {
+        val s = Streak().after(monday, 10)
+        assertEquals(0, s.count)
+        assertNull(s.graceWeek) // Schonfall nicht für nichts verbraucht
+    }
+
+    @Test fun catchUpRatesYesterdayAndMissedDays() {
+        val today = monday.plusDays(3)
+        assertEquals(listOf(monday.plusDays(2)), daysToRate(null, today)) // erstes Mal: nur gestern
+        assertEquals(listOf(monday.plusDays(1), monday.plusDays(2)), daysToRate(monday, today)) // App erst heute Morgen offen
+        assertTrue(daysToRate(monday.plusDays(2), today).isEmpty()) // schon bewertet
+        assertEquals(RATING_CATCH_UP_DAYS, daysToRate(monday.minusYears(1), today).size)
+    }
+
+    // --- Effekte: Kauf, Ablauf, Streak-Freischaltung, Upgrade ---
+
+    private val frost = ShopItems.first { it.id == LockEffect.Frost.id }
+
+    @Test fun effectItemsExistInShop() {
+        assertEquals(LockEffect.entries.map { it.id }, ShopItems.filter { it.category == ShopCategory.Effect }.map { it.id })
+    }
+
+    @Test fun purchaseActivatesForThreeDaysAndExpires() {
+        val (shop, quests) = ShopState().buy(frost, QuestState(points = 100), monday)!!
+        assertEquals(100 - EFFECT_RENT_PRICE, quests.points)
+        assertEquals(monday.plusDays(3), shop.effectUntil[frost.id])
+        assertEquals(LockEffect.Frost.id, shop.effectChoice)
+        assertEquals(LockEffect.Frost, shop.activeEffect(0, monday))
+        assertEquals(LockEffect.Frost, shop.activeEffect(0, monday.plusDays(2)))
+        assertNull(shop.activeEffect(0, monday.plusDays(3))) // abgelaufen
+        assertEquals(3, rentDaysLeft(shop.effectUntil[frost.id], monday))
+        assertEquals(0, rentDaysLeft(shop.effectUntil[frost.id], monday.plusDays(5)))
+    }
+
+    @Test fun buyingAgainExtendsAndNeverOwnsForever() {
+        val (once, q1) = ShopState().buy(frost, QuestState(points = 100), monday)!!
+        val (twice, _) = once.buy(frost, q1, monday.plusDays(1))!!
+        assertEquals(monday.plusDays(6), twice.effectUntil[frost.id])
+        assertFalse(twice.owns(frost))
+        // Abgelaufen und neu gekauft: ab dem Kauftag.
+        val (later, _) = once.buy(frost, q1, monday.plusDays(10))!!
+        assertEquals(monday.plusDays(13), later.effectUntil[frost.id])
+        assertNull(ShopState().buy(frost, QuestState(points = EFFECT_RENT_PRICE - 1), monday))
+    }
+
+    @Test fun streakUnlocksEffectsWhileItLasts() {
+        val shop = ShopState()
+        assertNull(shop.activeEffect(2, monday))
+        assertEquals(LockEffect.Frost, shop.activeEffect(3, monday))
+        assertEquals(LockEffect.Flames, shop.activeEffect(7, monday))
+        assertEquals(LockEffect.Glitch, shop.activeEffect(30, monday))
+        assertNull(shop.copy(effectChoice = EFFECT_OFF).activeEffect(30, monday))
+        assertEquals(LockEffect.Frost, shop.copy(effectChoice = LockEffect.Frost.id).activeEffect(30, monday))
+        assertNull(shop.copy(effectChoice = LockEffect.Glitch.id).activeEffect(14, monday)) // gewählt, aber nicht frei
+    }
+
+    @Test fun upgradeCostsPointsAndNeedsAvailableEffect() {
+        val shop = ShopState()
+        assertNull(shop.upgrade(LockEffect.Flames, QuestState(points = 1000), streak = 3, today = monday)) // nicht frei
+        val (s2, q2) = shop.upgrade(LockEffect.Frost, QuestState(points = 1000), streak = 3, today = monday)!!
+        assertEquals(2, s2.effectLevelOf(LockEffect.Frost))
+        assertEquals(1000 - EFFECT_UPGRADE_PRICES[0], q2.points)
+        val (s3, _) = s2.upgrade(LockEffect.Frost, q2, streak = 3, today = monday)!!
+        assertEquals(EFFECT_MAX_LEVEL, s3.effectLevelOf(LockEffect.Frost))
+        assertNull(s3.upgrade(LockEffect.Frost, q2, streak = 3, today = monday)) // schon stärkste Stufe
+        assertNull(shop.upgrade(LockEffect.Frost, QuestState(points = 10), streak = 3, today = monday)) // zu wenig Punkte
+    }
+}

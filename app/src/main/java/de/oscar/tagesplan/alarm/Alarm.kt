@@ -10,6 +10,7 @@ import de.oscar.tagesplan.MainActivity
 import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.data.Quest
 import de.oscar.tagesplan.data.QuestStore
+import de.oscar.tagesplan.data.RatingStore
 import de.oscar.tagesplan.logic.REPEAT_LIMIT_MINUTES
 import de.oscar.tagesplan.logic.SNOOZE_MINUTES
 import de.oscar.tagesplan.logic.breakfastDone
@@ -100,6 +101,7 @@ object Alarm {
             "Schlafzeit: ${score.screenMinutes} Min Bildschirm: +${score.sleepPoints} P"
         store.scoredOn = today
         store.summary = summary
+        RatingStore(context).recordMorning(today, score.minutesLate, score.screenMinutes)
         return summary
     }
 }

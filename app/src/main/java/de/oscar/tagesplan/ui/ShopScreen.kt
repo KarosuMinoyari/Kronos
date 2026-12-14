@@ -32,6 +32,10 @@ import de.oscar.tagesplan.data.ShopItem
 import de.oscar.tagesplan.data.ShopItems
 import de.oscar.tagesplan.logic.DefaultFps
 import de.oscar.tagesplan.logic.ShopState
+import de.oscar.tagesplan.logic.EFFECT_RENT_DAYS
+import de.oscar.tagesplan.logic.LockEffect
+import de.oscar.tagesplan.logic.rentDaysLeft
+import java.time.LocalDate
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
@@ -50,13 +54,14 @@ fun ShopScreen(points: Int, shop: ShopState, onPreview: (ShopItem) -> Unit, onBu
                 Row {
                     Label(category.title)
                     Spacer(Modifier.weight(1f))
-                    Label("${items.count(shop::owns)}/${items.size}")
+                    if (category == ShopCategory.Effect) Label("$EFFECT_RENT_DAYS Tage") else Label("${items.count(shop::owns)}/${items.size}")
                 }
                 Spacer(Modifier.height(4.dp))
                 val hint = when (category) {
                     ShopCategory.Frame -> "Lange drücken: Vorschau auf der Karte."
                     ShopCategory.Color -> "Lange drücken: Karte mit deinem Rahmen in dieser Farbe."
                     ShopCategory.Background -> "Lange drücken: Karte mit diesem Hintergrund (bewegt)."
+                    ShopCategory.Effect -> "Kauf gilt $EFFECT_RENT_DAYS Tage und wird gleich aktiv; nochmal kaufen verlängert. Mit Streak gibt es sie gratis. Lange drücken: Vorschau."
                 }
                 Text(hint, style = Type.RowHint, color = Ink.Tertiary)
                 Spacer(Modifier.height(12.dp))
@@ -69,14 +74,17 @@ fun ShopScreen(points: Int, shop: ShopState, onPreview: (ShopItem) -> Unit, onBu
                     ShopCategory.Frame -> Triple(item.id, if (owned) myPaint else CardPaint(listOf(Ink.Secondary)), "Stufe ${items.indexOf(item) + 1}")
                     ShopCategory.Color -> cardPaint(item.id).let { Triple(myFrame, it, if (it.isGradient) "Verlauf" else "Einfarbig") }
                     ShopCategory.Background -> Triple(myFrame, myPaint, "Stufe ${items.indexOf(item) + 1}")
+                    ShopCategory.Effect -> Triple(myFrame, myPaint, "Effekt")
                 }
                 val background = item.id.takeIf { category == ShopCategory.Background }
-                ShopRow(item, kicker, frame, paint, background, owned, points, onPreview = { onPreview(item) }) { onBuy(item) }
+                val daysLeft = rentDaysLeft(shop.effectUntil[item.id], LocalDate.now())
+                val status = if (category == ShopCategory.Effect && daysLeft > 0) "Gekauft: noch $daysLeft ${if (daysLeft == 1L) "Tag" else "Tage"}" else null
+                ShopRow(item, kicker, frame, paint, background, owned, points, status, LockEffect.of(item.id), onPreview = { onPreview(item) }) { onBuy(item) }
             }
         }
         item {
             Spacer(Modifier.height(20.dp))
-            Text("Gekaufte Rahmen, Farben und Hintergründe wählst du unter Optionen → Karte gestalten.", style = Type.RowHint, color = Ink.Tertiary)
+            Text("Gekaufte Rahmen, Farben und Hintergründe wählst du unter Optionen → Grafik, dort auch den Effekt und deine Streak.", style = Type.RowHint, color = Ink.Tertiary)
         }
     }
 }
@@ -90,13 +98,16 @@ private fun ShopRow(
     previewBackground: String?,
     owned: Boolean,
     points: Int,
+    status: String?,
+    previewEffect: LockEffect?,
     onPreview: () -> Unit,
     onBuy: () -> Unit,
 ) {
-    var armed by remember(owned) { mutableStateOf(false) }
+    // Nach einem Kauf ändert sich owned bzw. die Restlaufzeit: Bestätigung zurücksetzen (kein Doppelkauf).
+    var armed by remember(owned, status) { mutableStateOf(false) }
     val missing = item.price - points
     val note = when {
-        owned || !armed -> item.hint
+        owned || !armed -> status ?: item.hint
         missing > 0 -> "Noch $missing P sammeln."
         else -> "Für ${item.price} P kaufen? Nochmal tippen."
     }
@@ -108,7 +119,7 @@ private fun ShopRow(
         ) { if (!owned) { if (armed && missing <= 0) onBuy() else armed = !armed } },
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            FramePreview(previewFrame, previewPaint, backgroundId = previewBackground)
+            FramePreview(previewFrame, previewPaint, backgroundId = previewBackground, effect = previewEffect)
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
                 Label(kicker)
@@ -137,6 +148,7 @@ internal fun FramePreview(
     width: Dp = 38.dp,
     height: Dp = 56.dp,
     backgroundId: String? = null,
+    effect: LockEffect? = null,
 ) {
     val scale = width / 38.dp * 0.35f
     Box(
@@ -144,6 +156,7 @@ internal fun FramePreview(
             .size(width = width, height = height)
             .background(Ink.Surface)
             .backdrop(backgroundId, paint.accent, motion, fps, scale)
+            .lockEffect(effect, 2, motion, fps)
             .cardFrame(frameId, paint, motion, fps, scale = scale),
     )
 }

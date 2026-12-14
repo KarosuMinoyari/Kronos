@@ -9,6 +9,7 @@ import de.oscar.tagesplan.data.Frames
 import de.oscar.tagesplan.data.RetiredItems
 import de.oscar.tagesplan.data.ShopCategory
 import de.oscar.tagesplan.data.ShopItem
+import java.time.LocalDate
 
 /** Wählbare Bildraten der Rahmen-Animation: Sparsam, Flüssig (Standard), Sehr flüssig. */
 val FpsChoices = listOf(15, 30, 60)
@@ -24,13 +25,37 @@ data class ShopState(
     val backgroundOn: Boolean = true,
     val motion: Boolean = true,
     val fps: Int = DefaultFps,
+    /** Sperrbildschirm-Effekte: gekauft bis (ausschließlich) Datum, gewählter Effekt, Upgrade-Stufe je Effekt. */
+    val effectUntil: Map<String, LocalDate> = emptyMap(),
+    val effectChoice: String = EFFECT_AUTO,
+    val effectLevel: Map<String, Int> = emptyMap(),
 ) {
-    fun owns(item: ShopItem) = item.price == 0 || item.id in owned
+    /** Effekte gehören nie dauerhaft: sie werden für [EFFECT_RENT_DAYS] Tage gekauft und lassen sich immer wieder kaufen. */
+    fun owns(item: ShopItem) = item.category != ShopCategory.Effect && (item.price == 0 || item.id in owned)
 
-    /** Kauf zieht den Preis ab. null, wenn schon gekauft oder zu wenig Punkte. */
-    fun buy(item: ShopItem, quests: QuestState): Pair<ShopState, QuestState>? =
-        if (owns(item) || quests.points < item.price) null
-        else copy(owned = owned + item.id) to quests.copy(points = quests.points - item.price)
+    /**
+     * Kauf zieht den Preis ab. null, wenn schon gekauft oder zu wenig Punkte.
+     * Effekte: gelten ab heute [EFFECT_RENT_DAYS] Tage (läuft noch einer, wird verlängert) und werden gleich gewählt.
+     */
+    fun buy(item: ShopItem, quests: QuestState, today: LocalDate = LocalDate.now()): Pair<ShopState, QuestState>? = when {
+        owns(item) || quests.points < item.price -> null
+        item.category == ShopCategory.Effect ->
+            copy(effectUntil = effectUntil + (item.id to rentUntilAfterPurchase(effectUntil[item.id], today)), effectChoice = item.id) to
+                quests.copy(points = quests.points - item.price)
+        else -> copy(owned = owned + item.id) to quests.copy(points = quests.points - item.price)
+    }
+
+    fun effectLevelOf(effect: LockEffect) = (effectLevel[effect.id] ?: 1).coerceIn(1, EFFECT_MAX_LEVEL)
+
+    /** Upgrade auf die nächste Stufe (bleibt dauerhaft). Nur für einen heute verfügbaren Effekt und mit genug Punkten, sonst null. */
+    fun upgrade(effect: LockEffect, quests: QuestState, streak: Int, today: LocalDate): Pair<ShopState, QuestState>? {
+        val price = upgradePrice(effectLevelOf(effect)) ?: return null
+        if (!effectAvailable(effect, streak, effectUntil[effect.id], today) || quests.points < price) return null
+        return copy(effectLevel = effectLevel + (effect.id to effectLevelOf(effect) + 1)) to quests.copy(points = quests.points - price)
+    }
+
+    /** Effekt, der heute auf der Karte läuft, oder null. */
+    fun activeEffect(streak: Int, today: LocalDate): LockEffect? = activeEffect(effectChoice, streak, effectUntil, today)
 
     /** Nur Gekauftes lässt sich wählen (Rahmen oder Farbe); sonst bleibt alles, wie es ist. */
     fun select(item: ShopItem): ShopState = when {

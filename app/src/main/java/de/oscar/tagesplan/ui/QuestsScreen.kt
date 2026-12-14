@@ -88,6 +88,15 @@ import de.oscar.tagesplan.logic.sortQuests
 import de.oscar.tagesplan.logic.sortTodos
 import de.oscar.tagesplan.logic.todoQuest
 import de.oscar.tagesplan.ui.theme.BlockColors
+import de.oscar.tagesplan.data.RatedDay
+import de.oscar.tagesplan.logic.Grade
+import de.oscar.tagesplan.logic.RATING_BLOCKS_MAX
+import de.oscar.tagesplan.logic.RATING_QUEST_BONUS_MAX
+import de.oscar.tagesplan.logic.RATING_RHYTHM_MAX
+import de.oscar.tagesplan.logic.STREAK_THRESHOLD
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
 import kotlinx.coroutines.delay
@@ -105,10 +114,13 @@ fun QuestsScreen(
     sort: QuestSort,
     onSort: (QuestSort) -> Unit,
     morningSummary: String? = null,
+    rating: RatedDay? = null,
+    streak: Int = 0,
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 32.dp)) {
         item {
             Text("Kein Muss. Nur Bonus.", style = Type.Hint, color = Ink.Tertiary)
+            rating?.let { DayRatingCard(it, streak) }
             morningSummary?.let {
                 Spacer(Modifier.height(28.dp))
                 Label("Heute Morgen")
@@ -122,6 +134,54 @@ fun QuestsScreen(
         items(sortQuests(ExtraQuests, sort, settledDone), key = { it.id }) { quest ->
             QuestRow(quest, done = quest.id in doneToday, onToggle = { onToggle(quest) }, modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = glideSpec()))
         }
+    }
+}
+
+private val RATING_DATE = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
+
+/** Tages-Rating des zuletzt bewerteten Tages: Note und Zahl groß, darunter die drei Teile und die Streak. */
+@Composable
+private fun DayRatingCard(rated: RatedDay, streak: Int) {
+    val r = rated.rating
+    val color = when (r.grade) {
+        Grade.S -> BlockColors.Yellow
+        Grade.A -> BlockColors.Green
+        Grade.B -> BlockColors.Cyan
+        Grade.C -> Ink.Secondary
+    }
+    Spacer(Modifier.height(28.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Label(if (rated.day == LocalDate.now().minusDays(1)) "Gestern" else rated.day.format(RATING_DATE))
+        Spacer(Modifier.weight(1f))
+        Label(if (r.passed) "Geschafft" else "Unter $STREAK_THRESHOLD", color = if (r.passed) BlockColors.Green else Ink.Tertiary)
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(r.grade.name, style = Type.Countdown, color = color)
+        Spacer(Modifier.width(16.dp))
+        Text("${r.total}", style = Type.Countdown.copy(fontSize = Type.NextTitle.fontSize), color = Ink.Primary, modifier = Modifier.padding(bottom = 6.dp))
+        Text(" / 100", style = Type.Clock, color = Ink.Tertiary, modifier = Modifier.padding(bottom = 9.dp))
+    }
+    Spacer(Modifier.height(10.dp))
+    RatingPart("Rhythmus" + if (r.rhythmMeasured) "" else " (geschätzt, Wecker aus)", r.rhythm, RATING_RHYTHM_MAX)
+    RatingPart("Zeitblöcke", r.blocks, RATING_BLOCKS_MAX)
+    RatingPart("Quest-Bonus", r.bonus, RATING_QUEST_BONUS_MAX, prefix = "+")
+    Spacer(Modifier.height(8.dp))
+    Text(
+        if (streak > 0) "Streak: $streak ${if (streak == 1) "Tag" else "Tage"} ab $STREAK_THRESHOLD Punkten" else "Streak: noch keine. Ab $STREAK_THRESHOLD Punkten zählt ein Tag.",
+        style = Type.RowHint, color = Ink.Secondary,
+    )
+}
+
+@Composable
+private fun RatingPart(label: String, value: Int, max: Int, prefix: String = "") {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = Type.RowHint, color = Ink.Secondary, modifier = Modifier.weight(1f))
+        Box(Modifier.width(72.dp).height(2.dp).background(Ink.Track)) {
+            Box(Modifier.fillMaxWidth(value.toFloat() / max).height(2.dp).background(Ink.Secondary))
+        }
+        Spacer(Modifier.width(12.dp))
+        Text("$prefix$value/$max", style = Type.Clock, color = Ink.Secondary, modifier = Modifier.width(64.dp))
     }
 }
 

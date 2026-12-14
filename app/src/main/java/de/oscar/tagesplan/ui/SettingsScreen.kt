@@ -65,6 +65,18 @@ import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.parseClock
 import de.oscar.tagesplan.logic.validatePlan
 import de.oscar.tagesplan.logic.WeekImport
+import de.oscar.tagesplan.logic.EFFECT_AUTO
+import de.oscar.tagesplan.logic.EFFECT_MAX_LEVEL
+import de.oscar.tagesplan.logic.EFFECT_OFF
+import de.oscar.tagesplan.logic.EFFECT_RENT_DAYS
+import de.oscar.tagesplan.logic.EFFECT_RENT_PRICE
+import de.oscar.tagesplan.logic.LockEffect
+import de.oscar.tagesplan.logic.STREAK_THRESHOLD
+import de.oscar.tagesplan.logic.effectAvailable
+import de.oscar.tagesplan.logic.rentDaysLeft
+import de.oscar.tagesplan.logic.unlockedByStreak
+import de.oscar.tagesplan.logic.upgradePrice
+import java.time.LocalDate
 import de.oscar.tagesplan.logic.WeekPlan
 import de.oscar.tagesplan.logic.dayName
 import de.oscar.tagesplan.logic.timeOf
@@ -100,6 +112,8 @@ fun SettingsScreen(
     onImportWeek: (String) -> WeekImport,
     onClearWeek: () -> Unit,
     points: Int,
+    streak: Int,
+    onUpgradeEffect: (LockEffect) -> Unit,
     shop: ShopState,
     onShopChange: (ShopState) -> Unit,
     onResetPoints: () -> Unit,
@@ -120,6 +134,9 @@ fun SettingsScreen(
             SettingsPage.Home -> SettingsTiles(onOpen)
             SettingsPage.Graphics -> {
                 CardDesignSection(shop, active, onShopChange)
+                Spacer(Modifier.height(44.dp))
+                Section("Sperrbildschirm-Effekt")
+                EffectSettings(shop, streak, points, onShopChange, onUpgradeEffect)
                 Spacer(Modifier.height(44.dp))
                 Section("Übergang beim Blockwechsel")
                 SwapSettings(plan)
@@ -400,6 +417,75 @@ private fun FpsPicker(fps: Int, enabled: Boolean, accent: Color, onChange: (Int)
         Spacer(Modifier.height(14.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
     }
+}
+
+// --- Sperrbildschirm-Effekt ---
+
+/**
+ * Streak-Stand, Wahl des Effekts (Automatisch, Aus oder ein verfügbarer), je Effekt: freigeschaltet durch Streak,
+ * gekauft mit Restlaufzeit oder gesperrt, dazu Upgrade auf eine stärkere Stufe gegen Punkte.
+ */
+@Composable
+private fun EffectSettings(shop: ShopState, streak: Int, points: Int, onShopChange: (ShopState) -> Unit, onUpgrade: (LockEffect) -> Unit) {
+    val today = LocalDate.now()
+    val active = shop.activeEffect(streak, today)
+    val next = LockEffect.entries.firstOrNull { !unlockedByStreak(it, streak) }
+    Text(
+        "Streak: $streak ${if (streak == 1) "Tag" else "Tage"}" +
+            (next?.let { " · ${it.title} ab ${it.unlockStreak} Tagen" } ?: " · alle Effekte frei") +
+            ". Ein Tag zählt ab $STREAK_THRESHOLD Punkten im Tages-Rating; einmal pro Woche verzeiht die Streak einen schwächeren Tag.",
+        style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp),
+    )
+    SettingRow(
+        label = "Automatisch",
+        hint = "Stärkster verfügbarer Effekt" + (active?.takeIf { shop.effectChoice == EFFECT_AUTO }?.let { ": ${it.title}" } ?: ""),
+        value = if (shop.effectChoice == EFFECT_AUTO) "AN" else "",
+        valueColor = BlockColors.Green,
+        modifier = Modifier.selectable(shop.effectChoice == EFFECT_AUTO, role = Role.RadioButton) { onShopChange(shop.copy(effectChoice = EFFECT_AUTO)) },
+    )
+    SettingRow(
+        label = "Aus",
+        hint = "Kein Effekt auf der Karte",
+        value = if (shop.effectChoice == EFFECT_OFF) "AN" else "",
+        valueColor = BlockColors.Green,
+        modifier = Modifier.selectable(shop.effectChoice == EFFECT_OFF, role = Role.RadioButton) { onShopChange(shop.copy(effectChoice = EFFECT_OFF)) },
+    )
+    LockEffect.entries.forEach { effect ->
+        val until = shop.effectUntil[effect.id]
+        val available = effectAvailable(effect, streak, until, today)
+        val days = rentDaysLeft(until, today)
+        val level = shop.effectLevelOf(effect)
+        val chosen = shop.effectChoice == effect.id
+        val source = listOfNotNull(
+            if (unlockedByStreak(effect, streak)) "durch Streak frei" else "frei ab ${effect.unlockStreak} Tagen Streak",
+            if (days > 0) "gekauft: noch $days ${if (days == 1L) "Tag" else "Tage"}" else null,
+            "Stufe $level/$EFFECT_MAX_LEVEL",
+        ).joinToString(" · ")
+        SettingRow(
+            label = effect.title,
+            hint = source,
+            value = when {
+                chosen && available -> "AN"
+                chosen -> "ABGELAUFEN"
+                available -> "WÄHLEN"
+                else -> "GESPERRT"
+            },
+            valueColor = when {
+                chosen && available -> BlockColors.Green
+                chosen -> BlockColors.Red
+                available -> Ink.Secondary
+                else -> Ink.Tertiary
+            },
+            modifier = Modifier.selectable(chosen, enabled = available, role = Role.RadioButton) { onShopChange(shop.copy(effectChoice = effect.id)) },
+        )
+        val price = upgradePrice(level)
+        if (available && price != null) {
+            TextAction("Stärker machen: Stufe ${level + 1} für $price P", if (points >= price) Ink.Primary else Ink.Tertiary) {
+                if (points >= price) onUpgrade(effect)
+            }
+        }
+    }
+    Text("Effekte gibt es auch im Shop: $EFFECT_RENT_PRICE P für $EFFECT_RENT_DAYS Tage.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
 }
 
 // --- Tagesplan ---

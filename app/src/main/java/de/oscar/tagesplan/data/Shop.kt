@@ -2,10 +2,13 @@ package de.oscar.tagesplan.data
 
 import android.content.Context
 import de.oscar.tagesplan.logic.DefaultFps
+import de.oscar.tagesplan.logic.EFFECT_AUTO
+import de.oscar.tagesplan.logic.EFFECT_RENT_PRICE
+import java.time.LocalDate
 import de.oscar.tagesplan.logic.ShopState
 import de.oscar.tagesplan.logic.validFps
 
-enum class ShopCategory(val title: String) { Frame("Kartenrahmen"), Color("Rahmenfarben"), Background("Hintergründe") }
+enum class ShopCategory(val title: String) { Frame("Kartenrahmen"), Color("Rahmenfarben"), Background("Hintergründe"), Effect("Sperrbildschirm-Effekte") }
 
 /** Artikel im Shop. Die [id] nie ändern (gespeichert). Preis 0 = gratis, gilt immer als gekauft. */
 data class ShopItem(val id: String, val name: String, val price: Int, val category: ShopCategory, val hint: String? = null)
@@ -45,6 +48,11 @@ val ShopItems: List<ShopItem> = listOf(
     ShopItem("bg_particles", "Partikel", 100, ShopCategory.Background, "Lichtpunkte sinken und funkeln"),
     ShopItem("bg_grid", "Raster", 150, ShopCategory.Background, "Punktraster, ein heller Streifen wandert"),
     ShopItem("bg_aurora", "Aurora", 250, ShopCategory.Background, "Weiche Lichtbänder ziehen vorbei"),
+    // Effekte auf der Karte (gezeichnet in ui/LockEffectFx.kt, IDs = LockEffect.id): immer kaufbar, gelten 3 Tage.
+    ShopItem("fx_frost", "Frost", EFFECT_RENT_PRICE, ShopCategory.Effect, "Eiskristalle an den Rändern"),
+    ShopItem("fx_flames", "Flammen", EFFECT_RENT_PRICE, ShopCategory.Effect, "Leichte Flammen am unteren Rand"),
+    ShopItem("fx_lightning", "Blitze", EFFECT_RENT_PRICE, ShopCategory.Effect, "Ab und zu ein Blitz am Rand"),
+    ShopItem("fx_glitch", "Glitch", EFFECT_RENT_PRICE, ShopCategory.Effect, "Kurze Bildstörungen am Rand"),
 )
 
 /** Aus dem Shop entfernte Artikel mit ihrem Kaufpreis: wer sie besitzt, bekommt die Punkte zurück. */
@@ -66,7 +74,14 @@ class ShopStore(context: Context) {
         backgroundOn = prefs.getBoolean("backgroundOn", true),
         motion = prefs.getBoolean("motion", true),
         fps = validFps(prefs.getInt("fps", DefaultFps)),
+        effectUntil = pairs("effectUntil").mapNotNull { (k, v) -> runCatching { LocalDate.parse(v) }.getOrNull()?.let { k to it } }.toMap(),
+        effectChoice = prefs.getString("effectChoice", null) ?: EFFECT_AUTO,
+        effectLevel = pairs("effectLevel").mapNotNull { (k, v) -> v.toIntOrNull()?.let { k to it } }.toMap(),
     )
+
+    // Gespeichert als Menge "id=wert".
+    private fun pairs(key: String) =
+        prefs.getStringSet(key, null).orEmpty().mapNotNull { e -> e.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }
 
     fun save(state: ShopState) {
         prefs.edit()
@@ -77,6 +92,9 @@ class ShopStore(context: Context) {
             .putBoolean("backgroundOn", state.backgroundOn)
             .putBoolean("motion", state.motion)
             .putInt("fps", state.fps)
+            .putStringSet("effectUntil", state.effectUntil.map { (k, v) -> "$k=$v" }.toSet())
+            .putString("effectChoice", state.effectChoice)
+            .putStringSet("effectLevel", state.effectLevel.map { (k, v) -> "$k=$v" }.toSet())
             .apply()
     }
 }

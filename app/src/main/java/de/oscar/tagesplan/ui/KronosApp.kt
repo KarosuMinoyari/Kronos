@@ -63,6 +63,8 @@ import de.oscar.tagesplan.logic.millisToNextMinute
 import de.oscar.tagesplan.logic.planStatusAt
 import de.oscar.tagesplan.logic.WeekImport
 import de.oscar.tagesplan.update.AutoUpdate
+import de.oscar.tagesplan.data.RatingStore
+import de.oscar.tagesplan.logic.LockEffect
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.logic.planFor
 import de.oscar.tagesplan.ui.theme.Ink
@@ -120,6 +122,16 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
     LaunchedEffect(active) { if (active) quests = questStore.load() }
     // Nur mit eingeschaltetem Schalter, höchstens einmal pro App-Start; Fehler bleiben still (Hinweis nur in Optionen → App).
     LaunchedEffect(Unit) { AutoUpdate.runOnce(context) }
+    // Tages-Rating: beim Öffnen und beim Tageswechsel alle offenen Tage bis gestern bewerten (auch rückwirkend).
+    val ratingStore = remember { RatingStore(context) }
+    var streak by remember { mutableStateOf(ratingStore.streak) }
+    var lastRating by remember { mutableStateOf(ratingStore.last) }
+    LaunchedEffect(active, now.toLocalDate()) {
+        if (!active) return@LaunchedEffect
+        ratingStore.catchUp(now.toLocalDate())
+        streak = ratingStore.streak
+        lastRating = ratingStore.last
+    }
     var updateHidden by rememberSaveable { mutableStateOf(false) }
     // Eine Stelle für alle Planänderungen (Baukasten, Editor in Optionen): speichern, Karte und Benachrichtigung sofort neu. null = Standard.
     val changePlan: (List<PlanBlock>?) -> Unit = { changed ->
@@ -175,6 +187,15 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                                 LockCardService.refresh(context)
                             },
                             points = quests.points,
+                            streak = streak.count,
+                            onUpgradeEffect = { effect ->
+                                shop.upgrade(effect, quests, streak.count, LocalDateTime.now().toLocalDate())?.let { (s, q) ->
+                                    shop = s
+                                    quests = q
+                                    shopStore.save(s)
+                                    questStore.save(q)
+                                }
+                            },
                             shop = shop,
                             onShopChange = {
                                 shop = it
@@ -209,6 +230,8 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                             sort = questSort,
                             onSort = { questSort = it; view.questSort = it },
                             morningSummary = AlarmStore(context).let { s -> s.summary.takeIf { s.scoredOn == now.toLocalDate() } },
+                            rating = lastRating,
+                            streak = streak.count,
                         )
                         Tab.Kueche -> KitchenScreen(now.toLocalDate(), onChange = { kitchenVersion++ }) {
                             todoSection(
@@ -256,7 +279,11 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                     val frameId = if (item.category == ShopCategory.Frame) item.id else shop.frameItem.id
                     val paint = cardPaint(if (item.category == ShopCategory.Color) item.id else shop.colorItem.id)
                     val backgroundId = if (item.category == ShopCategory.Background) item.id else shop.backgroundItem.id.takeIf { shop.backgroundOn }
-                    LockCard(now, dayPlan, frameId, paint, motion = active, fps = shop.fps, backgroundId = backgroundId, onDismiss = close) {
+                    val effect = LockEffect.of(item.id) ?: shop.activeEffect(streak.count, now.toLocalDate())
+                    LockCard(
+                        now, dayPlan, frameId, paint, motion = active, fps = shop.fps, backgroundId = backgroundId, onDismiss = close,
+                        effect = effect, effectLevel = effect?.let(shop::effectLevelOf) ?: 1,
+                    ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Label("Vorschau")
                             Spacer(Modifier.width(10.dp))
