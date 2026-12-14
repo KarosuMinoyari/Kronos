@@ -65,6 +65,8 @@ import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.parseClock
 import de.oscar.tagesplan.logic.validatePlan
 import de.oscar.tagesplan.logic.WeekImport
+import de.oscar.tagesplan.logic.MAX_IMPORT_BYTES
+import de.oscar.tagesplan.data.readImport
 import de.oscar.tagesplan.logic.EFFECT_AUTO
 import de.oscar.tagesplan.logic.EFFECT_MAX_LEVEL
 import de.oscar.tagesplan.logic.EFFECT_OFF
@@ -529,9 +531,6 @@ private fun PlanEditor(plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>?) -
     )
 }
 
-/** Höchstens so viele Bytes werden gelesen; ein Wochenplan ist nur wenige KB groß. */
-private const val MAX_WEEK_FILE_BYTES = 512 * 1024
-
 /** Wochenplan als JSON-Datei laden (Format: docs/wochenplan-format.md), Übersicht je Tag, entfernen. */
 @Composable
 private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport, onClear: () -> Unit) {
@@ -539,22 +538,10 @@ private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport,
     var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) } // Text, Fehler?
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val bytes = runCatching {
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                // Nur bis knapp über die Grenze lesen (readNBytes gibt es erst ab Android 13).
-                val out = java.io.ByteArrayOutputStream()
-                val buf = ByteArray(8192)
-                while (out.size() <= MAX_WEEK_FILE_BYTES) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                }
-                out.toByteArray()
-            }
-        }.getOrNull()
+        val bytes = readImport(context, uri)
         message = when {
             bytes == null -> "Die Datei ließ sich nicht öffnen." to true
-            bytes.size > MAX_WEEK_FILE_BYTES -> "Die Datei ist zu groß für einen Wochenplan." to true
+            bytes.size > MAX_IMPORT_BYTES -> "Die Datei ist zu groß (über 1 MB)." to true
             else -> when (val r = onImport(bytes.toString(Charsets.UTF_8))) {
                 is WeekImport.Ok -> "Wochenplan geladen: ${r.week.values.sumOf { it.entries.size }} Termine, " +
                     "${r.week.values.count { it.template != null }} Tage mit eigener Vorlage." to false

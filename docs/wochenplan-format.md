@@ -1,6 +1,8 @@
 # Wochenplan-Format (Kronos)
 
-Kronos kann einen Wochenplan als JSON-Datei laden: **Optionen → Tagesplan → Wochenplan → Wochenplan laden**.
+Kronos kann einen Wochenplan als JSON-Datei laden, auf zwei Wegen:
+- **Optionen → Tagesplan → Wochenplan → Wochenplan laden**.
+- **Teilen**: Datei oder Text (z. B. die Antwort aus einem KI-Chat) über das Android-Teilen-Menü an Kronos schicken, oder im Dateimanager „Öffnen mit Kronos“. Kronos erkennt den Wochenplan am Feld `wochenplan` (Version 1 und 2), übernimmt ihn sofort und zeigt oben „Wochenplan übernommen: n Tage“, beim Ersetzen mit dem Zusatz „bisheriger Wochenplan ersetzt“. Ungültige oder fremde Inhalte ändern nichts und zeigen eine Fehlermeldung. Dateien über 1 MB werden abgelehnt. Gelesen werden nur lokale Inhalte, kein Netz; die Datei selbst wird nicht gespeichert (nur der geprüfte Wochenplan, wie beim Laden in den Optionen).
 
 Jeder Wochentag kann zwei Dinge haben:
 - **Termine** (Uni, Pause, Mensa, Nachhilfe) mit Beginn und Ende.

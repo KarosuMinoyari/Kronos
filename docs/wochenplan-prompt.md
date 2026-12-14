@@ -1,6 +1,6 @@
 # Prompt: Stundenplan-Foto → Kronos-Wochenplan
 
-Diesen Text zusammen mit einem Foto oder Screenshot des Stundenplans in einen KI-Chat geben. Unten bei „Zusatztermine“ die eigenen weiteren Termine eintragen (oder „keine“ stehen lassen). Die Antwort als Datei mit der Endung `.json` speichern und in Kronos unter Optionen → Tagesplan → Wochenplan laden.
+Diesen Text zusammen mit einem Foto oder Screenshot des Stundenplans in einen KI-Chat geben. Unten bei „Zusatztermine“ die eigenen weiteren Termine eintragen (oder „keine“ stehen lassen). Die Antwort als Datei mit der Endung `.json` speichern und in Kronos unter Optionen → Tagesplan → Wochenplan laden. Oder das JSON aus dem Chat kopieren bzw. teilen und im Teilen-Menü Kronos wählen.
 
 ---
 

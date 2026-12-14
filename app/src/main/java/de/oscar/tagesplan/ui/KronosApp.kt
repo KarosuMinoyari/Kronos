@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -65,6 +66,7 @@ import de.oscar.tagesplan.logic.WeekImport
 import de.oscar.tagesplan.update.AutoUpdate
 import de.oscar.tagesplan.data.RatingStore
 import de.oscar.tagesplan.logic.LockEffect
+import de.oscar.tagesplan.logic.ImportNotice
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.logic.planFor
 import de.oscar.tagesplan.ui.theme.Ink
@@ -86,7 +88,15 @@ private enum class Tab(val label: String, val icon: LineIcon) {
  * @param active nur solange true, läuft die Uhr – genau zum Minutenwechsel.
  */
 @Composable
-fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, shopStore: ShopStore) {
+fun KronosApp(
+    active: Boolean,
+    questStore: QuestStore,
+    planStore: PlanStore,
+    shopStore: ShopStore,
+    notice: ImportNotice? = null,
+    onNoticeDone: () -> Unit = {},
+    imported: Int = 0,
+) {
     val context = LocalContext.current
     val now = rememberNow(active)
     var tab by rememberSaveable { mutableStateOf(Tab.Heute) }
@@ -101,6 +111,8 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
     var quests by remember { mutableStateOf(start.second) }
     var plan by remember { mutableStateOf(planStore.load()) }
     var week by remember { mutableStateOf(planStore.week()) }
+    // Import über das Teilen-Menü hat den Wochenplan geändert: neu laden.
+    LaunchedEffect(imported) { if (imported > 0) week = planStore.week() }
     // Angezeigt wird der Plan des heutigen Wochentags (Vorlage oder Tagesplan, plus Termine); bearbeitet wird immer der Tagesplan.
     val dayPlan = remember(plan, week, now.toLocalDate()) { week.planFor(plan, now.dayOfWeek) }
     var shop by remember { mutableStateOf(start.first) }
@@ -160,6 +172,7 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
                     onGear = { settings = if (settings == null) SettingsPage.Home else null },
                     onBack = { settings = if (settings == SettingsPage.Home) null else SettingsPage.Home },
                 )
+                notice?.let { NoticeBanner(it, onNoticeDone) }
                 AutoUpdate.found?.takeIf { !updateHidden && settings != SettingsPage.App }?.let { release ->
                     UpdateBanner(release.tag, onOpen = { settings = SettingsPage.App }, onHide = { updateHidden = true })
                 }
@@ -296,6 +309,27 @@ fun KronosApp(active: Boolean, questStore: QuestStore, planStore: PlanStore, sho
             }
         }
     }
+}
+
+/** Kurze Meldung nach einem Import über das Teilen-Menü; verschwindet nach einigen Sekunden oder mit ×. */
+@Composable
+private fun NoticeBanner(notice: ImportNotice, onDone: () -> Unit) {
+    LaunchedEffect(notice) {
+        delay(if (notice.error) 12_000 else 6_000) // Fehler länger lesbar
+        onDone()
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(6.dp).background(if (notice.error) BlockColors.Red else BlockColors.Green))
+        Spacer(Modifier.width(10.dp))
+        Text(notice.text, style = Type.RowHint, color = if (notice.error) BlockColors.Red else Ink.Primary, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+        Box(
+            Modifier.size(44.dp).semantics { contentDescription = "Ausblenden" }.clickable(role = Role.Button, onClick = onDone),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("×", style = Type.RowTitle, color = Ink.Tertiary)
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
 }
 
 /** Schmale Zeile unter der Kopfzeile: neue Version gefunden. Antippen öffnet Optionen → App (Hinweise, Download), × blendet aus. */

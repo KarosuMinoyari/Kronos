@@ -1,0 +1,67 @@
+package de.oscar.tagesplan.logic
+
+import org.json.JSONObject
+
+/*
+ * Import über das Teilen-Menü (und „Öffnen mit“): am Inhalt erkennen, welches Format gemeint ist, dann den
+ * vorhandenen Import des Formats nutzen. Kein Netz: nur lokale Inhalte (content://) oder geteilter Text.
+ */
+
+/** Größere Dateien werden abgelehnt (gilt auch für „Wochenplan laden“ in den Optionen). */
+const val MAX_IMPORT_BYTES = 1024 * 1024
+
+/** Bekannte JSON-Formate. Neues Format: hier eintragen und in [detectImport] am Inhalt erkennen. */
+enum class ImportKind { WeekPlan, Unknown }
+
+/** Meldung für die Oberfläche nach einem Import. */
+data class ImportNotice(val text: String, val error: Boolean)
+
+/** Nur lokale Inhalte sind erlaubt; Web-Adressen (http/https) und alles andere werden nie geöffnet. */
+fun importSchemeAllowed(scheme: String?): Boolean = scheme == "content"
+
+/**
+ * JSON-Objekt aus geteiltem Text: eine KI-Antwort bringt oft ```json-Zäune und Sätze davor oder danach mit.
+ * Ist der Text selbst kein Objekt, gilt der Teil von der ersten „{“ bis zur letzten „}“.
+ */
+fun extractJson(text: String): String {
+    val t = text.trim().removePrefix("﻿").trim()
+    if (t.startsWith("{")) return t
+    val from = t.indexOf('{')
+    val to = t.lastIndexOf('}')
+    return if (from >= 0 && to > from) t.substring(from, to + 1) else t
+}
+
+/** Format am Inhalt erkennen: ein JSON-Objekt mit Feld „wochenplan“ ist ein Wochenplan (Version 1 und 2). */
+fun detectImport(text: String): ImportKind {
+    val root = runCatching { JSONObject(extractJson(text)) }.getOrNull() ?: return ImportKind.Unknown
+    return if (root.has("wochenplan")) ImportKind.WeekPlan else ImportKind.Unknown
+}
+
+/**
+ * Geteilten Inhalt übernehmen. [bytes] null = nicht lesbar. [hadWeek]: es gab schon einen Wochenplan (wird ersetzt).
+ * [importWeek] ist der vorhandene Wochenplan-Import (prüft und speichert nur bei Erfolg). Fehler ändern nichts.
+ */
+fun importShared(bytes: ByteArray?, hadWeek: Boolean, importWeek: (String) -> WeekImport): ImportNotice {
+    if (bytes == null) return ImportNotice("Die geteilte Datei ließ sich nicht öffnen.", error = true)
+    if (bytes.size > MAX_IMPORT_BYTES) return ImportNotice("Die Datei ist zu groß (über 1 MB). Nichts geändert.", error = true)
+    val text = extractJson(bytes.toString(Charsets.UTF_8))
+    return when (detectImport(text)) {
+        ImportKind.WeekPlan -> when (val r = importWeek(text)) {
+            is WeekImport.Ok -> {
+                val days = r.week.values.count { it.entries.isNotEmpty() || it.template != null }
+                ImportNotice(
+                    "Wochenplan übernommen: $days ${if (days == 1) "Tag" else "Tage"}" + if (hadWeek) " (bisheriger Wochenplan ersetzt)." else ".",
+                    error = false,
+                )
+            }
+            is WeekImport.Error -> ImportNotice("Nicht übernommen: ${r.message} Der bisherige Plan bleibt.", error = true)
+        }
+        ImportKind.Unknown -> {
+            // Kein JSON: die bekannte Meldung des Wochenplan-Imports; gültiges JSON in fremdem Format: unbekannt.
+            val parsed = parseWeekPlan(text)
+            val reason = if (parsed is WeekImport.Error && runCatching { JSONObject(text) }.isFailure) parsed.message
+            else "Unbekanntes Format. Kronos kann Wochenpläne (Feld „wochenplan“) übernehmen."
+            ImportNotice("Nicht übernommen: $reason Nichts geändert.", error = true)
+        }
+    }
+}
