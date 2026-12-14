@@ -6,7 +6,6 @@ import de.oscar.tagesplan.logic.DefaultKitchenReminder
 import de.oscar.tagesplan.logic.DinnerChoice
 import de.oscar.tagesplan.logic.Dish
 import de.oscar.tagesplan.logic.Ingredient
-import de.oscar.tagesplan.logic.SampleDishes
 import de.oscar.tagesplan.logic.decodeDishes
 import de.oscar.tagesplan.logic.decodePantry
 import de.oscar.tagesplan.logic.dinnerOn
@@ -18,7 +17,7 @@ import de.oscar.tagesplan.logic.shoppingList
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** Küche: Vorrat, Gerichte (ohne Eintrag: Beispielgerichte), Schwelle, Erinnerung, Gericht für den Abend. */
+/** Küche: Vorrat, Rezepte (seit 1.32.0 ohne eingebaute Beispiele), Schwelle, Erinnerungen, Gericht für den Abend, zuletzt gekocht. */
 class KitchenStore(context: Context) {
     private val prefs = context.getSharedPreferences("kitchen", Context.MODE_PRIVATE)
 
@@ -27,7 +26,7 @@ class KitchenStore(context: Context) {
         set(v) = prefs.edit().putString("pantry", encodePantry(v)).apply()
 
     var dishes: List<Dish>
-        get() = prefs.getString("dishes", null)?.let(::decodeDishes) ?: SampleDishes
+        get() = prefs.getString("dishes", null)?.let(::decodeDishes).orEmpty()
         set(v) = prefs.edit().putString("dishes", encodeDishes(v)).apply()
 
     var threshold: Int
@@ -41,6 +40,20 @@ class KitchenStore(context: Context) {
     var reminderAt: LocalTime
         get() = prefs.getString("reminderAt", null)?.let(::parseClock) ?: DefaultKitchenReminder
         set(v) = prefs.edit().putString("reminderAt", formatClock(v)).apply()
+
+    /** Benachrichtigung, sobald eine Standardsache unter ihre Mindestmenge fällt (Optionen → Küche). */
+    var lowAlertOn: Boolean
+        get() = prefs.getBoolean("lowAlertOn", true)
+        set(v) = prefs.edit().putBoolean("lowAlertOn", v).apply()
+
+    /** Zuletzt als gekocht eingetragen: Rezeptname und Tag. */
+    var lastCooked: Pair<String, LocalDate>?
+        get() {
+            val name = prefs.getString("cooked", null) ?: return null
+            val day = prefs.getString("cookedDay", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+            return name to day
+        }
+        set(v) = prefs.edit().putString("cooked", v?.first).putString("cookedDay", v?.second?.toString()).apply()
 
     var dinner: DinnerChoice?
         get() {

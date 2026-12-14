@@ -129,7 +129,10 @@ fun KronosApp(
     var questSort by remember { mutableStateOf(view.questSort) }
     val kitchenStore = remember { KitchenStore(context) }
     var kitchenVersion by remember { mutableIntStateOf(0) }
-    val cookHint = remember(kitchenVersion, now.toLocalDate()) { dinnerHint(dinnerOn(kitchenStore.dinner, kitchenStore.dishes, now.toLocalDate())) }
+    // Gericht für heute und Einkaufs-Eintrag (knappe Standardsachen) erscheinen im Tagesplan am Koch-Block.
+    val cookHint = remember(kitchenVersion, now.toLocalDate()) {
+        de.oscar.tagesplan.logic.kitchenHint(dinnerOn(kitchenStore.dinner, kitchenStore.dishes, now.toLocalDate()), de.oscar.tagesplan.logic.restockList(kitchenStore.pantry))
+    }
     val scope = rememberCoroutineScope()
     val fx = remember { CoinFx(scope) }
     fx.motion = active && shop.motion

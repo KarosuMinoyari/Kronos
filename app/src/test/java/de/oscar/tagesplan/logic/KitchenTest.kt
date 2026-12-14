@@ -8,6 +8,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
+/** Beispiel-Rezepte nur für die Tests (seit 1.32.0 baut die App keine Rezepte mehr ein). */
+private val SampleDishes = listOf(
+    Dish("pasta", "Pasta mit Tomatensauce", listOf(Ingredient("Nudeln", 250.0, "g"), Ingredient("Tomaten", 1.0, "Dose"), Ingredient("Zwiebel", 1.0), Ingredient("Olivenöl")), 20),
+    Dish("reis", "Reis mit Gemüse", listOf(Ingredient("Reis", 150.0, "g"), Ingredient("Gemüse", 300.0, "g"), Ingredient("Sojasauce")), 25),
+    Dish("omelett", "Omelett", listOf(Ingredient("Eier", 3.0), Ingredient("Milch"), Ingredient("Käse")), 10),
+)
+
 class KitchenTest {
     private val omelett = SampleDishes.first { it.id == "omelett" }
     private val pasta = SampleDishes.first { it.id == "pasta" }

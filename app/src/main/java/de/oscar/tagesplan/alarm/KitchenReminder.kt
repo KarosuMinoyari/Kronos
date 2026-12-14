@@ -11,6 +11,7 @@ import android.content.Intent
 import de.oscar.tagesplan.MainActivity
 import de.oscar.tagesplan.R
 import de.oscar.tagesplan.data.KitchenStore
+import de.oscar.tagesplan.logic.Ingredient
 import de.oscar.tagesplan.logic.formatIngredient
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -19,6 +20,7 @@ import java.time.ZoneId
 object KitchenReminder {
     private const val CHANNEL_ID = "kitchen"
     private const val NOTIFICATION_ID = 3
+    private const val LOW_ID = 4
 
     private fun intent(context: Context) =
         PendingIntent.getBroadcast(context, 3, Intent(context, KitchenReminderReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -33,6 +35,28 @@ object KitchenReminder {
         val today = now.toLocalDate().atTime(store.reminderAt)
         val at = if (today.isAfter(now)) today else today.plusDays(1)
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), intent(context))
+    }
+
+    /**
+     * Standardsachen sind gerade unter ihre Mindestmenge gefallen (nach Kochen oder Stand von Hand): sofort eine ruhige
+     * Benachrichtigung, sie stehen schon auf der Einkaufsliste. Abschaltbar in Optionen → Küche.
+     */
+    fun notifyLow(context: Context, items: List<Ingredient>) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (items.isEmpty() || !KitchenStore(context).lowAlertOn || !nm.areNotificationsEnabled()) return
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Einkaufsliste", NotificationManager.IMPORTANCE_LOW))
+        val open = PendingIntent.getActivity(context, 4, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val names = items.joinToString(", ") { it.name }
+        nm.notify(
+            LOW_ID,
+            Notification.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_kronos)
+                .setContentTitle("Einkaufen: $names wird knapp")
+                .setContentText("Steht auf der Einkaufsliste.")
+                .setAutoCancel(true)
+                .setContentIntent(open)
+                .build(),
+        )
     }
 
     fun show(context: Context) {

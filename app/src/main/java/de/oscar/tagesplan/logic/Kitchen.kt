@@ -5,8 +5,22 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
 
-/** Zutat im Vorrat, in einem Gericht oder auf der Einkaufsliste. [amount] null = Menge egal („vorhanden“). */
-data class Ingredient(val name: String, val amount: Double? = null, val unit: String = "")
+/**
+ * Zutat im Vorrat, in einem Rezept oder auf der Einkaufsliste. [amount] null = Menge egal („vorhanden“).
+ * Nur im Vorrat (seit 1.32.0): [stock] von Hand gesetzter Stand (überstimmt die Zahl, wenn sie nicht mehr stimmt),
+ * [staple] Standardsache, die immer da sein soll, [minimum] ihre Mindestmenge (gleiche Einheit).
+ */
+data class Ingredient(
+    val name: String,
+    val amount: Double? = null,
+    val unit: String = "",
+    val stock: Stock? = null,
+    val staple: Boolean = false,
+    val minimum: Double? = null,
+)
+
+/** Von Hand gesetzter Stand einer Zutat im Vorrat. Namen nie ändern (gespeichert). */
+enum class Stock(val label: String) { Plenty("viel"), Low("wenig"), Empty("leer") }
 
 /** Gericht: Zutaten und Kochzeit in Minuten. [id] nie ändern (Auswahl für den Abend). */
 data class Dish(val id: String, val name: String, val ingredients: List<Ingredient>, val cookMinutes: Int)
@@ -16,12 +30,6 @@ data class DinnerChoice(val dishId: String, val day: LocalDate)
 
 const val DEFAULT_READY_THRESHOLD = 2
 val DefaultKitchenReminder: LocalTime = LocalTime.of(16, 0)
-
-val SampleDishes = listOf(
-    Dish("pasta", "Pasta mit Tomatensauce", listOf(Ingredient("Nudeln", 250.0, "g"), Ingredient("Tomaten", 1.0, "Dose"), Ingredient("Zwiebel", 1.0), Ingredient("Olivenöl")), 20),
-    Dish("reis", "Reis mit Gemüse", listOf(Ingredient("Reis", 150.0, "g"), Ingredient("Gemüse", 300.0, "g"), Ingredient("Sojasauce")), 25),
-    Dish("omelett", "Omelett", listOf(Ingredient("Eier", 3.0), Ingredient("Milch"), Ingredient("Käse")), 10),
-)
 
 private val Units = listOf("g", "kg", "ml", "l", "EL", "TL", "Stk", "Prise", "Dose", "Dosen", "Pck", "Bund", "Glas")
 
@@ -42,29 +50,93 @@ fun formatAmount(a: Double): String = if (a == Math.floor(a)) a.toLong().toStrin
 fun formatIngredient(i: Ingredient): String =
     listOfNotNull(i.amount?.let(::formatAmount), i.unit.ifEmpty { null }, i.name).joinToString(" ")
 
+/** Menge, mit der gerechnet wird: „leer“ = 0, „viel“ = genug (null), sonst die Zahl. */
+fun effectiveAmount(i: Ingredient): Double? = when (i.stock) {
+    Stock.Empty -> 0.0
+    Stock.Plenty -> null
+    else -> i.amount
+}
+
+/** Standardsache unter ihrer Mindestmenge (oder von Hand auf wenig/leer gesetzt). */
+fun isLow(i: Ingredient): Boolean = i.staple && when (i.stock) {
+    Stock.Empty, Stock.Low -> true
+    Stock.Plenty -> false
+    null -> i.amount != null && (i.amount <= 1e-9 || (i.minimum != null && i.amount < i.minimum - 1e-9))
+}
+
+/** Nachkaufen: knappe Standardsachen, Menge bis zur Mindestmenge (bei wenig/leer die ganze Mindestmenge). */
+fun restockList(pantry: List<Ingredient>): List<Ingredient> = pantry.filter(::isLow).map { i ->
+    val need = when {
+        i.minimum == null -> null
+        i.stock == null && i.amount != null -> i.minimum - i.amount
+        else -> i.minimum
+    }
+    Ingredient(i.name, need?.takeIf { it > 1e-9 }, i.unit)
+}
+
+/** Standardsachen, die in [after] knapp sind und es in [before] noch nicht waren (dann kommt eine Benachrichtigung). */
+fun newlyLow(before: List<Ingredient>, after: List<Ingredient>): List<Ingredient> =
+    after.filter { a -> isLow(a) && before.none { key(it.name) == key(a.name) && isLow(it) } }
+
+/** Stand einer Zutat von Hand setzen; „leer“ setzt auch die Zahl auf 0. */
+fun setStock(pantry: List<Ingredient>, name: String, stock: Stock?): List<Ingredient> = pantry.map {
+    if (key(it.name) != key(name)) it
+    else it.copy(stock = stock, amount = if (stock == Stock.Empty && it.amount != null) 0.0 else it.amount)
+}
+
+/** Zutat im Vorrat ersetzen (Bearbeiten), gefunden über den alten Namen. */
+fun replaceInPantry(pantry: List<Ingredient>, oldName: String, item: Ingredient): List<Ingredient> =
+    pantry.map { if (key(it.name) == key(oldName)) item else it }
+
+/**
+ * Gekocht: die verwendeten Mengen vom Vorrat abziehen (gleiche Zutat und Einheit), nie unter 0. Zutaten ohne Zahl im
+ * Vorrat oder in anderer Einheit bleiben unverändert (der Stand lässt sich von Hand setzen).
+ */
+fun cook(pantry: List<Ingredient>, used: List<Ingredient>): List<Ingredient> = pantry.map { have ->
+    val use = used.firstOrNull { key(it.name) == key(have.name) && it.unit == have.unit && it.amount != null } ?: return@map have
+    if (have.amount == null || have.stock == Stock.Empty) return@map have
+    have.copy(amount = (have.amount - use.amount!!).coerceAtLeast(0.0))
+}
+
+/** Schrittweite für Plus/Minus beim Anpassen einer Menge. */
+fun amountStep(unit: String): Double = when (unit.lowercase(Locale.GERMAN)) {
+    "g", "ml" -> 25.0
+    "kg", "l" -> 0.1
+    else -> 1.0
+}
+
+/** Menge um [steps] Schritte ändern, nie unter 0, auf die Schrittweite gerundet. */
+fun adjustAmount(amount: Double, unit: String, steps: Int): Double {
+    val step = amountStep(unit)
+    return Math.round(((Math.round((amount + steps * step) / step) * step).coerceAtLeast(0.0)) * 1000) / 1000.0
+}
+
 /**
  * Was für [dish] fehlt, mit fehlender Menge. Vorrat ohne Menge zählt als genug.
  * shortcut: verschiedene Einheiten (g/kg) werden nicht umgerechnet und gelten als vorhanden; umrechnen, falls das stört.
  */
 fun missingFor(dish: Dish, pantry: List<Ingredient>): List<Ingredient> = dish.ingredients.mapNotNull { need ->
     val have = pantry.firstOrNull { key(it.name) == key(need.name) } ?: return@mapNotNull need
-    if (need.amount == null || have.amount == null || have.unit != need.unit) return@mapNotNull null
-    val rest = need.amount - have.amount
+    val amount = effectiveAmount(have)
+    if (amount != null && amount <= 1e-9) return@mapNotNull need // leer
+    if (need.amount == null || amount == null || have.unit != need.unit) return@mapNotNull null
+    val rest = need.amount - amount
     if (rest > 1e-9) need.copy(amount = rest) else null
 }
 
 fun isReady(dish: Dish, pantry: List<Ingredient>) = missingFor(dish, pantry).isEmpty()
 
 /**
- * Einkaufsliste: was dem Gericht für heute Abend fehlt, und, solange weniger als [threshold] Gerichte kochbereit sind,
- * was den nächstbesten Gerichten (am wenigsten fehlt) fehlt, bis genug kochbereit wären. Gleiche Zutaten werden zusammengefasst.
+ * Einkaufsliste: knappe Standardsachen ([restockList]), was dem Gericht für heute Abend fehlt, und, solange weniger als
+ * [threshold] Gerichte kochbereit sind, was den nächstbesten Gerichten (am wenigsten fehlt) fehlt, bis genug kochbereit
+ * wären. Gleiche Zutaten werden zusammengefasst.
  */
 fun shoppingList(dishes: List<Dish>, pantry: List<Ingredient>, threshold: Int, dinner: Dish? = null): List<Ingredient> {
     val notReady = dishes.map { it to missingFor(it, pantry) }.filter { it.second.isNotEmpty() }
     val readyCount = dishes.size - notReady.size
     val chosen = notReady.filter { it.first.id == dinner?.id } +
         notReady.filter { it.first.id != dinner?.id }.sortedBy { it.second.size }.take((threshold - readyCount).coerceAtLeast(0))
-    return chosen.flatMap { it.second }.fold(listOf()) { acc, i -> addTo(acc, i, max = true) }
+    return (restockList(pantry) + chosen.flatMap { it.second }).fold(listOf()) { acc, i -> addTo(acc, i, max = true) }
 }
 
 /** Fügt [item] hinzu: gleiche Zutat und Einheit → Mengen zusammen (bei [max] die größere), sonst ersetzt bzw. neu. */
@@ -81,10 +153,22 @@ private fun addTo(list: List<Ingredient>, item: Ingredient, max: Boolean = false
 }
 
 /**
- * Gekauftes in den Vorrat (abgehakte Einkaufsliste). Vorbereitet für den Kassenbon-Scan: die geprüften Posten
- * des Prüf-Bildschirms gehen ebenfalls hierüber.
+ * Gekauftes in den Vorrat (abgehakte Einkaufsliste, Eingabe von Hand). Gleiche Zutat und Einheit → Mengen zusammen
+ * (ein „leer“ zählt als 0); der von Hand gesetzte Stand gilt danach nicht mehr, Standardsache und Mindestmenge bleiben.
+ * Vorbereitet für den Kassenbon-Scan: die geprüften Posten des Prüf-Bildschirms gehen ebenfalls hierüber.
  */
-fun addToPantry(pantry: List<Ingredient>, items: List<Ingredient>): List<Ingredient> = items.fold(pantry) { acc, i -> addTo(acc, i) }
+fun addToPantry(pantry: List<Ingredient>, items: List<Ingredient>): List<Ingredient> = items.fold(pantry) { acc, item ->
+    val i = acc.indexOfFirst { key(it.name) == key(item.name) }
+    if (i < 0) return@fold acc + item.copy(stock = null)
+    val old = acc[i]
+    val base = if (old.stock == Stock.Empty) 0.0 else old.amount
+    val merged = when {
+        item.amount == null -> old.copy(stock = null)
+        old.unit != item.unit || base == null -> old.copy(amount = item.amount, unit = item.unit, stock = null)
+        else -> old.copy(amount = base + item.amount, stock = null)
+    }
+    acc.toMutableList().also { it[i] = merged }
+}
 
 fun usedUp(pantry: List<Ingredient>, name: String) = pantry.filter { key(it.name) != key(name) }
 
@@ -96,15 +180,35 @@ fun isCookBlock(block: PlanBlock) = block.title.trim().startsWith("Kochen", igno
 
 fun dinnerHint(dish: Dish?): String? = dish?.let { "Heute: ${it.name} · ${it.cookMinutes} Min Kochzeit" }
 
+/** Einkaufs-Eintrag im Tagesplan (am Koch-Block), wenn Standardsachen knapp sind. */
+fun restockHint(restock: List<Ingredient>): String? =
+    restock.takeIf { it.isNotEmpty() }?.let { "Einkaufen: " + it.joinToString(", ") { i -> i.name } }
+
+/** Hinweis am Koch-Block: Gericht für heute und Einkaufs-Eintrag, je eine Zeile. */
+fun kitchenHint(dish: Dish?, restock: List<Ingredient>): String? =
+    listOfNotNull(dinnerHint(dish), restockHint(restock)).joinToString("\n").ifEmpty { null }
+
 fun newDishId(dishes: List<Dish>): String =
     generateSequence(1) { it + 1 }.map { "dish$it" }.first { id -> dishes.none { it.id == id } }
 
 // Speicherformat: eine Zeile pro Eintrag, Felder mit Tab, Zutaten eines Gerichts mit „;“, Teile einer Zutat mit „|“.
 private fun clean(s: String) = s.replace(Regex("[\t\n;|]"), " ").trim()
 
-private fun encodeIngredient(i: Ingredient) = listOf(clean(i.name), i.amount?.toString().orEmpty(), clean(i.unit)).joinToString("|")
+// Seit 1.32.0 drei Felder mehr (Stand, Standardsache, Mindestmenge); ältere Einträge haben nur drei und lesen sich weiter.
+private fun encodeIngredient(i: Ingredient): String {
+    val base = listOf(clean(i.name), i.amount?.toString().orEmpty(), clean(i.unit)).joinToString("|")
+    val extra = listOf(i.stock?.name.orEmpty(), if (i.staple) "1" else "", i.minimum?.toString().orEmpty())
+    return if (extra.all(String::isEmpty)) base else base + "|" + extra.joinToString("|")
+}
 
-private fun decodeIngredient(s: String): Ingredient = s.split('|').let { Ingredient(it[0], it[1].takeIf(String::isNotEmpty)?.toDouble(), it[2]) }
+private fun decodeIngredient(s: String): Ingredient = s.split('|').let {
+    Ingredient(
+        it[0], it[1].takeIf(String::isNotEmpty)?.toDouble(), it[2],
+        stock = it.getOrNull(3)?.takeIf(String::isNotEmpty)?.let(Stock::valueOf),
+        staple = it.getOrNull(4) == "1",
+        minimum = it.getOrNull(5)?.takeIf(String::isNotEmpty)?.toDouble(),
+    )
+}
 
 fun encodePantry(items: List<Ingredient>) = items.joinToString("\n", transform = ::encodeIngredient)
 
