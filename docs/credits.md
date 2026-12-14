@@ -16,3 +16,7 @@ Seit 1.30.0 haben alle Texturen einen echten Alpha-Kanal (vorher deckendes Schwa
 Selbst gezeichnet (keine passende freie Textur): „Wellen“ (weiche Schichten, sollte den bisherigen Look behalten) und „Glitch“ (Farbversatz-Streifen). Bei „Frost“ sind Eisgrenze und Lichtreflexe Verläufe.
 
 Nicht mehr genutzt: `fx_flame_sheet.webp` (Kenney `flame_05/06`), `fx_star.webp` (Kenney `star_01`), beide bis 1.25.0; `fx_bolts.webp` (Kenney `spark_05–07`), `fx_bursts.webp` (Kenney `spark_01–04`), beide nur in 1.26.0.
+
+# Nährwerttabelle
+
+`app/src/main/res/raw/naehrwerte.csv` (seit 1.33.0, rund 70 gängige Zutaten, Werte je 100 g: Eiweiß, Ballaststoffe, Vitamin C, Eisen, Calcium, Magnesium, Vitamin A, Vitamin B12, Kalium; Gramm je Stück). Eigene Zusammenstellung grober, gerundeter Richtwerte, orientiert an USDA FoodData Central (U.S. Department of Agriculture, Agricultural Research Service; https://fdc.nal.usda.gov/, gemeinfrei bzw. CC0 1.0, https://fdc.nal.usda.gov/data-documentation/ unter „Data Use“). Keine Werte aus lizenzierten Tabellen (z. B. Bundeslebensmittelschlüssel). Nicht einzeln gegen die Quelle geprüft, daher nur grobe Orientierung, keine Ernährungsberatung. Standard-Tagesrichtwerte in `logic/Nutrition.kt` (`Nutrient.dailyDefault`) sind gerundete allgemeine Werte für Erwachsene und in den Optionen änderbar.

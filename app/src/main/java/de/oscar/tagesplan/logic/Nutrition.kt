@@ -1,0 +1,138 @@
+package de.oscar.tagesplan.logic
+
+import java.time.LocalDate
+import java.util.Locale
+
+/*
+ * Nährwerte (seit 1.33.0), komplett lokal: Tabelle res/raw/naehrwerte.csv (grobe Richtwerte je 100 g). Nur grobe
+ * Orientierung, keine Ernährungsberatung. Zutaten ohne Tabelleneintrag oder ohne Menge zählen nicht.
+ */
+
+/** Nährstoffe mit Einheit, Kürzel für Balken und Standard-Tagesrichtwert (Erwachsene, gerundet). Namen nie ändern (gespeichert). */
+enum class Nutrient(val title: String, val unit: String, val short: String, val dailyDefault: Double) {
+    Protein("Eiweiß", "g", "EW", 57.0),
+    Fiber("Ballaststoffe", "g", "BS", 30.0),
+    VitaminC("Vitamin C", "mg", "C", 100.0),
+    Iron("Eisen", "mg", "Fe", 12.5),
+    Calcium("Calcium", "mg", "Ca", 1000.0),
+    Magnesium("Magnesium", "mg", "Mg", 350.0),
+    VitaminA("Vitamin A", "µg", "A", 850.0),
+    VitaminB12("Vitamin B12", "µg", "B12", 4.0),
+    Potassium("Kalium", "mg", "K", 4000.0),
+}
+
+/** Tage der Wochenübersicht (heute mitgezählt). */
+const val NUTRITION_DAYS = 7
+/** Gekochte Rezepte decken grob diesen Teil des Tagesbedarfs (eine Hauptmahlzeit). */
+const val NUTRITION_MEAL_SHARE = 1.0 / 3
+/** Unter diesem Anteil am Richtwert gilt ein Nährstoff als knapp. */
+const val NUTRIENT_LOW_SHARE = 0.6
+/** So viele knappste Nährstoffe bekommen Vorschläge, je so viele Zutaten. */
+const val SUGGEST_NUTRIENTS = 3
+const val SUGGEST_FOODS = 3
+/** Gekochte Mahlzeiten bleiben so lange gespeichert. */
+const val COOKED_KEEP_DAYS = 14L
+
+/** Grobe Umrechnung in Gramm je Einheit (ml und l wie Wasser). Stück: Wert aus der Tabelle, sonst [PIECE_GRAMS_DEFAULT]. */
+val UNIT_GRAMS = mapOf(
+    "g" to 1.0, "kg" to 1000.0, "ml" to 1.0, "l" to 1000.0,
+    "el" to 15.0, "tl" to 5.0, "prise" to 0.5,
+    "dose" to 400.0, "dosen" to 400.0, "pck" to 250.0, "bund" to 50.0, "glas" to 350.0,
+)
+const val PIECE_GRAMS_DEFAULT = 100.0
+
+/** Eine Zutat der Tabelle: Name, weitere Namen, Gramm je Stück, Werte je 100 g. */
+data class Food(val name: String, val aliases: List<String>, val pieceGrams: Double?, val per100: Map<Nutrient, Double>)
+
+/** Eine als gekocht eingetragene Mahlzeit: Tag, Rezeptname, tatsächlich verwendete Mengen. */
+data class CookedMeal(val day: LocalDate, val name: String, val used: List<Ingredient>)
+
+private fun norm(s: String) = s.trim().lowercase(Locale.GERMAN)
+
+/** Tabelle lesen (Zeilen mit # und leere Zeilen werden übersprungen, kaputte Zeilen auch). */
+fun parseNutritionTable(text: String): List<Food> = text.lines().mapNotNull { line ->
+    if (line.isBlank() || line.trimStart().startsWith("#")) return@mapNotNull null
+    val f = line.split(';')
+    if (f.size != 3 + Nutrient.entries.size) return@mapNotNull null
+    val values = Nutrient.entries.mapIndexed { i, n -> n to (f[3 + i].toDoubleOrNull() ?: return@mapNotNull null) }.toMap()
+    Food(f[0].trim(), f[1].split(',').map(::norm).filter(String::isNotEmpty), f[2].toDoubleOrNull(), values)
+}
+
+/** Passende Zutat: erst genauer Name oder Alias, sonst ein Name/Alias als ganzes Wort im Zutatennamen („rote Paprika“). */
+fun findFood(table: List<Food>, name: String): Food? {
+    val n = norm(name)
+    table.firstOrNull { norm(it.name) == n || n in it.aliases }?.let { return it }
+    val words = n.split(Regex("[\\s,-]+")).toSet()
+    return table.firstOrNull { f -> (listOf(norm(f.name)) + f.aliases).any { it in words } }
+}
+
+/** Grob in Gramm; null ohne Menge (zählt dann nicht). */
+fun gramsOf(i: Ingredient, food: Food): Double? {
+    val amount = i.amount ?: return null
+    val unit = norm(i.unit)
+    val per = UNIT_GRAMS[unit] ?: food.pieceGrams ?: PIECE_GRAMS_DEFAULT // „Stk“ oder leer = Stück
+    return amount * per
+}
+
+/** Nährstoffe einer Zutatenliste (Rezept oder gekochte Mahlzeit). */
+fun nutrientsOf(ingredients: List<Ingredient>, table: List<Food>): Map<Nutrient, Double> {
+    val sum = Nutrient.entries.associateWith { 0.0 }.toMutableMap()
+    ingredients.forEach { i ->
+        val food = findFood(table, i.name) ?: return@forEach
+        val g = gramsOf(i, food) ?: return@forEach
+        food.per100.forEach { (n, v) -> sum[n] = sum.getValue(n) + v * g / 100 }
+    }
+    return sum
+}
+
+/** Anteil einer Mahlzeit am Richtwert einer Mahlzeit (Tagesrichtwert × [NUTRITION_MEAL_SHARE]) für die Rezept-Balken. */
+fun mealShares(values: Map<Nutrient, Double>, daily: Map<Nutrient, Double>): Map<Nutrient, Double> =
+    Nutrient.entries.associateWith { n -> (values[n] ?: 0.0) / ((daily[n] ?: n.dailyDefault) * NUTRITION_MEAL_SHARE) }
+
+/** Gekochte Mahlzeiten der letzten [NUTRITION_DAYS] Tage (heute mitgezählt). */
+fun recentMeals(meals: List<CookedMeal>, today: LocalDate): List<CookedMeal> =
+    meals.filter { !it.day.isAfter(today) && it.day.isAfter(today.minusDays(NUTRITION_DAYS.toLong())) }
+
+/** Wochen-Anteile je Nährstoff: Summe der Mahlzeiten / (Tagesrichtwert × Tage × Anteil einer Mahlzeit). */
+fun weekShares(meals: List<CookedMeal>, today: LocalDate, table: List<Food>, daily: Map<Nutrient, Double>): Map<Nutrient, Double> {
+    val total = Nutrient.entries.associateWith { 0.0 }.toMutableMap()
+    recentMeals(meals, today).forEach { m -> nutrientsOf(m.used, table).forEach { (n, v) -> total[n] = total.getValue(n) + v } }
+    return Nutrient.entries.associateWith { n -> total.getValue(n) / ((daily[n] ?: n.dailyDefault) * NUTRITION_DAYS * NUTRITION_MEAL_SHARE) }
+}
+
+/** Die knappsten Nährstoffe (unter [NUTRIENT_LOW_SHARE]), knappster zuerst. */
+fun lowNutrients(shares: Map<Nutrient, Double>): List<Nutrient> =
+    shares.filter { it.value < NUTRIENT_LOW_SHARE }.entries.sortedBy { it.value }.map { it.key }.take(SUGGEST_NUTRIENTS)
+
+/**
+ * Vorschläge für [nutrient]: Zutaten mit viel davon je 100 g; Zutaten aus [preferred] (Vorrat, Rezepte) zuerst,
+ * solange sie nennenswert beitragen (mindestens ein Viertel des besten Werts).
+ */
+fun suggestFoods(nutrient: Nutrient, table: List<Food>, preferred: Collection<String>): List<Food> {
+    val best = table.maxOfOrNull { it.per100.getValue(nutrient) } ?: return emptyList()
+    if (best <= 0) return emptyList()
+    val known = table.filter { f -> preferred.any { findFood(listOf(f), it) != null } }.toSet()
+    return table.filter { it.per100.getValue(nutrient) > 0 }
+        .sortedWith(compareByDescending<Food> { it in known && it.per100.getValue(nutrient) >= best / 4 }.thenByDescending { it.per100.getValue(nutrient) })
+        .take(SUGGEST_FOODS)
+}
+
+/** Wert für die Anzeige: „12 mg“, „0,5 µg“. */
+fun formatNutrient(n: Nutrient, value: Double): String =
+    (if (value >= 10) "%.0f" else "%.1f").format(Locale.GERMAN, value).removeSuffix(",0") + " " + n.unit
+
+// Speicherformat der Richtwerte: „Name=Wert“ je Eintrag.
+fun encodeNutrientRefs(refs: Map<Nutrient, Double>) = refs.map { (n, v) -> "${n.name}=$v" }.toSet()
+
+fun decodeNutrientRefs(set: Set<String>): Map<Nutrient, Double> = set.mapNotNull { e ->
+    val (k, v) = e.split('=', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+    val n = Nutrient.entries.firstOrNull { it.name == k } ?: return@mapNotNull null
+    v.toDoubleOrNull()?.takeIf { it > 0 }?.let { n to it }
+}.toMap()
+
+// Gekochte Mahlzeiten: gleiches Format wie Rezepte (Tag statt ID, Kochzeit 0).
+fun encodeCooked(meals: List<CookedMeal>) = encodeDishes(meals.map { Dish(it.day.toString(), it.name, it.used, 0) })
+
+fun decodeCooked(text: String): List<CookedMeal> = decodeDishes(text).orEmpty().mapNotNull { d ->
+    runCatching { LocalDate.parse(d.id) }.getOrNull()?.let { CookedMeal(it, d.name, d.ingredients) }
+}

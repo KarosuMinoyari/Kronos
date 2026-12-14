@@ -14,6 +14,13 @@ import de.oscar.tagesplan.logic.encodePantry
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.parseClock
 import de.oscar.tagesplan.logic.shoppingList
+import de.oscar.tagesplan.logic.COOKED_KEEP_DAYS
+import de.oscar.tagesplan.logic.CookedMeal
+import de.oscar.tagesplan.logic.Nutrient
+import de.oscar.tagesplan.logic.decodeCooked
+import de.oscar.tagesplan.logic.decodeNutrientRefs
+import de.oscar.tagesplan.logic.encodeCooked
+import de.oscar.tagesplan.logic.encodeNutrientRefs
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -55,6 +62,30 @@ class KitchenStore(context: Context) {
         }
         set(v) = prefs.edit().putString("cooked", v?.first).putString("cookedDay", v?.second?.toString()).apply()
 
+    /** Nährwerte im Koch-Tab zeigen (Optionen → Küche, Standard an). */
+    var nutritionOn: Boolean
+        get() = prefs.getBoolean("nutritionOn", true)
+        set(v) = prefs.edit().putBoolean("nutritionOn", v).apply()
+
+    /** Tagesrichtwerte je Nährstoff (nur geänderte gespeichert, sonst [Nutrient.dailyDefault]). */
+    var nutrientRefs: Map<Nutrient, Double>
+        get() = Nutrient.entries.associateWith { it.dailyDefault } + decodeNutrientRefs(prefs.getStringSet("nutrientRefs", null).orEmpty())
+        set(v) = prefs.edit().putStringSet("nutrientRefs", encodeNutrientRefs(v.filter { (n, x) -> x != n.dailyDefault })).apply()
+
+    /** Als gekocht eingetragene Mahlzeiten mit den verwendeten Mengen ([COOKED_KEEP_DAYS] Tage). */
+    var cookedMeals: List<CookedMeal>
+        get() = prefs.getString("cookedMeals", null)?.let(::decodeCooked).orEmpty()
+        set(v) = prefs.edit().putString("cookedMeals", encodeCooked(v)).apply()
+
+    fun addCooked(meal: CookedMeal) {
+        cookedMeals = cookedMeals.filter { it.day.isAfter(meal.day.minusDays(COOKED_KEEP_DAYS)) } + meal
+    }
+
+    /** Von Hand auf die Einkaufsliste gelegt (Nährwert-Vorschläge); fällt beim Abhaken weg. */
+    var extraShopping: List<Ingredient>
+        get() = prefs.getString("extraShopping", null)?.let(::decodePantry).orEmpty()
+        set(v) = prefs.edit().putString("extraShopping", encodePantry(v)).apply()
+
     var dinner: DinnerChoice?
         get() {
             val id = prefs.getString("dinner", null) ?: return null
@@ -65,6 +96,6 @@ class KitchenStore(context: Context) {
 
     fun shopping(day: LocalDate = LocalDate.now()): List<Ingredient> {
         val d = dishes
-        return shoppingList(d, pantry, threshold, dinnerOn(dinner, d, day))
+        return shoppingList(d, pantry, threshold, dinnerOn(dinner, d, day), extraShopping)
     }
 }

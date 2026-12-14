@@ -63,6 +63,25 @@ import de.oscar.tagesplan.logic.newlyLow
 import de.oscar.tagesplan.logic.replaceInPantry
 import de.oscar.tagesplan.logic.restockList
 import de.oscar.tagesplan.logic.setStock
+import de.oscar.tagesplan.R
+import de.oscar.tagesplan.logic.CookedMeal
+import de.oscar.tagesplan.logic.Food
+import de.oscar.tagesplan.logic.NUTRIENT_LOW_SHARE
+import de.oscar.tagesplan.logic.NUTRITION_DAYS
+import de.oscar.tagesplan.logic.Nutrient
+import de.oscar.tagesplan.logic.lowNutrients
+import de.oscar.tagesplan.logic.mealShares
+import de.oscar.tagesplan.logic.nutrientsOf
+import de.oscar.tagesplan.logic.parseNutritionTable
+import de.oscar.tagesplan.logic.recentMeals
+import de.oscar.tagesplan.logic.suggestFoods
+import de.oscar.tagesplan.logic.weekShares
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
@@ -90,9 +109,16 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.(
     var cooking by remember { mutableStateOf<Dish?>(null) }
     var lastCooked by remember { mutableStateOf(store.lastCooked) }
     var openPantry by remember { mutableStateOf<String?>(null) }
+    var extra by remember { mutableStateOf(store.extraShopping) }
+    var meals by remember { mutableStateOf(store.cookedMeals) }
+    val nutritionOn = remember { store.nutritionOn }
+    val refs = remember { store.nutrientRefs }
+    val table = remember(nutritionOn) {
+        if (nutritionOn) parseNutritionTable(context.resources.openRawResource(R.raw.naehrwerte).bufferedReader().use { it.readText() }) else emptyList()
+    }
 
     val dinner = dinnerOn(choice, dishes, today)
-    val shopping = shoppingList(dishes, pantry, store.threshold, dinner)
+    val shopping = shoppingList(dishes, pantry, store.threshold, dinner, extra)
     val restock = restockList(pantry).map { it.name.lowercase() }.toSet()
     val setPantry = { p: List<Ingredient> ->
         KitchenReminder.notifyLow(context, newlyLow(pantry, p))
@@ -127,7 +153,11 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.(
             CheckRow(
                 formatIngredient(item),
                 hint = if (item.name.lowercase() in restock) "Standardsache, unter der Mindestmenge" else null,
-                onCheck = { setPantry(addToPantry(pantry, listOf(item))) },
+                onCheck = {
+                    setPantry(addToPantry(pantry, listOf(item)))
+                    extra = extra.filter { it.name.lowercase() != item.name.lowercase() }
+                    store.extraShopping = extra
+                },
             )
         }
         item {
@@ -157,6 +187,8 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.(
                         setPantry(cook(pantry, used))
                         lastCooked = dish.name to today
                         store.lastCooked = lastCooked
+                        store.addCooked(CookedMeal(today, dish.name, used))
+                        meals = store.cookedMeals
                         cooking = null
                     },
                     onCancel = { cooking = null },
@@ -167,6 +199,7 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.(
                     hintColor = if (missing.isEmpty()) BlockColors.Green else Ink.Tertiary,
                     checked = dish.id == dinner?.id,
                     action = "GEKOCHT" to { cooking = dish },
+                    below = if (nutritionOn) ({ NutrientStrip(remember(dish, refs) { mealShares(nutrientsOf(dish.ingredients, table), refs) }) }) else null,
                     onCheck = {
                         choice = if (dish.id == dinner?.id) null else DinnerChoice(dish.id, today)
                         store.dinner = choice
@@ -181,6 +214,18 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.(
                 DishEditor(draft, onSave = { setDishes(dishes + it); edited = null }, onDelete = {}, onCancel = { edited = null })
             } else {
                 TextAction("+ Rezept hinzufügen", BlockColors.Green) { edited = Dish(newDishId(dishes), "", emptyList(), 20) }
+            }
+        }
+        if (nutritionOn) item {
+            val recent = recentMeals(meals, today)
+            val shares = remember(meals, today) { weekShares(meals, today, table, refs) }
+            val preferred = pantry.map { it.name } + dishes.flatMap { d -> d.ingredients.map { it.name } }
+            val suggestions = lowNutrients(shares).map { it to suggestFoods(it, table, preferred) }.takeIf { recent.isNotEmpty() }.orEmpty()
+            Header("Nährwerte", "letzte $NUTRITION_DAYS Tage")
+            NutritionWeek(recent, shares, suggestions, shopping.map { it.name.lowercase() }.toSet()) { f ->
+                extra = extra + Ingredient(f.name)
+                store.extraShopping = extra
+                onChange()
             }
         }
         item {
@@ -342,6 +387,7 @@ private fun CheckRow(
     checked: Boolean? = false,
     hintColor: androidx.compose.ui.graphics.Color = Ink.Tertiary,
     action: Pair<String, () -> Unit>? = null,
+    below: (@Composable () -> Unit)? = null,
     onCheck: () -> Unit,
 ) {
     Column(Modifier.clickable(role = Role.Button, onClick = onCheck)) {
@@ -358,6 +404,7 @@ private fun CheckRow(
             }
             action?.let { (label, onClick) -> TextAction(label, Ink.Secondary, onClick) }
         }
+        below?.invoke()
         Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
     }
 }
@@ -434,6 +481,46 @@ internal fun KitchenSettings() {
         Spacer(Modifier.width(28.dp))
         TextAction("+ Mehr", Ink.Secondary) { threshold = (threshold + 1).coerceAtMost(9); store.threshold = threshold }
     }
+    var nutritionOn by remember { mutableStateOf(store.nutritionOn) }
+    var refs by remember { mutableStateOf(store.nutrientRefs) }
+    var editingRefs by remember { mutableStateOf(false) }
+    SettingRow(
+        label = "Nährwerte",
+        hint = "Balken je Rezept, Wochenübersicht und Vorschläge im Koch-Tab. Grobe Richtwerte, keine Ernährungsberatung.",
+        value = if (nutritionOn) "AN" else "AUS",
+        valueColor = if (nutritionOn) BlockColors.Green else Ink.Tertiary,
+        modifier = Modifier.toggleable(nutritionOn, role = Role.Switch) { on -> nutritionOn = on; store.nutritionOn = on },
+    )
+    if (nutritionOn) {
+        if (editingRefs) {
+            val texts = remember { mutableStateOf(Nutrient.entries.associateWith { formatAmount(refs.getValue(it)) }) }
+            Spacer(Modifier.height(12.dp))
+            Nutrient.entries.forEach { n ->
+                Field("${n.title} pro Tag (${n.unit})", texts.value.getValue(n), { v -> texts.value = texts.value + (n to v.filter { it.isDigit() || it == ',' || it == '.' }.take(7)) }, KeyboardType.Decimal, mono = true)
+            }
+            Row {
+                TextAction("Übernehmen", BlockColors.Green) {
+                    refs = Nutrient.entries.associateWith { n -> texts.value.getValue(n).replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 } ?: refs.getValue(n) }
+                    store.nutrientRefs = refs
+                    editingRefs = false
+                }
+                Spacer(Modifier.width(24.dp))
+                TextAction("Standardwerte", Ink.Secondary) {
+                    refs = Nutrient.entries.associateWith { it.dailyDefault }
+                    store.nutrientRefs = refs
+                    editingRefs = false
+                }
+            }
+        } else {
+            SettingRow(
+                "Richtwerte pro Tag",
+                "ÄNDERN",
+                Ink.Secondary,
+                Modifier.clickable { editingRefs = true },
+                hint = Nutrient.entries.joinToString(" · ") { "${it.short} ${formatAmount(refs.getValue(it))} ${it.unit}" },
+            )
+        }
+    }
     var lowAlert by remember { mutableStateOf(store.lowAlertOn) }
     SettingRow(
         label = "Hinweis bei knappen Standardsachen",
@@ -471,5 +558,57 @@ internal fun KitchenSettings() {
         }
     } else {
         SettingRow("Uhrzeit der Erinnerung", formatClock(reminderAt), Ink.Primary, Modifier.clickable { editingTime = true })
+    }
+}
+
+/** Nährstoffe eines Rezepts als kleine Balken (Anteil am Richtwert einer Mahlzeit, voll ab 100 %). */
+@Composable
+private fun NutrientStrip(shares: Map<Nutrient, Double>) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Nutrient.entries.forEach { n ->
+            val share = shares[n] ?: 0.0
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "${n.title} etwa ${(share * 100).roundToInt()} Prozent einer Mahlzeit" }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().height(18.dp).background(Ink.Track), contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.fillMaxWidth().fillMaxHeight(share.coerceIn(0.0, 1.0).toFloat()).background(if (share >= NUTRIENT_LOW_SHARE) BlockColors.Green else Ink.Secondary))
+                }
+                Text(n.short, style = Type.RowHint.copy(fontSize = 9.sp), color = Ink.Tertiary, maxLines = 1)
+            }
+        }
+    }
+}
+
+/**
+ * Wochenübersicht: Anteil am Richtwert je Nährstoff aus den gekochten Mahlzeiten der letzten [NUTRITION_DAYS] Tage,
+ * knappe rot; für die knappsten Vorschläge aus der Tabelle (Vorrat und Rezepte zuerst), Tipp legt sie auf die Einkaufsliste.
+ */
+@Composable
+private fun NutritionWeek(meals: List<CookedMeal>, shares: Map<Nutrient, Double>, suggestions: List<Pair<Nutrient, List<Food>>>, onList: Set<String>, onAdd: (Food) -> Unit) {
+    Text("Grobe Richtwerte aus einer eigenen Tabelle, keine Ernährungsberatung. Zählt nur, was als gekocht eingetragen ist; Zutaten ohne Tabelleneintrag oder Menge fehlen.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
+    if (meals.isEmpty()) {
+        Text("In den letzten $NUTRITION_DAYS Tagen nichts als gekocht eingetragen. „GEKOCHT“ am Rezept.", style = Type.RowHint, color = Ink.Tertiary)
+        return
+    }
+    Text("${meals.size} ${if (meals.size == 1) "Mahlzeit" else "Mahlzeiten"} · Richtwert: ein Drittel des Tagesbedarfs je Tag", style = Type.RowHint, color = Ink.Secondary)
+    Spacer(Modifier.height(6.dp))
+    Nutrient.entries.forEach { n ->
+        val share = shares[n] ?: 0.0
+        val low = share < NUTRIENT_LOW_SHARE
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(n.title, style = Type.RowHint, color = if (low) BlockColors.Red else Ink.Secondary, modifier = Modifier.weight(1f))
+            Box(Modifier.width(96.dp).height(4.dp).background(Ink.Track)) {
+                Box(Modifier.fillMaxWidth(share.coerceIn(0.0, 1.0).toFloat()).height(4.dp).background(if (low) BlockColors.Red else BlockColors.Green))
+            }
+            Text("${(share * 100).roundToInt()} %", style = Type.Clock, color = Ink.Secondary, modifier = Modifier.width(64.dp).padding(start = 12.dp))
+        }
+    }
+    suggestions.forEach { (n, foods) ->
+        Spacer(Modifier.height(10.dp))
+        Text("Wenig ${n.title}, zum Beispiel:", style = Type.RowHint, color = Ink.Secondary)
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            foods.forEach { f ->
+                if (f.name.lowercase() in onList) Text("${f.name} ✓", style = Type.RowHint, color = BlockColors.Green, modifier = Modifier.padding(vertical = 12.dp))
+                else TextAction("+ ${f.name}", BlockColors.Green) { onAdd(f) }
+            }
+        }
     }
 }

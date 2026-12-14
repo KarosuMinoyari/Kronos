@@ -131,12 +131,13 @@ fun isReady(dish: Dish, pantry: List<Ingredient>) = missingFor(dish, pantry).isE
  * [threshold] Gerichte kochbereit sind, was den nächstbesten Gerichten (am wenigsten fehlt) fehlt, bis genug kochbereit
  * wären. Gleiche Zutaten werden zusammengefasst.
  */
-fun shoppingList(dishes: List<Dish>, pantry: List<Ingredient>, threshold: Int, dinner: Dish? = null): List<Ingredient> {
+fun shoppingList(dishes: List<Dish>, pantry: List<Ingredient>, threshold: Int, dinner: Dish? = null, extra: List<Ingredient> = emptyList()): List<Ingredient> {
     val notReady = dishes.map { it to missingFor(it, pantry) }.filter { it.second.isNotEmpty() }
     val readyCount = dishes.size - notReady.size
     val chosen = notReady.filter { it.first.id == dinner?.id } +
         notReady.filter { it.first.id != dinner?.id }.sortedBy { it.second.size }.take((threshold - readyCount).coerceAtLeast(0))
-    return (restockList(pantry) + chosen.flatMap { it.second }).fold(listOf()) { acc, i -> addTo(acc, i, max = true) }
+    // [extra]: von Hand dazugelegt (seit 1.33.0 per Tipp auf einen Nährwert-Vorschlag), bleibt bis zum Abhaken.
+    return (restockList(pantry) + chosen.flatMap { it.second } + extra).fold(listOf()) { acc, i -> addTo(acc, i, max = true) }
 }
 
 /** Fügt [item] hinzu: gleiche Zutat und Einheit → Mengen zusammen (bei [max] die größere), sonst ersetzt bzw. neu. */
