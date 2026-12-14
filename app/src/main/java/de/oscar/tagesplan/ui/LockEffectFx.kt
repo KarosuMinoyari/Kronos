@@ -47,7 +47,10 @@ import de.oscar.tagesplan.logic.EffectStrength
 import de.oscar.tagesplan.logic.LockEffect
 import de.oscar.tagesplan.logic.boltPulses
 import de.oscar.tagesplan.logic.boltTrail
+import de.oscar.tagesplan.logic.EFFECT_LAYER_FADE
 import de.oscar.tagesplan.logic.effectAlpha
+import de.oscar.tagesplan.logic.effectDepth
+import de.oscar.tagesplan.logic.effectLayers
 import de.oscar.tagesplan.logic.pulseAlpha
 import de.oscar.tagesplan.logic.pulseHead
 import de.oscar.tagesplan.logic.effectBand
@@ -126,15 +129,35 @@ fun Modifier.lockEffect(
         val u = density * scale
         val band = effectBand(level, w, h)
         val height = flameHeight(level, w, h)
-        var reachX = band * 1.5f
-        var reachY = band * 1.5f
-        val draw: DrawScope.(Float) -> Unit = when (effect) {
-            LockEffect.Waves -> { reachX = height * 1.25f; reachY = reachX; waves(w, h, u, height, s, accent) }
-            LockEffect.Flames -> { reachX = height * 1.2f; reachY = reachX; fire(w, h, u, height, s, level, accent, fire!!, dot!!) }
-            LockEffect.Frost -> { reachX = band * 1.3f; reachY = reachX; frost(w, h, u, band, s, level, ice!!, glint!!, fine!!, dot!!) }
-            LockEffect.Lightning -> { reachX = band * 1.7f; reachY = reachX; lightning(w, h, band, s, level, accent, strip!!, animate) }
-            LockEffect.Glitch -> { reachY = h * 0.3f; glitch(w, h, u, band, s, level, animate) }
+        val reachX: Float
+        val reachY: Float
+        when (effect) {
+            LockEffect.Waves -> { reachX = height * 1.25f; reachY = reachX }
+            LockEffect.Flames -> { reachX = height * 1.2f; reachY = reachX }
+            LockEffect.Frost -> { reachX = band * 1.3f; reachY = reachX }
+            LockEffect.Lightning -> { reachX = band * 1.7f; reachY = reachX }
+            LockEffect.Glitch -> { reachX = band * 1.5f; reachY = h * 0.3f }
         }
+        // Seit 1.30.0 Rahmenschichten (Stufe 1/2/3 = 1/2/3 Schichten, gestaffelt nach innen, alle innerhalb der
+        // Rahmentiefe). Jede Schicht einmal hier aufgebaut (Geometrie zwischengespeichert), je Bild nur gezeichnet.
+        val depth = effectDepth(effect, level, w, h)
+        class Built(val inset: Float, val lw: Float, val lh: Float, val speed: Float, val phase: Float, val draw: DrawScope.(Float) -> Unit)
+        val layers = effectLayers(effect, level).map { l ->
+            val i = l.inset * depth
+            val lw = w - 2 * i
+            val lh = h - 2 * i
+            val ls = s.copy(alpha = s.alpha * l.alpha)
+            val fn: DrawScope.(Float) -> Unit = when (effect) {
+                LockEffect.Waves -> waves(lw, lh, u, height * l.size, ls, accent)
+                // Innere Schichten lichter (größerer Abstand der Emitter), damit es nicht zu viele Sprites werden.
+                LockEffect.Flames -> fire(lw, lh, u, height * l.size, height * 0.42f / l.size, ls, level, accent, fire!!, dot!!)
+                LockEffect.Frost -> frost(lw, lh, u, band * l.size, ls, level, ice!!, glint!!, fine!!, dot!!)
+                LockEffect.Lightning -> lightning(w, h, band, ls, level, accent, strip!!, animate)
+                LockEffect.Glitch -> glitch(w, h, u, band, ls, level, animate)
+            }
+            Built(i, lw, lh, l.speed, l.phase, fn)
+        }
+        val fade = EFFECT_LAYER_FADE * depth
         val bounds = Rect(0f, 0f, w, h)
         val layer = Paint()
         onDrawWithContent {
@@ -143,7 +166,17 @@ fun Modifier.lockEffect(
                 clipRect(0f, 0f, w, h) {
                     // Eigene Ebene: die Ausblend-Maske wirkt nur auf den Effekt, nie auf den Inhalt darunter.
                     drawIntoCanvas { it.saveLayer(bounds, layer) }
-                    draw(time)
+                    layers.forEach { b ->
+                        val t = time * b.speed + b.phase
+                        if (b.inset <= 0f) b.draw(this, t)
+                        else translate(b.inset, b.inset) {
+                            // Innere Schicht in eigener Ebene: ihre Masken (Frost löscht innen) treffen nur sie selbst.
+                            drawIntoCanvas { it.saveLayer(Rect(0f, 0f, b.lw, b.lh), layer) }
+                            b.draw(this, t)
+                            softenOuterEdge(fade, b.lw, b.lh)
+                            drawIntoCanvas { it.restore() }
+                        }
+                    }
                     fadeToCenter(w, h, reachX, reachY)
                     drawIntoCanvas { it.restore() }
                 }
@@ -171,6 +204,17 @@ private fun DrawScope.fadeToCenter(w: Float, h: Float, rx: Float, ry: Float) {
         val corner = Offset(if (i == 0 || i == 3) 0f else w - rx, if (i < 2) 0f else h - ry)
         drawRect(Brush.radialGradient(listOf(erase, Color.Transparent), c, r), corner, Size(rx, ry), blendMode = out)
     }
+}
+
+/** Äußeren Rand einer inneren Schicht weich einblenden: am Rand ganz gelöscht, nach [fade] nach innen unverändert. */
+private fun DrawScope.softenOuterEdge(fade: Float, w: Float, h: Float) {
+    if (fade <= 0f) return
+    val erase = Color.Black
+    val out = BlendMode.DstOut
+    drawRect(Brush.verticalGradient(listOf(erase, Color.Transparent), 0f, fade), size = Size(w, fade), blendMode = out)
+    drawRect(Brush.verticalGradient(listOf(Color.Transparent, erase), h - fade, h), Offset(0f, h - fade), Size(w, fade), blendMode = out)
+    drawRect(Brush.horizontalGradient(listOf(erase, Color.Transparent), 0f, fade), size = Size(fade, h), blendMode = out)
+    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, erase), w - fade, w), Offset(w - fade, 0f), Size(fade, h), blendMode = out)
 }
 
 /** Punkt am Rand: [edge] 0 oben, 1 rechts, 2 unten, 3 links (im Uhrzeigersinn); [along] entlang der Kante, [inward] nach innen. */
@@ -321,7 +365,7 @@ private fun waves(w: Float, h: Float, u: Float, height: Float, s: EffectStrength
  * und blenden aus; additiv. Seit 1.27.0 vier Partikel je Emitter in deutlich verschiedenen Größen und kleine Funken.
  * Zufall nur je Partikel-Generation (ohne Zustand, nur aus der Zeit). Stufe: Höhe und Dichte.
  */
-private fun fire(w: Float, h: Float, u: Float, height: Float, s: EffectStrength, level: Int, accent: Color, sheet: ImageBitmap, dot: ImageBitmap): DrawScope.(Float) -> Unit {
+private fun fire(w: Float, h: Float, u: Float, height: Float, spacing: Float, s: EffectStrength, level: Int, accent: Color, sheet: ImageBitmap, dot: ImageBitmap): DrawScope.(Float) -> Unit {
     val hot = lerp(accent, Color.White, 0.8f)
     val dark = lerp(accent, Color.Black, 0.55f)
     val tints = List(8) { i ->
@@ -329,7 +373,6 @@ private fun fire(w: Float, h: Float, u: Float, height: Float, s: EffectStrength,
         ColorFilter.tint(if (a < 0.35f) lerp(hot, accent, a / 0.35f) else lerp(accent, dark, (a - 0.35f) / 0.65f), BlendMode.Modulate)
     }
     val sparkTint = ColorFilter.tint(hot, BlendMode.Modulate)
-    val spacing = height * 0.42f
     val perParticle = 4
     class Emitter(val edge: Int, val along: Float, val seed: Int, val life: Float)
     val rnd = Random(41)

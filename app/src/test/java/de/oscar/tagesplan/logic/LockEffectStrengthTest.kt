@@ -90,8 +90,10 @@ class LockEffectLayoutTest {
     }
 
     @Test fun alphaLoweredByAThirdExceptLightning() {
-        listOf(LockEffect.Waves, LockEffect.Flames, LockEffect.Frost, LockEffect.Glitch).forEach { e ->
+        listOf(LockEffect.Frost, LockEffect.Glitch).forEach { e ->
             (1..3).forEach { l -> assertEquals(effectStrength(l).alpha * 0.67f, effectAlpha(e, l), 1e-4f) }
+        }
+        listOf(LockEffect.Waves, LockEffect.Flames, LockEffect.Frost, LockEffect.Glitch).forEach { e ->
             assertTrue(effectAlpha(e, 1) < effectAlpha(e, 2) && effectAlpha(e, 2) < effectAlpha(e, 3)) // Stufen steigern weiter
         }
         assertEquals(1f, effectAlpha(LockEffect.Lightning, 3), 0f)
@@ -143,11 +145,12 @@ class LockEffectLayoutTest {
 
 class WaveLengthTest {
     @Test fun wavesAreTwiceAsLongAndCloseAround() {
-        assertEquals(2f * WAVE_LENGTH_OLD_DP, WAVE_LENGTH_DP, 0f)
+        // 1.27.1 verdoppelt (88 dp), seit 1.30.0 nochmal 30–40 % länger.
+        assertTrue(WAVE_LENGTH_DP / (2f * WAVE_LENGTH_OLD_DP) in 1.3f..1.4f)
         val perimeter = 2 * (360f + 740f)
-        val old = (perimeter / WAVE_LENGTH_OLD_DP).roundToInt()
+        val doubled = (perimeter / (2f * WAVE_LENGTH_OLD_DP)).roundToInt()
         val now = waveCount(perimeter, 1f)
-        assertTrue(now in old / 2 - 1..old / 2 + 1) // etwa halb so viele Wellenberge
+        assertTrue(now < doubled) // weniger Wellenberge als nach der Verdopplung
         // Ganze Zahl → nach einem Umlauf schließt sich die Kontur (Phase 2π·n), in allen Stufen gleich.
         val wavelength = perimeter / now
         assertEquals(WAVE_LENGTH_DP, wavelength, WAVE_LENGTH_DP * 0.05f)

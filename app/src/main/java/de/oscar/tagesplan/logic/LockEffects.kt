@@ -96,7 +96,38 @@ const val EFFECT_SOFT_ALPHA = 0.67f
 fun effectStrength(level: Int) = EFFECT_STRENGTHS[level.coerceIn(1, EFFECT_MAX_LEVEL) - 1]
 
 /** Deckkraft-Faktor eines Effekts auf [level] (zentral: Stufe × Dämpfung je Effekt). */
-fun effectAlpha(effect: LockEffect, level: Int) = effectStrength(level).alpha * if (effect == LockEffect.Lightning) 1f else EFFECT_SOFT_ALPHA
+fun effectAlpha(effect: LockEffect, level: Int) = effectStrength(level).alpha * when (effect) {
+    LockEffect.Lightning -> 1f
+    LockEffect.Flames -> EFFECT_SOFT_ALPHA * FLAME_ALPHA
+    LockEffect.Waves -> EFFECT_SOFT_ALPHA * WAVE_ALPHA
+    else -> EFFECT_SOFT_ALPHA
+}
+
+/** Flammen seit 1.30.0 noch etwas durchsichtiger (Faktor auf [EFFECT_SOFT_ALPHA]). */
+const val FLAME_ALPHA = 0.8f
+/** Wellen seit 1.30.0 noch etwas durchsichtiger (Faktor auf [EFFECT_SOFT_ALPHA]). */
+const val WAVE_ALPHA = 0.8f
+
+/**
+ * Eine Rahmenschicht (seit 1.30.0): [inset] Abstand vom Rand und [size] Tiefe, beide als Anteil der Rahmentiefe
+ * ([effectDepth]); [alpha] Deckkraft-Faktor, [speed] Tempo-Faktor, [phase] Zeitversatz in s. Schicht 0 = der bisherige
+ * Rahmen; weitere liegen gestaffelt weiter innen, kleiner und durchsichtiger, mit eigenem Tempo und eigener Phase.
+ * inset + size ≤ 1: alle Schichten zusammen bleiben innerhalb der gedeckelten Rahmentiefe.
+ */
+data class EffectLayer(val inset: Float, val size: Float, val alpha: Float, val speed: Float, val phase: Float)
+
+val EFFECT_LAYERS = listOf(
+    EffectLayer(inset = 0f, size = 1f, alpha = 1f, speed = 1f, phase = 0f),
+    EffectLayer(inset = 0.22f, size = 0.62f, alpha = 0.6f, speed = 1.3f, phase = 7.3f),
+    EffectLayer(inset = 0.40f, size = 0.45f, alpha = 0.38f, speed = 0.8f, phase = 13.1f),
+)
+/** Weiches Einblenden am äußeren Rand einer inneren Schicht (Anteil der Rahmentiefe), keine harte Kante. */
+const val EFFECT_LAYER_FADE = 0.15f
+
+/** Schichten je Stufe: 1/2/3 für Wellen, Flammen und Frost; Blitze (Pulse) und Glitch bleiben einschichtig. */
+fun effectLayers(effect: LockEffect, level: Int): List<EffectLayer> =
+    if (effect == LockEffect.Lightning || effect == LockEffect.Glitch) EFFECT_LAYERS.take(1)
+    else EFFECT_LAYERS.take(level.coerceIn(1, EFFECT_MAX_LEVEL))
 
 /** Randstreifen in px für eine Karte von [w] × [h]: folgt der kürzeren Seite, sieht gedreht gleich aus. */
 fun effectBand(level: Int, w: Float, h: Float) = min(w, h) * min(effectStrength(level).depth, EFFECT_MAX_DEPTH)
@@ -204,8 +235,8 @@ fun loopNoise(x: Float, period: Float, seed: Int = 0): Float {
 /** Flammenzungen je Kante: Stufe 1..3 steigert die Dichte (mehr, enger stehende Zungen). */
 fun flameTongues(edgeLength: Float, tongueWidth: Float, level: Int) = maxOf(2, (edgeLength / tongueWidth * effectStrength(level).count).roundToInt())
 
-/** Wellenlänge der Wellen in dp, in allen Stufen gleich (seit 1.27.1 doppelt so lang wie zuvor 44 dp). */
-const val WAVE_LENGTH_DP = 88f
+/** Wellenlänge der Wellen in dp, in allen Stufen gleich (1.27.1: 88 dp = doppelt so lang wie 44; seit 1.30.0 weitere 36 %). */
+const val WAVE_LENGTH_DP = 120f
 /** Bis 1.27.0 genutzte Wellenlänge (Stufe 1); Bezug, damit die Wellenberge gleich schnell wandern wie vorher. */
 const val WAVE_LENGTH_OLD_DP = 44f
 

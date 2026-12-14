@@ -2,14 +2,16 @@
 
 Alle Dateien liegen in der APK (`app/src/main/res/drawable-nodpi/`), die App lädt nichts aus dem Netz. Nur CC0 (gemeinfrei, kommerzielle Nutzung ohne Namensnennung erlaubt). Umgewandelt mit ffmpeg nach WebP (auf Schwarz gelegt, Graustufen, zugeschnitten, verkleinert, zu waagerechten Sheets zusammengesetzt); die App färbt sie zur Laufzeit in der Akzentfarbe ein und überlagert additiv.
 
+Seit 1.30.0 haben alle Texturen einen echten Alpha-Kanal (vorher deckendes Schwarz, das in der Effekt-Ebene als schwarzes Rechteck sichtbar war): Alpha = hellster Farbkanal, Farbe entsprechend aufgehellt (gleiche Wirkung beim additiven Zeichnen, Schwarz ganz durchsichtig). Sprite-Sheets sind jetzt PNG (RGBA) und an den Bildrändern auf Alpha 0 ausgeblendet (Blitz-Bahnen nur oben/unten, damit sie nahtlos aneinander anschließen), Eis bleibt WebP mit Alpha. Geprüft in `EffectTextureAlphaTest`. Quellen und Lizenzen unverändert.
+
 | Datei | Verwendet für | Quelle (Dateien) | Autor | Link | Lizenz |
 |---|---|---|---|---|---|
-| `fx_fire_particles.webp` (5 × 192², 7 KB) | „Flammen“: aufsteigende Feuerpartikel | Particle Pack: `flame_01.png`–`flame_04.png`, `fire_01.png` | Kenney Vleugels (Kenney.nl) | https://opengameart.org/content/particle-pack-80-sprites (auch https://kenney.nl/assets/particle-pack) | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) |
-| `fx_bolt_strip.webp` (3 Bahnen à 512×128 untereinander, 11 KB) | „Blitze“: feste Blitz-Bahn rundherum, vom Puls aufgehellt | Particle Pack: `spark_07.png`, `spark_05.png` und `spark_06.png` (gedreht) | Kenney Vleugels | wie oben | CC0 1.0 |
-| `fx_dot.webp` (64², < 1 KB) | „Frost“: glitzernde Lichtpunkte, „Flammen“: kleine Funken | Particle Pack: `circle_05.png` | Kenney Vleugels | wie oben | CC0 1.0 |
-| `fx_ice.webp` (512², 32 KB) | „Frost“: Eisschicht am Rand (gekachelt) | ambientCG „Ice 002“, `Ice002_1K-JPG_Color.jpg` | ambientCG (Lennart Demes) | https://ambientcg.com/view?id=Ice002 | CC0 1.0 (https://docs.ambientcg.com/license/) |
-| `fx_ice_glint.webp` (512², 30 KB) | „Frost“: wandernde Glanzebene | ambientCG „Ice 001“, `Ice001_1K-JPG_Color.jpg` | ambientCG (Lennart Demes) | https://ambientcg.com/view?id=Ice001 | CC0 1.0 |
-| `fx_ice_fine.webp` (512², 22 KB) | „Frost“: feine Kristalle (halb so groß gekachelt) | ambientCG „Ice 003“, `Ice003_1K-JPG_Color.jpg` | ambientCG (Lennart Demes) | https://ambientcg.com/view?id=Ice003 | CC0 1.0 |
+| `fx_fire_particles.png` (5 × 192², 57 KB) | „Flammen“: aufsteigende Feuerpartikel | Particle Pack: `flame_01.png`–`flame_04.png`, `fire_01.png` | Kenney Vleugels (Kenney.nl) | https://opengameart.org/content/particle-pack-80-sprites (auch https://kenney.nl/assets/particle-pack) | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) |
+| `fx_bolt_strip.png` (3 Bahnen à 512×128 untereinander, 79 KB) | „Blitze“: feste Blitz-Bahn rundherum, vom Puls aufgehellt | Particle Pack: `spark_07.png`, `spark_05.png` und `spark_06.png` (gedreht) | Kenney Vleugels | wie oben | CC0 1.0 |
+| `fx_dot.png` (64², 2 KB) | „Frost“: glitzernde Lichtpunkte, „Flammen“: kleine Funken | Particle Pack: `circle_05.png` | Kenney Vleugels | wie oben | CC0 1.0 |
+| `fx_ice.webp` (512², 140 KB) | „Frost“: Eisschicht am Rand (gekachelt) | ambientCG „Ice 002“, `Ice002_1K-JPG_Color.jpg` | ambientCG (Lennart Demes) | https://ambientcg.com/view?id=Ice002 | CC0 1.0 (https://docs.ambientcg.com/license/) |
+| `fx_ice_glint.webp` (512², 136 KB) | „Frost“: wandernde Glanzebene | ambientCG „Ice 001“, `Ice001_1K-JPG_Color.jpg` | ambientCG (Lennart Demes) | https://ambientcg.com/view?id=Ice001 | CC0 1.0 |
+| `fx_ice_fine.webp` (512², 108 KB) | „Frost“: feine Kristalle (halb so groß gekachelt) | ambientCG „Ice 003“, `Ice003_1K-JPG_Color.jpg` | ambientCG (Lennart Demes) | https://ambientcg.com/view?id=Ice003 | CC0 1.0 |
 
 Selbst gezeichnet (keine passende freie Textur): „Wellen“ (weiche Schichten, sollte den bisherigen Look behalten) und „Glitch“ (Farbversatz-Streifen). Bei „Frost“ sind Eisgrenze und Lichtreflexe Verläufe.
 
