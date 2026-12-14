@@ -1,5 +1,8 @@
 package de.oscar.tagesplan.lock
 
+import de.oscar.tagesplan.ui.MealCheck
+import de.oscar.tagesplan.ui.MealSheet
+import de.oscar.tagesplan.ui.MealUi
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -112,6 +115,7 @@ class LockCardActivity : ComponentActivity() {
     private var backgroundLevel by mutableStateOf(1)
     private var evening by mutableStateOf<Evening?>(null)
     private var eveningChoice by mutableStateOf<String?>(null)
+    private val meals = MealUi()
 
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = finish()
@@ -134,16 +138,20 @@ class LockCardActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
         setContent {
             TagesplanTheme {
+                Box {
                 LockCard(
                     rememberNow(shown), plan, shop.frameItem.id, cardPaint(shop.colorItem.id), motion = shown && shop.motion, fps = shop.fps,
                     backgroundId = shop.backgroundItem.id.takeIf { shop.backgroundOn }, backgroundLevel = backgroundLevel, frameLevel = shop.frameLevelOf(shop.frameItem.id), onDismiss = ::finish,
                     effect = effect, effectLevel = effect?.let(shop::effectLevelOf) ?: 1,
                     evening = evening, eveningChoice = eveningChoice,
                     onEvening = { name ->
-                        EveningReminder.choose(this, LocalDate.now(), name)
+                        EveningReminder.choose(this@LockCardActivity, LocalDate.now(), name)
                         loadPlan()
                     },
+                    meals = meals,
                 )
+                MealSheet(meals)
+                }
             }
         }
     }
@@ -157,6 +165,7 @@ class LockCardActivity : ComponentActivity() {
         effect = shop.activeEffect(LocalDate.now())
         backgroundLevel = de.oscar.tagesplan.logic.backgroundLevel(ratings.streak.count)
         shown = true
+        meals.version++ // in der App Abgehaktes neu lesen
     }
 
     private fun loadPlan() {
@@ -195,6 +204,7 @@ internal fun LockCard(
     evening: Evening? = null,
     eveningChoice: String? = null,
     onEvening: (String) -> Unit = {},
+    meals: MealUi? = null,
     footer: @Composable () -> Unit = { Label("←  Zur Seite wischen  →") },
 ) {
     val status = planStatusAt(now.toLocalTime(), plan)
@@ -283,6 +293,10 @@ internal fun LockCard(
                 Text(countdown(status.remaining), style = Type.Countdown, color = paint.accent)
                 // Abend-Wahl nur vor „ab“; danach zeigt die Karte nur noch die gewählte Variante (steckt im Plan).
                 evening?.takeIf { minuteOf(now.toLocalTime()) < it.fromMin }?.let { EveningChips(it, eveningChoice, onEvening) }
+                meals?.let {
+                    Spacer(Modifier.height(20.dp))
+                    MealCheck(it, now, plan)
+                }
 
                 Spacer(Modifier.weight(1f))
 

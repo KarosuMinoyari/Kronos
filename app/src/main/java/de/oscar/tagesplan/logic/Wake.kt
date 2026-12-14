@@ -12,7 +12,7 @@ const val WAKE_FULL_MINUTES = 15L
 /** … bis so viele die Hälfte, danach keine. */
 const val WAKE_HALF_MINUTES = 30L
 /** Abstand der Wiederholungen, bis Frühstück abgehakt ist. */
-const val SNOOZE_MINUTES = 10L
+const val SNOOZE_MINUTES = 5L
 /** So lange klingelt es höchstens am Stück, dann kommt die nächste Wiederholung. */
 const val RING_MINUTES = 5L
 /** Sicherheitsgrenze: so lange nach der Weckzeit wird höchstens wiederholt. */

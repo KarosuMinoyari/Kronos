@@ -1,5 +1,6 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.logic.SNOOZE_MINUTES
 import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
@@ -85,7 +86,7 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
         label = "Wecker",
         hint = when {
             wake == null -> "Kein Block „Aufstehen“ im Plan: es gibt keine Weckzeit."
-            else -> "Klingelt zu Beginn von „${wake.title}“ (${formatClock(wake.start)}) und alle 10 Minuten wieder, bis Frühstück abgehakt ist. " +
+            else -> "Klingelt zu Beginn von „${wake.title}“ (${formatClock(wake.start)}) und alle $SNOOZE_MINUTES Minuten wieder, bis Frühstück abgehakt ist. " +
                 "Aus = sofort Ruhe."
         },
         value = if (enabled) "AN" else "AUS",

@@ -1,0 +1,90 @@
+package de.oscar.tagesplan.logic
+
+import de.oscar.tagesplan.data.DefaultPlan
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
+
+class MealsTest {
+    private fun open(meal: Meal, h: Int, m: Int) = mealOpen(DefaultPlan, meal, null, LocalTime.of(h, m))
+
+    @Test fun mealsHangOnTheFoodBlocks() {
+        assertEquals("Aufstehen und Frühstück", mealBlock(DefaultPlan, Meal.Breakfast)?.first?.title)
+        assertEquals("Mensa", mealBlock(DefaultPlan, Meal.Lunch)?.first?.title)
+        assertEquals("Kochen und Abendessen", mealBlock(DefaultPlan, Meal.Dinner)?.first?.title)
+        assertTrue(isAwayBlock(mealBlock(DefaultPlan, Meal.Lunch)!!.first))
+        assertNull(mealOf(DefaultPlan.first { it.title == "Lernen" }))
+    }
+
+    @Test fun buttonBufferIs15InTheMorningAnd30Otherwise() {
+        // Frühstück 05:45–06:00
+        assertFalse(open(Meal.Breakfast, 5, 29))
+        assertTrue(open(Meal.Breakfast, 5, 30))
+        assertTrue(open(Meal.Breakfast, 6, 15))
+        assertFalse(open(Meal.Breakfast, 6, 16))
+        // Mensa 13:00–13:30
+        assertFalse(open(Meal.Lunch, 12, 29))
+        assertTrue(open(Meal.Lunch, 12, 30))
+        assertTrue(open(Meal.Lunch, 14, 0))
+        assertFalse(open(Meal.Lunch, 14, 1))
+        // Ohne Essens-Block gilt die To-do-Uhrzeit, ohne beides nie.
+        assertTrue(mealOpen(emptyList(), Meal.Dinner, LocalTime.of(19, 0), LocalTime.of(18, 30)))
+        assertFalse(mealOpen(emptyList(), Meal.Dinner, null, LocalTime.of(18, 30)))
+    }
+
+    @Test fun unknownPricesAreNotZero() {
+        val prices = mapOf(priceKey("Nudeln", "g") to unitPrice(Ingredient("Nudeln", 500.0, "g"), 100))
+        val cost = mealCost(listOf(Ingredient("nudeln", 0.25, "kg"), Ingredient("Salz"), Ingredient("Pesto", 1.0, "Glas")), prices)
+        assertEquals(50, cost.cents)
+        assertEquals(listOf("Salz", "Pesto"), cost.unknown)
+        assertNull(mealCost(listOf(Ingredient("Pesto", 1.0)), prices).cents)
+    }
+
+    @Test fun euroInput() {
+        assertEquals(350, parseCents("3,5"))
+        assertEquals(300, parseCents("3"))
+        assertEquals(300, parseCents("3,"))
+        assertNull(parseCents(""))
+        assertNull(parseCents("3,555"))
+        assertEquals("3,05 €", formatEuro(305))
+    }
+
+    @Test fun receiptLinesAreSuggestions() {
+        val lines = parseReceipt("500 g Nudeln 1,29\nMilch 0.99 € A\nBrot\n\nSUMME 2,28")
+        assertEquals(
+            listOf(
+                ReceiptLine(Ingredient("Nudeln", 500.0, "g"), 129),
+                ReceiptLine(Ingredient("Milch"), 99),
+                ReceiptLine(Ingredient("Brot"), null),
+            ),
+            lines,
+        )
+    }
+
+    @Test fun monthsSplitAwayAndCooked() {
+        val day = LocalDate.of(2026, 12, 3)
+        val months = monthCosts(
+            listOf(
+                MealRecord(day, Meal.Lunch, true, 450),
+                MealRecord(day, Meal.Dinner, false, 200, unknown = 1),
+                MealRecord(day, Meal.Breakfast, true, null),
+                MealRecord(day.minusMonths(1), Meal.Lunch, true, 300),
+            ),
+        )
+        assertEquals(MonthCost(YearMonth.of(2026, 12), 450, 200, 2), months[0])
+        assertEquals(300, months[1].total)
+    }
+
+    @Test fun deductedIsWhatReallyLeftThePantry() {
+        val before = listOf(Ingredient("Reis", 100.0, "g"), Ingredient("Salz"))
+        val after = cook(before, listOf(Ingredient("Reis", 250.0, "g")))
+        assertEquals(listOf(Ingredient("Reis", 100.0, "g")), deducted(before, after))
+    }
+
+    @Test fun alarmRepeatsEveryFiveMinutes() = assertEquals(5L, SNOOZE_MINUTES)
+}

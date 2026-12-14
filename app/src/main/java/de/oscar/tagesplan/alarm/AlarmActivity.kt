@@ -1,5 +1,6 @@
 package de.oscar.tagesplan.alarm
 
+import de.oscar.tagesplan.logic.SNOOZE_MINUTES
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -137,7 +138,7 @@ private fun AlarmScreen(kind: AlarmKind, summary: String?, done: Boolean, onWake
                 }
                 if (kind.countsAsWake()) {
                     Spacer(Modifier.height(10.dp))
-                    Text("Frühstück in der To-do-Liste abhaken, sonst klingelt es in 10 Minuten wieder.", style = Type.RowHint, color = Ink.Secondary)
+                    Text("Frühstück unter Heute oder auf der Karte abhaken, sonst klingelt es in $SNOOZE_MINUTES Minuten wieder.", style = Type.RowHint, color = Ink.Secondary)
                 }
                 Spacer(Modifier.height(24.dp))
                 Box(

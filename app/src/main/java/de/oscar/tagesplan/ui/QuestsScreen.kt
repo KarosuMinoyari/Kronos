@@ -1,5 +1,6 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.logic.Meal
 import android.os.SystemClock
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -258,12 +259,15 @@ internal fun LazyListScope.todoSection(
     onSort: (TodoSort) -> Unit,
 ) {
     val own = ui.editing || ui.draft != null
-    val shown = if (own) ui.draft ?: todos else sortTodos(todos, ui.sort) { todoQuest(it).id in settledDone }
+    // Die Mahlzeiten werden seit 1.36.0 unter Heute und auf der Karte abgehakt; nur beim Bearbeiten stehen sie hier.
+    val mealIds = Meal.entries.map { it.todoId }
+    val others = todos.filter { it.id !in mealIds }
+    val shown = (if (own) ui.draft ?: todos else sortTodos(todos, ui.sort) { todoQuest(it).id in settledDone }).filter { ui.editing || it.id !in mealIds }
     val draggable = own || ui.sort == TodoSort.Own
     item {
         SectionHeader(
             "To-do · täglich",
-            "heute ${todos.count { todoQuest(it).id in doneToday }}/${todos.size}",
+            "heute ${others.count { todoQuest(it).id in doneToday }}/${others.size}",
             action = if (ui.editing) "FERTIG" else "BEARBEITEN",
         ) { ui.editing = !ui.editing; ui.edited = null }
         if (!ui.editing) SortChips(TodoSort.entries, ui.sort, { it.label }, onSelect = onSort)

@@ -1,5 +1,7 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.data.MealStore
+import de.oscar.tagesplan.logic.monthCosts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -110,6 +112,9 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.(
     var lastCooked by remember { mutableStateOf(store.lastCooked) }
     var openPantry by remember { mutableStateOf<String?>(null) }
     var extra by remember { mutableStateOf(store.extraShopping) }
+    val mealStore = remember { MealStore(context) }
+    var priced by remember { mutableStateOf<Ingredient?>(null) }
+    val months = remember { monthCosts(mealStore.records) }
     var meals by remember { mutableStateOf(store.cookedMeals) }
     val nutritionOn = remember { store.nutritionOn }
     val refs = remember { store.nutrientRefs }
@@ -155,12 +160,21 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.(
                 hint = if (item.name.lowercase() in restock) "Standardsache, unter der Mindestmenge" else null,
                 onCheck = {
                     setPantry(addToPantry(pantry, listOf(item)))
+                    priced = item
                     extra = extra.filter { it.name.lowercase() != item.name.lowercase() }
                     store.extraShopping = extra
                 },
             )
         }
         item {
+            priced?.let { p -> PriceAsk(p, onSave = { mealStore.setPrice(p, it); priced = null }, onSkip = { priced = null }) }
+            ReceiptEntry { lines ->
+                setPantry(addToPantry(pantry, lines.map { it.item }))
+                lines.forEach { l -> l.cents?.let { mealStore.setPrice(l.item, it) } }
+                val bought = lines.map { it.item.name.lowercase() }.toSet()
+                extra = extra.filter { it.name.lowercase() !in bought }
+                store.extraShopping = extra
+            }
             Header("Rezepte", "${dishes.count { isReady(it, pantry) }}/${dishes.size} kochbereit")
             Row {
                 lastCooked?.let { (name, day) ->
@@ -227,6 +241,10 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.(
                 store.extraShopping = extra
                 onChange()
             }
+        }
+        item {
+            Header("Essenskosten", "pro Monat")
+            CostOverview(months)
         }
         item {
             Header("Vorrat", "${pantry.size}")

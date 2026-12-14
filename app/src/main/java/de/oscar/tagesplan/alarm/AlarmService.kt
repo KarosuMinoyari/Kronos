@@ -127,8 +127,7 @@ class AlarmService : Service() {
         vibrator?.cancel()
         val kind = ringingKind.value
         ringingKind.value = null
-        // Probe: keine Wiederholung. Sonst alle 10 Minuten wieder, bis Frühstück abgehakt ist.
-        // Probe und Block-Wecker: keine Wiederholung. Sonst alle 10 Minuten wieder, bis Frühstück abgehakt ist.
+        // Probe und Block-Wecker: keine Wiederholung. Sonst alle SNOOZE_MINUTES wieder, bis Frühstück abgehakt ist.
         if (kind.countsAsWake()) Alarm.planRepeat(this) else Alarm.sync(this)
         if (!dismissed) Log.i("Kronos", "Wecker ohne Antwort beendet, Wiederholung geplant")
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -222,6 +221,11 @@ class AlarmService : Service() {
         private val ringingKind = MutableStateFlow<AlarmKind?>(null)
         /** Was gerade klingelt (null = nichts); die Activity schließt sich, wenn es endet. */
         val ringing: StateFlow<AlarmKind?> = ringingKind
+
+        /** Stellt einen gerade klingelnden Morgenwecker ab (Frühstück abgehakt); Nap- und Probe-Wecker bleiben. */
+        fun silence(context: Context) {
+            if (ringingKind.value.countsAsWake()) context.startService(Intent(context, AlarmService::class.java).setAction(ACTION_DISMISS))
+        }
 
         fun fire(context: Context) {
             runCatching { context.startForegroundService(Intent(context, AlarmService::class.java)) }

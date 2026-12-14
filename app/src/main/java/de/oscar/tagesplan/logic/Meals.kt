@@ -1,0 +1,148 @@
+package de.oscar.tagesplan.logic
+
+import de.oscar.tagesplan.data.BreakfastId
+import de.oscar.tagesplan.data.PlanBlock
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
+
+/* Mahlzeiten (seit 1.36.0): Fenster um die Essens-Blöcke, Zutatenpreise, Kosten, Kassenbon von Hand. */
+
+/** [todoId] = bisheriger To-do-Eintrag (gleicher Haken, gleiche Punkte, Frühstück beendet den Wecker). */
+enum class Meal(val todoId: String, val title: String, val short: String, val padMinutes: Int) {
+    Breakfast(BreakfastId, "Frühstück", "Früh", 15),
+    Lunch("lunch", "Mittagessen", "Mittag", 30),
+    Dinner("dinner", "Abendessen", "Abend", 30),
+}
+
+/** Beginn von Mittag bzw. Abend für Blöcke, die nur „Essen“ oder „Kochen“ heißen. */
+private const val LUNCH_FROM_MIN = 10 * 60 + 30
+private const val DINNER_FROM_MIN = 15 * 60 + 30
+private val PlainMeal = Regex("\\b(essen|kochen)\\b")
+
+/** Welche Mahlzeit ein Block ist, sonst null. */
+fun mealOf(block: PlanBlock): Meal? {
+    val t = block.title.lowercase()
+    return when {
+        "frühstück" in t -> Meal.Breakfast
+        "mittag" in t || "mensa" in t -> Meal.Lunch
+        "abendessen" in t || "abendbrot" in t -> Meal.Dinner
+        PlainMeal.containsMatchIn(t) -> minuteOf(block.start).let {
+            if (it < LUNCH_FROM_MIN) Meal.Breakfast else if (it < DINNER_FROM_MIN) Meal.Lunch else Meal.Dinner
+        }
+        else -> null
+    }
+}
+
+/** Mensa zählt als auswärts. */
+fun isAwayBlock(block: PlanBlock) = block.title.contains("mensa", ignoreCase = true)
+
+/** Essens-Block der Mahlzeit im Tagesplan und seine Länge (bis zum nächsten Block). */
+fun mealBlock(plan: List<PlanBlock>, meal: Meal): Pair<PlanBlock, Int>? {
+    val sorted = plan.sortedBy { it.start }
+    val i = sorted.indexOfFirst { mealOf(it) == meal }
+    if (i < 0) return null
+    return sorted[i] to Math.floorMod(minuteOf(sorted[(i + 1) % sorted.size].start) - minuteOf(sorted[i].start), DAY_MINUTES)
+}
+
+/**
+ * Ist der Knopf der Mahlzeit bei [now] aktiv? Von [Meal.padMinutes] vor bis so lange nach dem Essens-Block;
+ * ohne Block im Plan um die Uhrzeit des To-do-Eintrags ([fallback]).
+ */
+fun mealOpen(plan: List<PlanBlock>, meal: Meal, fallback: LocalTime?, now: LocalTime): Boolean {
+    val block = mealBlock(plan, meal)
+    val start = block?.let { minuteOf(it.first.start) } ?: fallback?.let(::minuteOf) ?: return false
+    val from = start - meal.padMinutes
+    return Math.floorMod(minuteOf(now) - from, DAY_MINUTES) <= (block?.second ?: 0) + 2 * meal.padMinutes
+}
+
+// ---- Preise ----
+
+/** Grundeinheit und Faktor: kg→g, l→ml, alles andere bleibt (auch ohne Einheit). */
+private fun baseUnit(unit: String): Pair<String, Double> = when (unit.lowercase()) {
+    "kg" -> "g" to 1000.0
+    "l" -> "ml" to 1000.0
+    else -> unit.lowercase() to 1.0
+}
+
+fun priceKey(name: String, unit: String) = name.trim().lowercase() + "|" + baseUnit(unit).first
+
+/** Cent je Grundeinheit aus einem Einkauf (ohne Menge = ein Stück). */
+fun unitPrice(item: Ingredient, cents: Int): Double = cents / ((item.amount?.takeIf { it > 0 } ?: 1.0) * baseUnit(item.unit).second)
+
+/** [cents] = Summe der bekannten Zutaten (null = keine bekannt), [unknown] = Zutaten ohne Preis oder Menge. */
+data class MealCost(val cents: Int?, val unknown: List<String>)
+
+fun mealCost(used: List<Ingredient>, prices: Map<String, Double>): MealCost {
+    var sum = 0.0
+    var known = 0
+    val unknown = mutableListOf<String>()
+    used.filter { it.amount == null || it.amount > 0 }.forEach { i ->
+        val price = prices[priceKey(i.name, i.unit)]
+        if (price == null || i.amount == null) unknown += i.name
+        else {
+            sum += price * i.amount * baseUnit(i.unit).second
+            known++
+        }
+    }
+    return MealCost(if (known == 0) null else Math.round(sum).toInt(), unknown)
+}
+
+/** „3“, „3,5“, „3,50“ → Cent; sonst null. */
+fun parseCents(text: String): Int? =
+    Regex("(\\d{1,4})(?:[.,](\\d{0,2}))?").matchEntire(text.trim())?.let { m ->
+        m.groupValues[1].toInt() * 100 + m.groupValues[2].padEnd(2, '0').toInt()
+    }
+
+fun formatEuro(cents: Int) = "${cents / 100},${(cents % 100).toString().padStart(2, '0')} €"
+
+// ---- Protokoll und Monatsübersicht ----
+
+/** Eine gegessene Mahlzeit. [cents] null = Preis unbekannt; [used] = tatsächlich vom Vorrat Abgezogenes (für die Rücknahme). */
+data class MealRecord(
+    val day: LocalDate,
+    val meal: Meal,
+    val away: Boolean,
+    val cents: Int?,
+    val unknown: Int = 0,
+    val dish: String? = null,
+    val used: List<Ingredient> = emptyList(),
+)
+
+/** Was [cook] wirklich abgezogen hat (Vorrat vorher minus nachher). */
+fun deducted(before: List<Ingredient>, after: List<Ingredient>): List<Ingredient> = before.zip(after).mapNotNull { (a, b) ->
+    val d = (a.amount ?: return@mapNotNull null) - (b.amount ?: return@mapNotNull null)
+    if (d > 0) Ingredient(a.name, d, a.unit) else null
+}
+
+data class MonthCost(val month: YearMonth, val away: Int, val cooked: Int, val incomplete: Int) {
+    val total get() = away + cooked
+}
+
+/** Monatssummen, neuester zuerst. [MonthCost.incomplete] zählt Mahlzeiten mit unbekanntem (Teil-)Preis. */
+fun monthCosts(records: List<MealRecord>): List<MonthCost> = records.groupBy { YearMonth.from(it.day) }
+    .map { (month, r) ->
+        MonthCost(
+            month,
+            r.filter { it.away }.sumOf { it.cents ?: 0 },
+            r.filter { !it.away }.sumOf { it.cents ?: 0 },
+            r.count { it.cents == null || it.unknown > 0 },
+        )
+    }
+    .sortedByDescending { it.month }
+
+// ---- Kassenbon von Hand ----
+
+data class ReceiptLine(val item: Ingredient, val cents: Int?)
+
+private val ReceiptPrice = Regex("^(.*?)\\s+(\\d{1,4}[.,]\\d{2})\\s*(?:€|EUR)?(?:\\s+[A-Z])?$")
+private val ReceiptSkip = Regex("^(summe|total|gesamt|zu zahlen|ec\\b|bar\\b|karte|mwst|rückgeld)", RegexOption.IGNORE_CASE)
+
+/** Eine Zeile je Posten, z. B. „500 g Nudeln 1,29“; Preis optional, Summenzeilen werden übergangen. */
+fun parseReceipt(text: String): List<ReceiptLine> = text.lines().map(String::trim)
+    .filter { it.isNotEmpty() && !ReceiptSkip.containsMatchIn(it) }
+    .mapNotNull { line ->
+        val m = ReceiptPrice.matchEntire(line)
+        val item = parseIngredient(m?.groupValues?.get(1) ?: line) ?: return@mapNotNull null
+        ReceiptLine(item, m?.let { parseCents(it.groupValues[2]) })
+    }

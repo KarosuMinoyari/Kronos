@@ -141,6 +141,7 @@ fun KronosApp(
     val cookHint = remember(kitchenVersion, now.toLocalDate()) {
         de.oscar.tagesplan.logic.kitchenHint(dinnerOn(kitchenStore.dinner, kitchenStore.dishes, now.toLocalDate()), de.oscar.tagesplan.logic.restockList(kitchenStore.pantry))
     }
+    val meals = remember { MealUi { quests = questStore.load(); kitchenVersion++ } }
     val scope = rememberCoroutineScope()
     val fx = remember { CoinFx(scope) }
     fx.motion = active && shop.motion
@@ -266,6 +267,8 @@ fun KronosApp(
                             animate = active && shop.motion,
                             fps = shop.fps,
                             cookHint = cookHint,
+                            meals = meals,
+                            today = now,
                             evening = week.openEvening(now.toLocalDate(), now.toLocalTime()),
                             eveningChoice = eveningChoice,
                             onEvening = { name ->

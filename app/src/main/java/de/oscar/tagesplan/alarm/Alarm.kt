@@ -64,7 +64,12 @@ object Alarm {
             if (repeat != null && repeat.isAfter(now) && morning != null && !breakfastDone(QuestStore(context).load(), morning.toLocalDate())) {
                 candidates += repeat to AlarmKind.Repeat
             }
-            nextWakeTime(PlanStore(context).load(), now)?.let { candidates += it to AlarmKind.Wake }
+            // Frühstück schon abgehakt: der Morgenwecker dieses Tages ist aus, erst der nächste zählt.
+            val plan = PlanStore(context).load()
+            nextWakeTime(plan, now)?.let { at ->
+                val next = if (breakfastDone(QuestStore(context).load(), at.toLocalDate())) nextWakeTime(plan, at) else at
+                next?.let { candidates += it to AlarmKind.Wake }
+            }
         }
         if (store.napEnabled) PlanStore(context).let { p -> nextBlockAlarm(p.week(), now, p.load(), p::eveningChoice) }?.let { candidates += it to AlarmKind.BlockEnd }
         return candidates.minByOrNull { it.first }
