@@ -274,7 +274,7 @@ private fun LockCardSection(active: Boolean) {
     )
     SettingRow(
         label = "Sperrbildschirm-Karte",
-        hint = "Erscheint, wenn der Bildschirm ausgeht. Zur Seite wischen schließt sie.",
+        hint = "Erscheint, wenn der Bildschirm ausgeht. Wischen schließt sie (Geste siehe unten).",
         value = if (enabled) "AN" else "AUS",
         valueColor = if (enabled) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(enabled, role = Role.Switch) { on ->
@@ -283,6 +283,15 @@ private fun LockCardSection(active: Boolean) {
             if (on && !notifyOk && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             if (on && !overlayOk) openOverlay()
         },
+    )
+    val view = remember { de.oscar.tagesplan.data.ViewStore(context) }
+    var swipeUp by remember { mutableStateOf(view.lockSwipeUp) }
+    SettingRow(
+        label = "Karte schließen durch",
+        hint = "Nach oben wischen oder zur Seite wischen. Gilt sofort für die Karte.",
+        value = if (swipeUp) "NACH OBEN" else "ZUR SEITE",
+        valueColor = Ink.Primary,
+        modifier = Modifier.toggleable(swipeUp, role = Role.Switch) { on -> swipeUp = on; view.lockSwipeUp = on },
     )
     SettingRow(
         label = "Über anderen Apps anzeigen",
