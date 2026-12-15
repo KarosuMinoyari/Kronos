@@ -8,6 +8,7 @@ import de.oscar.tagesplan.logic.Meal
 import de.oscar.tagesplan.logic.MealRecord
 import de.oscar.tagesplan.logic.mealCost
 import de.oscar.tagesplan.logic.kcalOf
+import de.oscar.tagesplan.logic.snackKcal
 import de.oscar.tagesplan.logic.fillKcal
 import de.oscar.tagesplan.logic.shortages
 import de.oscar.tagesplan.logic.shortageText
@@ -108,6 +109,7 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
     var facts by remember { mutableStateOf(store.facts) }
     var records by remember { mutableStateOf(fillKcal(mealStore.records, table, facts)) }
     var prices by remember { mutableStateOf(mealStore.prices) }
+    var snacks by remember { mutableStateOf(mealStore.snacks) }
     var extra by remember { mutableStateOf(store.extraShopping) }
     var dishSort by remember { mutableStateOf(view.dishSort) }
     var edited by remember { mutableStateOf<Dish?>(null) }
@@ -116,6 +118,7 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
     var priced by remember { mutableStateOf<Ingredient?>(null) }
     var showShopping by rememberSaveable { mutableStateOf(false) }
     var showRecap by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
     val receipt = remember { ReceiptState() }
     val nutritionOn = remember { store.nutritionOn }
     val refs = remember { store.nutrientRefs }
@@ -128,6 +131,7 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
             facts = store.facts
             records = fillKcal(mealStore.records, table, facts)
             extra = store.extraShopping
+            snacks = mealStore.snacks
         }
     }
     LaunchedEffect(RecapRequest.pending) {
@@ -195,9 +199,10 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
                                         Text(if (missing.isEmpty()) "Steht auf der Einkaufsliste ✓" else "Antippen: auf die Einkaufsliste", style = Type.RowHint, color = Ink.Tertiary)
                                     }
                                 }
+                                HistoryIcon { showHistory = true }
                                 RecapIcon { showRecap = true }
                             }
-                            KcalBar(records.filter { it.day == today }, store.kcalGoal)
+                            KcalBar(records.filter { it.day == today }, snackKcal(snacks, today), store.kcalGoal)
                             if (nutritionOn) {
                                 Header("Nährwerte", "diese Woche")
                                 NutritionOverview(meals, today, table, refs, preferred, onList, motion, facts, records, store.kcalGoal, addFood)
@@ -374,9 +379,18 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
         }
     }
 
+    if (showHistory) MealHistoryScreen(onClose = { showHistory = false }) {
+        // Vorrat, Mahlzeiten und Protokoll haben sich geändert: Küche und Heute neu lesen.
+        pantry = store.pantry
+        meals = store.cookedMeals
+        records = fillKcal(mealStore.records, table, facts)
+        snacks = mealStore.snacks
+        onChange()
+    }
+
     if (showRecap) FullScreen("Wochen-Recap", { showRecap = false }) {
         item {
-            RecapContent(records, today, store.averageDays) { monday ->
+            RecapContent(records, snacks, store.budgetCents, today, store.averageDays) { monday ->
                 if (nutritionOn) NutritionOverview(meals, monday, table, refs, preferred, onList, motion, facts, records, store.kcalGoal, addFood)
             }
         }
@@ -387,8 +401,8 @@ private val Meal.todoLabel get() = if (this == Meal.Breakfast) "Früh" else if (
 
 /** Heute gegessene Kalorien gegen das Tagesziel; neuer Tag = null. */
 @Composable
-private fun KcalBar(today: List<MealRecord>, goal: Int) {
-    val eaten = today.sumOf { it.kcal ?: 0 }
+private fun KcalBar(today: List<MealRecord>, snackKcal: Int, goal: Int) {
+    val eaten = today.sumOf { it.kcal ?: 0 } + snackKcal
     val unknown = today.count { it.kcal == null }
     Spacer(Modifier.height(16.dp))
     Row {

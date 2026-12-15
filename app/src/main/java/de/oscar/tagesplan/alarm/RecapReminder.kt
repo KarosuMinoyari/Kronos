@@ -40,7 +40,8 @@ object RecapReminder {
         val records = MealStore(context).records
         val monday = weekStart(LocalDate.now())
         if (records.none { !it.day.isBefore(monday) } || !nm.areNotificationsEnabled()) return
-        val recap = weekRecap(records, monday, KitchenStore(context).averageDays)
+        val meals = MealStore(context)
+        val recap = weekRecap(records, monday, KitchenStore(context).averageDays, meals.snacks)
         nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Wochen-Recap", NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(
             context, 6,
@@ -52,7 +53,7 @@ object RecapReminder {
             Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_kronos)
                 .setContentTitle("Dein Wochen-Recap")
-                .setContentText("Essen: ${formatEuro(recap.away + recap.cooked)} diese Woche")
+                .setContentText("Essen: ${formatEuro(recap.away + recap.cooked + recap.snacks)} diese Woche")
                 .setAutoCancel(true)
                 .setContentIntent(open)
                 .build(),

@@ -1,5 +1,9 @@
 package de.oscar.tagesplan.ui
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,10 +16,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import de.oscar.tagesplan.logic.ScanResult
 import de.oscar.tagesplan.logic.parseNutritionText
@@ -28,18 +34,48 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Foto machen oder aus der Galerie wählen, lokal lesen, Zahlen als Vorschlag liefern. Das Foto wird danach gelöscht. */
-class Scanner internal constructor(val busy: Boolean, val message: String?, val camera: () -> Unit, val gallery: () -> Unit)
+/**
+ * Foto machen oder aus der Galerie wählen, lokal lesen, das Ergebnis als Vorschlag liefern. Das Foto wird nie
+ * gespeichert. [capturing] = die eigene Aufnahme-Ansicht ist offen ([ScanOverlay] zeigt sie).
+ */
+class Scanner internal constructor(
+    val busy: Boolean,
+    val message: String?,
+    val capturing: Boolean,
+    val camera: () -> Unit,
+    val gallery: () -> Unit,
+    internal val shot: (Bitmap) -> Unit,
+    internal val cancel: () -> Unit,
+)
 
+fun hasCameraPermission(context: Context) = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+/**
+ * [inApp] = mit der Kamera-Erlaubnis nimmt die eigene Aufnahme-Ansicht auf (auch über dem Sperrbildschirm, ohne
+ * Entsperren); sonst oder ohne Erlaubnis die System-Kamera. [parse] macht aus dem erkannten Text das Ergebnis (null = nichts).
+ */
 @Composable
-fun rememberScanner(onResult: (ScanResult) -> Unit): Scanner {
+fun <T> rememberTextScanner(inApp: Boolean, nothing: String, parse: (String) -> T?, onResult: (T) -> Unit): Scanner {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    var capturing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    val parser by rememberUpdatedState(parse)
+    val receiver by rememberUpdatedState(onResult)
     // Zwischenablage nur im App-Cache (derselbe freigegebene Ordner wie beim Update), nie in der Galerie.
     val file = remember { File(context.cacheDir, "updates/scan.jpg") }
     val photo = remember { FileProvider.getUriForFile(context, context.packageName + ".updates", file) }
+
+    fun handle(text: String?) {
+        busy = false
+        val result = text?.let { parser(it) }
+        when {
+            text == null -> message = "Texterkennung nicht möglich."
+            result == null -> message = nothing
+            else -> receiver(result)
+        }
+    }
 
     fun read(uri: Uri) {
         busy = true
@@ -47,22 +83,41 @@ fun rememberScanner(onResult: (ScanResult) -> Unit): Scanner {
         scope.launch {
             val text = withContext(Dispatchers.Default) { TextReader.read(context, uri) }
             file.delete()
-            busy = false
-            val result = text?.let(::parseNutritionText)
-            when {
-                text == null -> message = "Texterkennung nicht möglich."
-                result == null || result.isEmpty -> message = "Nichts Lesbares gefunden. Näher, gerade und gut beleuchtet?"
-                else -> onResult(result)
-            }
+            handle(text)
         }
+    }
+
+    fun read(bitmap: Bitmap) {
+        capturing = false
+        busy = true
+        message = null
+        scope.launch { handle(withContext(Dispatchers.Default) { TextReader.read(context, bitmap) }) }
     }
     val shoot = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) read(photo) else file.delete() }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(::read) }
     return Scanner(
-        busy, message,
-        camera = { file.parentFile?.mkdirs(); shoot.launch(photo) },
+        busy, message, capturing,
+        camera = {
+            if (inApp && hasCameraPermission(context)) capturing = true
+            else { file.parentFile?.mkdirs(); shoot.launch(photo) }
+        },
         gallery = { pick.launch("image/*") },
+        shot = { read(it) },
+        cancel = { capturing = false },
     )
+}
+
+private const val NO_NUTRITION = "Nichts Lesbares gefunden. Näher, gerade und gut beleuchtet?"
+
+/** Nährwerttabelle fotografieren. */
+@Composable
+fun rememberScanner(inApp: Boolean = false, onResult: (ScanResult) -> Unit): Scanner =
+    rememberTextScanner(inApp, NO_NUTRITION, { parseNutritionText(it).takeIf { r -> !r.isEmpty } }, onResult)
+
+/** Die eigene Aufnahme-Ansicht über dem Inhalt, solange [Scanner.capturing]. */
+@Composable
+fun ScanOverlay(scanner: Scanner) {
+    if (scanner.capturing) CameraCapture(scanner.shot, scanner.cancel)
 }
 
 /** Die zwei Knöpfe samt Hinweis; [what] sagt, was fotografiert wird. */

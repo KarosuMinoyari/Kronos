@@ -4,6 +4,7 @@ import de.oscar.tagesplan.logic.Facts
 import de.oscar.tagesplan.logic.decodeFacts
 import de.oscar.tagesplan.logic.encodeFacts
 import de.oscar.tagesplan.R
+import de.oscar.tagesplan.logic.DEFAULT_BUDGET_CENTS
 import de.oscar.tagesplan.logic.DEFAULT_KCAL_GOAL
 import de.oscar.tagesplan.logic.DEFAULT_AVERAGE_DAYS
 import de.oscar.tagesplan.logic.DefaultRecapTime
@@ -106,6 +107,20 @@ class KitchenStore(context: Context) {
     var averageDays: Int
         get() = prefs.getInt("averageDays", DEFAULT_AVERAGE_DAYS)
         set(v) = prefs.edit().putInt("averageDays", v).apply()
+
+    /** Monatsbudget fürs Essen in Cent (Standard 450; Optionen → Küche) und die Warnung bei 80 %. */
+    var budgetCents: Int
+        get() = prefs.getInt("budgetCents", DEFAULT_BUDGET_CENTS)
+        set(v) = prefs.edit().putInt("budgetCents", v).apply()
+
+    var budgetAlertOn: Boolean
+        get() = prefs.getBoolean("budgetAlertOn", true)
+        set(v) = prefs.edit().putBoolean("budgetAlertOn", v).apply()
+
+    /** Monat („2026-12“), für den die Warnung schon kam. */
+    var budgetAlerted: String?
+        get() = prefs.getString("budgetAlerted", null)
+        set(v) = prefs.edit().putString("budgetAlerted", v).apply()
 
     /** Von Hand auf die Einkaufsliste gelegt (Nährwert-Vorschläge); fällt beim Abhaken weg. */
     var extraShopping: List<Ingredient>

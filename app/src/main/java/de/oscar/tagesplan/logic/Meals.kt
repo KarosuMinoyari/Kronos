@@ -124,6 +124,9 @@ data class MealRecord(
     val used: List<Ingredient> = emptyList(),
     val kcal: Int? = null,
     val facts: Facts? = null,
+    /** Uhrzeit des Eintrags (ältere haben keine) und ob er nachträglich geändert wurde (seit 1.42.0). */
+    val time: java.time.LocalTime? = null,
+    val edited: Boolean = false,
 )
 
 /** Was [cook] wirklich abgezogen hat (Vorrat vorher minus nachher). */
@@ -132,21 +135,22 @@ fun deducted(before: List<Ingredient>, after: List<Ingredient>): List<Ingredient
     if (d > 0) Ingredient(a.name, d, a.unit) else null
 }
 
-data class MonthCost(val month: YearMonth, val away: Int, val cooked: Int, val incomplete: Int) {
-    val total get() = away + cooked
+data class MonthCost(val month: YearMonth, val away: Int, val cooked: Int, val incomplete: Int, val snacks: Int = 0) {
+    val total get() = away + cooked + snacks
 }
 
 /** Monatssummen, neuester zuerst. [MonthCost.incomplete] zählt Mahlzeiten mit unbekanntem (Teil-)Preis. */
-fun monthCosts(records: List<MealRecord>): List<MonthCost> = records.groupBy { YearMonth.from(it.day) }
-    .map { (month, r) ->
+fun monthCosts(records: List<MealRecord>, snacks: List<Snack> = emptyList()): List<MonthCost> =
+    (records.map { YearMonth.from(it.day) } + snacks.map { YearMonth.from(it.day) }).distinct().map { month ->
+        val r = records.filter { YearMonth.from(it.day) == month }
         MonthCost(
             month,
             r.filter { it.away }.sumOf { it.cents ?: 0 },
             r.filter { !it.away }.sumOf { it.cents ?: 0 },
             r.count { it.cents == null || it.unknown > 0 },
+            snacks.filter { YearMonth.from(it.day) == month }.sumOf { it.cents },
         )
-    }
-    .sortedByDescending { it.month }
+    }.sortedByDescending { it.month }
 
 // ---- Kassenbon von Hand ----
 

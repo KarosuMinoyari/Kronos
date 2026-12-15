@@ -42,6 +42,19 @@ object TextReader {
     fun read(context: Context, uri: Uri): String? {
         if (!ensureModel(context)) return null
         val bitmap = decode(context, uri) ?: return null
+        return recognize(context, bitmap)
+    }
+
+    /** Aufnahme aus der eigenen Kamera (nur im Speicher), höchstens [SCAN_MAX_PX] lang; das Bitmap wird danach freigegeben. */
+    fun read(context: Context, photo: Bitmap): String? {
+        if (!ensureModel(context)) return null
+        val longest = max(photo.width, photo.height)
+        val bitmap = if (longest > SCAN_MAX_PX) Bitmap.createScaledBitmap(photo, photo.width * SCAN_MAX_PX / longest, photo.height * SCAN_MAX_PX / longest, true) else photo
+        if (bitmap !== photo) photo.recycle()
+        return recognize(context, bitmap)
+    }
+
+    private fun recognize(context: Context, bitmap: Bitmap): String? {
         val tess = TessBaseAPI()
         return try {
             if (tess.init(dataDir(context).absolutePath, "deu")) { tess.setImage(bitmap); tess.getUTF8Text() } else null

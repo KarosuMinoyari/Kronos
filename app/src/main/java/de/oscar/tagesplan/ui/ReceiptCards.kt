@@ -48,6 +48,7 @@ import de.oscar.tagesplan.logic.formatEuro
 import de.oscar.tagesplan.logic.formatIngredient
 import de.oscar.tagesplan.logic.parseCents
 import de.oscar.tagesplan.logic.parseReceipt
+import de.oscar.tagesplan.logic.parseReceiptOcr
 import de.oscar.tagesplan.logic.receiptText
 import de.oscar.tagesplan.logic.swipeTarget
 import de.oscar.tagesplan.ui.theme.BlockColors
@@ -65,12 +66,18 @@ class ReceiptState {
 /**
  * Kassenbon von Hand: eine Zeile je Posten, dann je Posten eine Karteikarte. Nach rechts wischen = übernehmen, nach links
  * = verwerfen, antippen = bearbeiten. Erst die bestätigte Karte geht in Vorrat und Preisliste ([onAccept]).
- * Keine Texterkennung: ML Kit sendet laut Google Nutzungsdaten ins Netz (gegen die Lokal-Regel).
+ * Foto vom Bon: lokale Texterkennung (Tesseract, ohne Netz); nie ML Kit, das Nutzungsdaten ins Netz sendet.
  */
 @Composable
 internal fun ReceiptEntry(state: ReceiptState, onAccept: (ReceiptLine) -> Unit) {
+    // Foto vom Bon: lokale Texterkennung, Posten nur als Vorschlag (Karteikarten zum Bestätigen); das Foto wird nicht gespeichert.
+    val scanner = rememberTextScanner(false, "Keine Posten erkannt. Bon flach, gerade und gut beleuchtet?", { parseReceiptOcr(it).takeIf { l -> l.isNotEmpty() } }) { lines ->
+        state.open = true
+        state.review = ReceiptReview(lines)
+    }
     if (!state.open) {
         TextAction("Kassenbon eintragen", Ink.Secondary) { state.open = true }
+        ScanActions(scanner, "Kassenbon")
         return
     }
     val review = state.review
@@ -101,6 +108,7 @@ internal fun ReceiptEntry(state: ReceiptState, onAccept: (ReceiptLine) -> Unit) 
                     Spacer(Modifier.width(24.dp))
                     TextAction("Abbrechen", Ink.Secondary, close)
                 }
+                ScanActions(scanner, "Kassenbon")
             }
             card != null -> {
                 Label("${review.counter} · rechts übernehmen, links verwerfen, antippen bearbeiten")

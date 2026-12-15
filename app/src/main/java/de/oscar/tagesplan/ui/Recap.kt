@@ -1,6 +1,7 @@
 package de.oscar.tagesplan.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.logic.MealRecord
+import de.oscar.tagesplan.logic.Snack
+import de.oscar.tagesplan.logic.budgetStatus
+import de.oscar.tagesplan.logic.monthSpend
 import de.oscar.tagesplan.logic.formatEuro
 import de.oscar.tagesplan.logic.weekRecap
 import de.oscar.tagesplan.logic.weekStart
@@ -59,13 +63,13 @@ internal fun RecapIcon(onClick: () -> Unit) {
 
 /** Eine Woche: Ersparnis groß, Ausgaben, Preisvergleich je Mahlzeit; [radar] zeigt das Netzdiagramm dieser Woche. */
 @Composable
-internal fun RecapContent(records: List<MealRecord>, today: LocalDate, averageDays: Int, radar: @Composable (LocalDate) -> Unit) {
+internal fun RecapContent(records: List<MealRecord>, snacks: List<Snack>, budgetCents: Int, today: LocalDate, averageDays: Int, radar: @Composable (LocalDate) -> Unit) {
     val current = weekStart(today)
     val first = records.minOfOrNull { it.day }?.let(::weekStart) ?: current
     var saved by rememberSaveable { mutableStateOf<String?>(null) }
     // Ohne Wahl: sonntags die laufende Woche, sonst die letzte fertige.
     val monday = saved?.let(LocalDate::parse) ?: if (today == current.plusDays(6)) current else maxOf(first, current.minusWeeks(1))
-    val recap = weekRecap(records, monday, averageDays)
+    val recap = weekRecap(records, monday, averageDays, snacks)
 
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -82,8 +86,9 @@ internal fun RecapContent(records: List<MealRecord>, today: LocalDate, averageDa
         if (recap.uncompared > 0) Text("${recap.uncompared} gekochte Mahlzeiten ohne Preis oder Vergleich nicht mitgerechnet", style = Type.RowHint, color = Ink.Tertiary)
 
         Spacer(Modifier.height(20.dp))
-        Text("Essen gesamt ${formatEuro(recap.away + recap.cooked)}", style = Type.RowTitle, color = Ink.Primary)
+        Text("Essen gesamt ${formatEuro(recap.away + recap.cooked + recap.snacks)}", style = Type.RowTitle, color = Ink.Primary)
         Text("selbst gekocht ${formatEuro(recap.cooked)} · auswärts ${formatEuro(recap.away)}", style = Type.RowHint, color = Ink.Secondary)
+        Text("Snacks ${formatEuro(recap.snacks)}", style = Type.RowHint, color = Ink.Secondary)
         if (recap.incomplete > 0) Text("${recap.incomplete} Mahlzeiten: Preis unvollständig", style = Type.RowHint, color = Ink.Tertiary)
 
         Spacer(Modifier.height(20.dp))
@@ -98,6 +103,35 @@ internal fun RecapContent(records: List<MealRecord>, today: LocalDate, averageDa
             }
         }
         Spacer(Modifier.height(20.dp))
+        BudgetPanel(records, snacks, budgetCents, minOf(monday.plusDays(6), today))
+        Spacer(Modifier.height(20.dp))
         radar(monday)
+    }
+}
+
+/** Monatsbudget: wie viel ist bis [day] ausgegeben (gekocht, auswärts, Snacks), wie viel bleibt, Hochrechnung bis Monatsende. */
+@Composable
+private fun BudgetPanel(records: List<MealRecord>, snacks: List<Snack>, budget: Int, day: LocalDate) {
+    if (budget <= 0) return
+    val status = budgetStatus(monthSpend(records, snacks, day), budget, day)
+    val spend = status.spend
+    Label("Monatsbudget ${day.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMAN)}")
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.fillMaxWidth().height(10.dp).background(Ink.Track)) {
+        // Anteile am Budget; über 100 % wird der Balken auf die Gesamtausgaben gestreckt, damit er nie überläuft.
+        val scale = maxOf(budget, spend.total).toFloat()
+        listOf(spend.cooked to BlockColors.Green, spend.away to BlockColors.Orange, spend.snacks to BlockColors.Yellow, (budget - spend.total).coerceAtLeast(0) to Ink.Track).forEach { (v, c) ->
+            if (v > 0) Box(Modifier.weight(v / scale).height(10.dp).background(c))
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text("ausgegeben ${formatEuro(spend.total)} von ${formatEuro(budget)}", style = Type.RowTitle, color = Ink.Primary)
+    Text(
+        if (status.left >= 0) "übrig ${formatEuro(status.left)}" else "überschritten um ${formatEuro(-status.left)}",
+        style = Type.RowHint, color = if (status.left >= 0) BlockColors.Green else BlockColors.Red,
+    )
+    Text("gekocht ${formatEuro(spend.cooked)} · auswärts ${formatEuro(spend.away)} · Snacks ${formatEuro(spend.snacks)}", style = Type.RowHint, color = Ink.Secondary)
+    status.forecast?.let {
+        Text("Hochrechnung bis Monatsende ${formatEuro(it)}", style = Type.RowHint, color = if (it > budget) BlockColors.Red else Ink.Secondary)
     }
 }

@@ -31,6 +31,10 @@ import de.oscar.tagesplan.logic.SNOOZE_MINUTES
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.mealWindow
 import de.oscar.tagesplan.logic.monthCosts
+import de.oscar.tagesplan.logic.formatEuro
+import de.oscar.tagesplan.logic.parseCents
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
@@ -125,9 +129,49 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
             parseClock(text)?.let { recapAt = it; store.recapAt = it; RecapReminder.sync(context); recapText = null }
         }
     }
-    Text("Kassenbon eintragen: Küche → Vorrat → Einkaufsliste.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
+    Text("Kassenbon eintragen (auch per Foto): Küche → Vorrat → Einkaufsliste.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
+
+    Spacer(Modifier.height(32.dp))
+    Label("Monatsbudget")
+    var budgetText by remember { mutableStateOf(formatEuro(store.budgetCents).removeSuffix(" €")) }
+    var alertOn by remember { mutableStateOf(store.budgetAlertOn) }
+    Field("Essensbudget pro Monat (€)", budgetText, { t ->
+        budgetText = t.filter { it.isDigit() || it == ',' || it == '.' }.take(7)
+        parseCents(budgetText)?.let { store.budgetCents = it }
+    }, KeyboardType.Decimal, mono = true)
+    SettingRow(
+        label = "Warnung bei 80 %",
+        hint = "Einmal im Monat eine ruhige Benachrichtigung, sobald gekochte, auswärts gegessene Mahlzeiten und Snacks 80 % des Budgets erreichen. Der Zwischenstand steht im Wochen-Recap.",
+        value = if (alertOn) "AN" else "AUS",
+        valueColor = if (alertOn) BlockColors.Green else Ink.Tertiary,
+        modifier = Modifier.toggleable(alertOn, role = Role.Switch) { alertOn = it; store.budgetAlertOn = it },
+    )
+
+    Spacer(Modifier.height(32.dp))
+    Label("Kamera")
+    var camera by remember { mutableStateOf(hasCameraPermission(context)) }
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { camera = it }
+    SettingRow(
+        label = "Kamera für Fotos",
+        hint = "Nährwert-Schild und Kassenbon werden direkt in der App aufgenommen, auch auf dem Sperrbildschirm ohne Entsperren. Gelesen wird nur auf dem Handy, das Foto wird nie gespeichert. Einmal hier erlauben.",
+        value = if (camera) "ERLAUBT" else "ERLAUBEN",
+        valueColor = if (camera) BlockColors.Green else Ink.Secondary,
+        modifier = Modifier.clickable(enabled = !camera) { askCamera.launch(android.Manifest.permission.CAMERA) },
+    )
+
+    Spacer(Modifier.height(32.dp))
+    Label("Zutaten")
+    var tableOpen by remember { mutableStateOf(false) }
+    SettingRow(
+        label = "Mindestmengen und Preise",
+        hint = "Alle Zutaten des Vorrats auf einen Blick, direkt änderbar.",
+        value = if (tableOpen) "ZU" else "AUF",
+        valueColor = Ink.Secondary,
+        modifier = Modifier.clickable { tableOpen = !tableOpen },
+    )
+    if (tableOpen) IngredientTable()
 
     Spacer(Modifier.height(32.dp))
     Label("Essenskosten pro Monat")
-    CostOverview(remember { monthCosts(MealStore(context).records) })
+    CostOverview(remember { MealStore(context).let { monthCosts(it.records, it.snacks) } })
 }

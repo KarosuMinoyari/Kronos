@@ -1,0 +1,54 @@
+package de.oscar.tagesplan.logic
+
+import org.json.JSONObject
+
+/*
+ * Eingabestand der Essens-Auswahl und des Snack-Knopfs (seit 1.42.0). Reine Daten mit Speicherformat, damit er Entsperren,
+ * Galerie und Kamera übersteht: der ViewModel der Karte legt ihn im gespeicherten Zustand ab.
+ */
+
+enum class InputKind { None, Meal, Snack }
+
+/** Felder werden mit dem Namen des Eingabefelds („Price“, „Kcal“ …) angesprochen. */
+data class MealInput(
+    val kind: InputKind = InputKind.None,
+    val meal: Meal? = null,
+    val away: Boolean = false,
+    val typed: Map<String, String> = emptyMap(),
+    val target: String = "Kcal",
+    val read: Set<String> = emptySet(),
+    val extras: Map<Nutrient, Double> = emptyMap(),
+    val dishId: String? = null,
+    val amounts: List<Ingredient> = emptyList(),
+    /** Snack, der gerade geändert wird (null = neuer). */
+    val snackId: Long? = null,
+) {
+    val active get() = kind != InputKind.None
+
+    fun encode(): String = JSONObject()
+        .put("kind", kind.name).put("meal", meal?.name).put("away", away)
+        .put("typed", JSONObject(typed)).put("target", target).put("read", read.joinToString(","))
+        .put("extras", encodeFact(Facts(nutrients = extras))).put("dish", dishId).put("amounts", encodePantry(amounts))
+        .put("snack", snackId ?: JSONObject.NULL)
+        .toString()
+
+    companion object {
+        /** Unlesbarer oder fehlender Text = leere Eingabe, nie ein Absturz. */
+        fun decode(text: String?): MealInput = runCatching {
+            val o = JSONObject(text!!)
+            val typed = o.getJSONObject("typed")
+            MealInput(
+                InputKind.valueOf(o.getString("kind")),
+                o.optString("meal").takeIf { it.isNotEmpty() && it != "null" }?.let { Meal.valueOf(it) },
+                o.getBoolean("away"),
+                typed.keys().asSequence().associateWith { typed.getString(it) },
+                o.getString("target"),
+                o.getString("read").split(',').filter { it.isNotEmpty() }.toSet(),
+                decodeFact(o.getString("extras"))?.nutrients.orEmpty(),
+                o.optString("dish").takeIf { it.isNotEmpty() && it != "null" },
+                decodePantry(o.getString("amounts")).orEmpty(),
+                if (o.isNull("snack")) null else o.getLong("snack"),
+            )
+        }.getOrDefault(MealInput())
+    }
+}
