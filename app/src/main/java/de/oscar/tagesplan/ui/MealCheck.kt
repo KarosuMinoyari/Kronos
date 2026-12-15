@@ -36,6 +36,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.alarm.AlarmStore
 import de.oscar.tagesplan.data.KitchenStore
@@ -68,9 +69,9 @@ class MealUi(private val onChanged: () -> Unit = {}) {
     }
 }
 
-/** Drei Teller (leuchten, wenn abgehakt) und darunter der Schieber der gerade offenen Mahlzeit (nur im Essensfenster). */
+/** Teller (abschaltbar mit [plates], wenn sie woanders stehen) und darunter der Schieber der gerade offenen Mahlzeit (nur im Essensfenster). */
 @Composable
-fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boolean) {
+fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boolean, plates: Boolean = true) {
     val context = LocalContext.current
     val store = remember { MealStore(context) }
     val day = now.toLocalDate()
@@ -85,17 +86,7 @@ fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boo
         }
     }
     Column(Modifier.fillMaxWidth()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            Meal.entries.forEach { m ->
-                Column(
-                    Modifier.semantics(mergeDescendants = true) { contentDescription = m.title + if (m in done) " abgehakt" else " offen" },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Plate(m in done)
-                    Label(m.short, color = if (m in done) Ink.Primary else Ink.Tertiary)
-                }
-            }
-        }
+        if (plates) MealPlates(ui, now)
         open.forEach { m ->
             if (m in done) TextAction("${m.title} zurücknehmen", Ink.Tertiary) { store.undo(m); ui.changed() }
             else {
@@ -108,9 +99,22 @@ fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boo
     }
 }
 
+/** Die drei Teller ohne Beschriftung (Früh, Mittag, Abend von links), leuchtend wenn abgehakt. */
 @Composable
-private fun Plate(lit: Boolean) {
-    Canvas(Modifier.padding(bottom = 6.dp).size(30.dp)) {
+fun MealPlates(ui: MealUi, now: LocalDateTime, size: Dp = 30.dp) {
+    val context = LocalContext.current
+    val store = remember { MealStore(context) }
+    val done = remember(now, ui.version) { Meal.entries.filter { store.done(it, now.toLocalDate()) }.toSet() }
+    Row(horizontalArrangement = Arrangement.spacedBy(size / 2)) {
+        Meal.entries.forEach { m ->
+            Plate(m in done, size, Modifier.semantics { contentDescription = m.title + if (m in done) " abgehakt" else " offen" })
+        }
+    }
+}
+
+@Composable
+private fun Plate(lit: Boolean, diameter: Dp, modifier: Modifier) {
+    Canvas(modifier.size(diameter)) {
         val r = size.minDimension / 2
         val color = if (lit) BlockColors.Yellow else Ink.Tertiary
         if (lit) drawCircle(color.copy(alpha = 0.22f), r * 1.25f)

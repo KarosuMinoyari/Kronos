@@ -1,5 +1,9 @@
 package de.oscar.tagesplan.lock
 
+import de.oscar.tagesplan.ui.MealPlates
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Arrangement
 import de.oscar.tagesplan.logic.nightAt
 import de.oscar.tagesplan.ui.NightRating
 import de.oscar.tagesplan.ui.NightPanel
@@ -197,6 +201,7 @@ class LockCardActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LockCard(
     now: LocalDateTime,
@@ -287,7 +292,11 @@ internal fun LockCard(
             Box(Modifier.fillMaxSize().lockEffect(effect, effectLevel, motion, fps, paint.accent, bleed = safe)) {
             Column(Modifier.fillMaxSize().padding(start = textStart, end = 28.dp, top = 20.dp, bottom = 24.dp)) {
                 Text(formatClock(now.toLocalTime()), style = Type.Countdown.copy(fontSize = clockSize), color = Ink.Primary, maxLines = 1, softWrap = false)
-                Label(now.format(DATE_FORMAT), color = Ink.Secondary)
+                // Teller neben dem Datum; passt es nicht in eine Zeile, rutschen sie darunter.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.align(Alignment.CenterVertically)) { Label(now.format(DATE_FORMAT), color = Ink.Secondary) }
+                    meals?.let { Box(Modifier.align(Alignment.CenterVertically)) { MealPlates(it, now, size = 18.dp) } }
+                }
 
                 Spacer(Modifier.weight(1f))
 
@@ -309,7 +318,7 @@ internal fun LockCard(
                     NightPanel(night)
                 } else meals?.let {
                     Spacer(Modifier.height(20.dp))
-                    MealCheck(it, now, plan, motion)
+                    MealCheck(it, now, plan, motion, plates = false)
                 }
 
                 Spacer(Modifier.weight(1f))
