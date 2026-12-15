@@ -1,81 +1,84 @@
 # Kronos Nährwerttabelle: grobe, gerundete Richtwerte je 100 g (roh bzw. wie gekauft), eigene Zusammenstellung,
 # orientiert an USDA FoodData Central (gemeinfrei, CC0). Keine Laborwerte, keine Ernährungsberatung. Herkunft: docs/credits.md.
-# Spalten: Name;Aliase (Komma);Gramm je Stück (leer = Standard);Eiweiß g;Ballaststoffe g;Vitamin C mg;Eisen mg;Calcium mg;Magnesium mg;Vitamin A µg;Vitamin B12 µg;Kalium mg
+# Spalten: Name;Aliase (Komma);Gramm je Stück (leer = Standard);Eiweiß g;Ballaststoffe g;Vitamin C mg;Eisen mg;Calcium mg;Magnesium mg;Vitamin A µg;Vitamin B12 µg;Kalium mg;Energie kcal
 # Gemüse
-Paprika;paprikaschote,rote paprika,gelbe paprika;160;1;2.1;128;0.4;7;12;157;0;211
-Brokkoli;broccoli;300;2.8;2.6;89;0.7;47;21;31;0;316
-Spinat;blattspinat;;2.9;2.2;28;2.7;99;79;469;0;558
-Grünkohl;federkohl;;2.9;4.1;93;1.6;254;33;241;0;348
-Karotte;karotten,möhre,möhren;60;0.9;2.8;6;0.3;33;12;835;0;320
-Tomate;tomaten,dosentomaten,passierte tomaten,passata;120;0.9;1.2;14;0.3;10;11;42;0;237
-Zwiebel;zwiebeln,rote zwiebel;110;1.1;1.7;7;0.2;23;10;0;0;146
-Knoblauch;knoblauchzehe,knoblauchzehen;5;6.4;2.1;31;1.7;181;25;0;0;401
-Kartoffel;kartoffeln;150;2;2.2;20;0.8;12;23;0;0;425
-Süßkartoffel;süßkartoffeln;200;1.6;3;2.4;0.6;30;25;709;0;337
-Zucchini;;200;1.2;1;18;0.4;16;18;10;0;261
-Aubergine;auberginen;300;1;3;2.2;0.2;9;14;1;0;229
-Gurke;salatgurke,gurken;400;0.7;0.5;3;0.3;16;13;5;0;147
-Blumenkohl;;600;1.9;2;48;0.4;22;15;0;0;299
-Rosenkohl;;;3.4;3.8;85;1.4;42;23;38;0;389
-Erbsen;tiefkühlerbsen;;5.4;5.7;40;1.5;25;33;38;0;244
-Pilze;champignons,champignon;20;3.1;1;2;0.5;3;9;0;0;318
-Kürbis;hokkaido,butternut;;1;0.5;9;0.8;21;12;426;0;340
-Rote Bete;rote beete;150;1.6;2.8;5;0.8;16;23;2;0;325
-Salat;kopfsalat,eisbergsalat,blattsalat,feldsalat;300;1.4;1.3;9;0.9;36;13;370;0;194
-Mais;zuckermais;;3.3;2.7;7;0.5;2;37;9;0;270
-Lauch;porree;200;1.5;1.8;12;2.1;59;28;83;0;180
-Grüne Bohnen;brechbohnen,prinzessbohnen;;1.8;2.7;12;1;37;25;35;0;211
+Paprika;paprikaschote,rote paprika,gelbe paprika;160;1;2.1;128;0.4;7;12;157;0;211;31
+Brokkoli;broccoli;300;2.8;2.6;89;0.7;47;21;31;0;316;34
+Spinat;blattspinat;;2.9;2.2;28;2.7;99;79;469;0;558;23
+Grünkohl;federkohl;;2.9;4.1;93;1.6;254;33;241;0;348;35
+Karotte;karotten,möhre,möhren;60;0.9;2.8;6;0.3;33;12;835;0;320;41
+Tomate;tomaten,dosentomaten,passierte tomaten,passata;120;0.9;1.2;14;0.3;10;11;42;0;237;18
+Zwiebel;zwiebeln,rote zwiebel;110;1.1;1.7;7;0.2;23;10;0;0;146;40
+Knoblauch;knoblauchzehe,knoblauchzehen;5;6.4;2.1;31;1.7;181;25;0;0;401;149
+Kartoffel;kartoffeln;150;2;2.2;20;0.8;12;23;0;0;425;77
+Süßkartoffel;süßkartoffeln;200;1.6;3;2.4;0.6;30;25;709;0;337;86
+Zucchini;;200;1.2;1;18;0.4;16;18;10;0;261;17
+Aubergine;auberginen;300;1;3;2.2;0.2;9;14;1;0;229;25
+Gurke;salatgurke,gurken;400;0.7;0.5;3;0.3;16;13;5;0;147;15
+Blumenkohl;;600;1.9;2;48;0.4;22;15;0;0;299;25
+Rosenkohl;;;3.4;3.8;85;1.4;42;23;38;0;389;43
+Erbsen;tiefkühlerbsen;;5.4;5.7;40;1.5;25;33;38;0;244;81
+Pilze;champignons,champignon;20;3.1;1;2;0.5;3;9;0;0;318;22
+Kürbis;hokkaido,butternut;;1;0.5;9;0.8;21;12;426;0;340;26
+Rote Bete;rote beete;150;1.6;2.8;5;0.8;16;23;2;0;325;43
+Salat;kopfsalat,eisbergsalat,blattsalat,feldsalat;300;1.4;1.3;9;0.9;36;13;370;0;194;15
+Mais;zuckermais;;3.3;2.7;7;0.5;2;37;9;0;270;86
+Lauch;porree;200;1.5;1.8;12;2.1;59;28;83;0;180;61
+Grüne Bohnen;brechbohnen,prinzessbohnen;;1.8;2.7;12;1;37;25;35;0;211;31
 # Obst
-Orange;orangen,apfelsine,apfelsinen;150;0.9;2.4;53;0.1;40;10;11;0;181
-Zitrone;zitronen;100;1.1;2.8;53;0.6;26;8;1;0;138
-Apfel;äpfel;180;0.3;2.4;5;0.1;6;5;3;0;107
-Banane;bananen;120;1.1;2.6;9;0.3;5;27;3;0;358
-Erdbeeren;erdbeere;12;0.7;2;59;0.4;16;13;1;0;153
-Kiwi;kiwis;75;1.1;3;93;0.3;34;17;4;0;312
-Heidelbeeren;blaubeeren;;0.7;2.4;10;0.3;6;6;3;0;77
-Avocado;avocados;200;2;6.7;10;0.6;12;29;7;0;485
-Mango;mangos;300;0.8;1.6;36;0.2;11;10;54;0;168
+Orange;orangen,apfelsine,apfelsinen;150;0.9;2.4;53;0.1;40;10;11;0;181;47
+Zitrone;zitronen;100;1.1;2.8;53;0.6;26;8;1;0;138;29
+Apfel;äpfel;180;0.3;2.4;5;0.1;6;5;3;0;107;52
+Banane;bananen;120;1.1;2.6;9;0.3;5;27;3;0;358;89
+Erdbeeren;erdbeere;12;0.7;2;59;0.4;16;13;1;0;153;32
+Kiwi;kiwis;75;1.1;3;93;0.3;34;17;4;0;312;61
+Heidelbeeren;blaubeeren;;0.7;2.4;10;0.3;6;6;3;0;77;57
+Avocado;avocados;200;2;6.7;10;0.6;12;29;7;0;485;160
+Mango;mangos;300;0.8;1.6;36;0.2;11;10;54;0;168;60
 # Getreide
-Haferflocken;hafer;;13;10;0;4.7;54;177;0;0;429
-Reis;basmatireis,jasminreis,weißer reis;;7.1;1.3;0;0.8;28;25;0;0;115
-Vollkornreis;naturreis;;7.5;3.6;0;1.5;9;143;0;0;250
-Nudeln;pasta,spaghetti,penne,fusilli,makkaroni;;13;3.2;0;1.3;21;53;0;0;223
-Vollkornnudeln;vollkornpasta;;13.9;9.2;0;3.6;40;143;0;0;215
-Brot;vollkornbrot,brötchen;50;9;7;0;2.5;50;75;0;0;250
-Quinoa;;;14.1;7;0;4.6;47;197;1;0;563
-Bulgur;;;12.3;12.5;0;2.5;35;164;0;0;410
-Couscous;;;12.8;5;0;1.1;24;44;0;0;166
-Mehl;weizenmehl;;10.3;2.7;0;1.2;15;22;0;0;107
+Haferflocken;hafer;;13;10;0;4.7;54;177;0;0;429;379
+Reis;basmatireis,jasminreis,weißer reis;;7.1;1.3;0;0.8;28;25;0;0;115;360
+Vollkornreis;naturreis;;7.5;3.6;0;1.5;9;143;0;0;250;367
+Nudeln;pasta,spaghetti,penne,fusilli,makkaroni;;13;3.2;0;1.3;21;53;0;0;223;371
+Vollkornnudeln;vollkornpasta;;13.9;9.2;0;3.6;40;143;0;0;215;348
+Brot;vollkornbrot,brötchen;50;9;7;0;2.5;50;75;0;0;250;250
+Quinoa;;;14.1;7;0;4.6;47;197;1;0;563;368
+Bulgur;;;12.3;12.5;0;2.5;35;164;0;0;410;342
+Couscous;;;12.8;5;0;1.1;24;44;0;0;166;376
+Mehl;weizenmehl;;10.3;2.7;0;1.2;15;22;0;0;107;364
 # Hülsenfrüchte (trocken)
-Linsen;rote linsen,berglinsen;;24.6;10.7;4.5;6.5;35;47;2;0;677
-Kichererbsen;;;19.3;12.2;4;6.2;105;115;3;0;718
-Kidneybohnen;rote bohnen,weiße bohnen,bohnen;;22.5;15.2;4.5;6.7;83;138;0;0;1400
-Tofu;;;8;0.3;0;5.4;350;30;0;0;121
+Linsen;rote linsen,berglinsen;;24.6;10.7;4.5;6.5;35;47;2;0;677;352
+Kichererbsen;;;19.3;12.2;4;6.2;105;115;3;0;718;364
+Kidneybohnen;rote bohnen,weiße bohnen,bohnen;;22.5;15.2;4.5;6.7;83;138;0;0;1400;333
+Tofu;;;8;0.3;0;5.4;350;30;0;0;121;144
 # Fleisch
-Hähnchen;hähnchenbrust,huhn,hühnchen,pute,putenbrust;;23;0;0;0.4;5;28;9;0.2;256
-Rindfleisch;rind,rinderhack,hackfleisch,hack;;20;0;0;2.2;12;20;0;2;320
-Schweinefleisch;schwein,schnitzel;;21;0;0;0.9;6;23;2;0.6;360
-Schinken;kochschinken;;18;0;0;0.8;8;22;0;0.6;290
+Hähnchen;hähnchenbrust,huhn,hühnchen,pute,putenbrust;;23;0;0;0.4;5;28;9;0.2;256;120
+Rindfleisch;rind,rinderhack,hackfleisch,hack;;20;0;0;2.2;12;20;0;2;320;200
+Schweinefleisch;schwein,schnitzel;;21;0;0;0.9;6;23;2;0.6;360;220
+Schinken;kochschinken;;18;0;0;0.8;8;22;0;0.6;290;145
 # Fisch
-Lachs;lachsfilet;125;20;0;0;0.3;12;29;12;3.2;363
-Thunfisch;;;24;0;0;1;11;27;6;2.5;237
-Kabeljau;dorsch,seelachs,fisch,fischfilet;;18;0;1;0.4;16;32;12;0.9;413
-Garnelen;shrimps,krabben;;20;0;0;0.5;64;22;0;1.1;113
+Lachs;lachsfilet;125;20;0;0;0.3;12;29;12;3.2;363;208
+Thunfisch;;;24;0;0;1;11;27;6;2.5;237;116
+Kabeljau;dorsch,seelachs,fisch,fischfilet;;18;0;1;0.4;16;32;12;0.9;413;82
+Garnelen;shrimps,krabben;;20;0;0;0.5;64;22;0;1.1;113;85
 # Milchprodukte
-Milch;vollmilch,fettarme milch;;3.3;0;0;0;113;10;46;0.45;132
-Joghurt;naturjoghurt,griechischer joghurt;;3.5;0;0.5;0.1;121;12;27;0.4;155
-Quark;magerquark,speisequark;;12;0;0;0.1;90;11;2;0.8;130
-Käse;gouda,emmentaler,cheddar,parmesan,mozzarella,feta;30;25;0;0;0.3;700;28;250;1.5;100
-Butter;;;0.9;0;0;0;24;2;684;0.2;24
-Sahne;schlagsahne,kochsahne;;2.1;0;0.6;0;66;7;411;0.2;95
+Milch;vollmilch,fettarme milch;;3.3;0;0;0;113;10;46;0.45;132;61
+Joghurt;naturjoghurt,griechischer joghurt;;3.5;0;0.5;0.1;121;12;27;0.4;155;61
+Quark;magerquark,speisequark;;12;0;0;0.1;90;11;2;0.8;130;68
+Käse;gouda,emmentaler,cheddar,parmesan,mozzarella,feta;30;25;0;0;0.3;700;28;250;1.5;100;356
+Butter;;;0.9;0;0;0;24;2;684;0.2;24;717
+Sahne;schlagsahne,kochsahne;;2.1;0;0.6;0;66;7;411;0.2;95;340
 # Eier
-Ei;eier;55;12.6;0;0;1.8;56;12;160;0.9;138
+Ei;eier;55;12.6;0;0;1.8;56;12;160;0.9;138;143
 # Nüsse und Samen
-Mandeln;mandel;;21;12.5;0;3.7;269;270;0;0;733
-Walnüsse;walnuss,walnusskerne;;15;6.7;1.3;2.9;98;158;1;0;441
-Erdnüsse;erdnuss,erdnussbutter;;26;8.5;0;4.6;92;168;0;0;705
-Cashews;cashewkerne;;18;3.3;0.5;6.7;37;292;0;0;660
-Haselnüsse;haselnuss;;15;9.7;6.3;4.7;114;163;1;0;680
-Sonnenblumenkerne;;;21;8.6;1.4;5.3;78;325;3;0;645
-Chiasamen;chia;;17;34;1.6;7.7;631;335;3;0;407
-Leinsamen;;;18;27;0.6;5.7;255;392;0;0;813
+Mandeln;mandel;;21;12.5;0;3.7;269;270;0;0;733;579
+Walnüsse;walnuss,walnusskerne;;15;6.7;1.3;2.9;98;158;1;0;441;654
+Erdnüsse;erdnuss,erdnussbutter;;26;8.5;0;4.6;92;168;0;0;705;567
+Cashews;cashewkerne;;18;3.3;0.5;6.7;37;292;0;0;660;553
+Haselnüsse;haselnuss;;15;9.7;6.3;4.7;114;163;1;0;680;628
+Sonnenblumenkerne;;;21;8.6;1.4;5.3;78;325;3;0;645;584
+Chiasamen;chia;;17;34;1.6;7.7;631;335;3;0;407;486
+Leinsamen;;;18;27;0.6;5.7;255;392;0;0;813;534
+# Fette und Süßes
+Öl;olivenöl,rapsöl,sonnenblumenöl;;0;0;0;0;0;0;0;0;0;884
+Zucker;rohrzucker;;0;0;0;0;0;0;0;0;0;387

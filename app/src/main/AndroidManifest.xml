@@ -91,6 +91,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".alarm.RecapReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".alarm.EveningReceiver"
             android:exported="false" />
 

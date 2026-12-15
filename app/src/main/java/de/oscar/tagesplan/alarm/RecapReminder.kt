@@ -1,0 +1,68 @@
+package de.oscar.tagesplan.alarm
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import de.oscar.tagesplan.MainActivity
+import de.oscar.tagesplan.R
+import de.oscar.tagesplan.data.KitchenStore
+import de.oscar.tagesplan.data.MealStore
+import de.oscar.tagesplan.logic.formatEuro
+import de.oscar.tagesplan.logic.nextRecap
+import de.oscar.tagesplan.logic.weekRecap
+import de.oscar.tagesplan.logic.weekStart
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/** Benachrichtigung zum Wochen-Recap (sonntags, ungefähr pünktlich; nur wenn in der Woche Mahlzeiten eingetragen sind). */
+object RecapReminder {
+    private const val CHANNEL_ID = "recap"
+    /** Extra für MainActivity: Küche mit geöffnetem Recap. */
+    const val OPEN_RECAP = "recap"
+
+    private fun intent(context: Context) =
+        PendingIntent.getBroadcast(context, 6, Intent(context, RecapReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    fun sync(context: Context) {
+        val am = context.getSystemService(AlarmManager::class.java)
+        val at = nextRecap(LocalDateTime.now(), KitchenStore(context).recapAt)
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), intent(context))
+    }
+
+    fun show(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val records = MealStore(context).records
+        val monday = weekStart(LocalDate.now())
+        if (records.none { !it.day.isBefore(monday) } || !nm.areNotificationsEnabled()) return
+        val recap = weekRecap(records, monday, KitchenStore(context).averageDays)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Wochen-Recap", NotificationManager.IMPORTANCE_DEFAULT))
+        val open = PendingIntent.getActivity(
+            context, 6,
+            Intent(context, MainActivity::class.java).putExtra(OPEN_RECAP, true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        nm.notify(
+            6,
+            Notification.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_kronos)
+                .setContentTitle("Dein Wochen-Recap")
+                .setContentText("Essen: ${formatEuro(recap.away + recap.cooked)} diese Woche")
+                .setAutoCancel(true)
+                .setContentIntent(open)
+                .build(),
+        )
+    }
+}
+
+class RecapReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        RecapReminder.show(context)
+        RecapReminder.sync(context)
+    }
+}

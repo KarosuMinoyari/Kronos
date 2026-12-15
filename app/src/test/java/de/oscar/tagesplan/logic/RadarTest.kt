@@ -3,7 +3,6 @@ package de.oscar.tagesplan.logic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -50,12 +49,5 @@ class RadarTest {
         assertEquals("Vit B12", radarLabel("Vitamin B12", true))
         assertEquals("Ballast.", radarLabel("Ballaststoffe", true))
         assertEquals("Ballaststoffe", radarLabel("Ballaststoffe", false))
-    }
-
-    @Test fun todayUsesOnlyTodaysMeals() {
-        val today = LocalDate.of(2026, 12, 15)
-        val meals = listOf(CookedMeal(today, "a", emptyList()), CookedMeal(today.minusDays(1), "b", emptyList()))
-        assertEquals(listOf("a"), recentMeals(meals, today, 1).map { it.name })
-        assertEquals(2, recentMeals(meals, today).size)
     }
 }

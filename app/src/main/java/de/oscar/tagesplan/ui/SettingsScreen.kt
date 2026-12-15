@@ -133,7 +133,6 @@ fun SettingsScreen(
     onUpgradeFrame: (ShopItem) -> Unit,
     todos: List<TodoItem>,
     onTodosChange: (List<TodoItem>) -> Unit,
-    onKitchenChange: () -> Unit,
     questsDown: Boolean = true,
     onQuestsDown: (Boolean) -> Unit = {},
 ) {
@@ -168,7 +167,7 @@ fun SettingsScreen(
             }
             SettingsPage.Kitchen -> {
                 KitchenSettings()
-                FoodSettings(todos, onTodosChange, onKitchenChange)
+                FoodSettings(todos, onTodosChange)
             }
             SettingsPage.App -> {
                 SettingRow(

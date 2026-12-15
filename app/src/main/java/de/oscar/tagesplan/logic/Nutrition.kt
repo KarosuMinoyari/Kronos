@@ -31,7 +31,7 @@ const val NUTRIENT_LOW_SHARE = 0.6
 const val SUGGEST_NUTRIENTS = 3
 const val SUGGEST_FOODS = 3
 /** Gekochte Mahlzeiten bleiben so lange gespeichert. */
-const val COOKED_KEEP_DAYS = 14L
+const val COOKED_KEEP_DAYS = 400L // für das Netzdiagramm der Vorwochen im Recap
 
 /** Grobe Umrechnung in Gramm je Einheit (ml und l wie Wasser). Stück: Wert aus der Tabelle, sonst [PIECE_GRAMS_DEFAULT]. */
 val UNIT_GRAMS = mapOf(
@@ -42,7 +42,7 @@ val UNIT_GRAMS = mapOf(
 const val PIECE_GRAMS_DEFAULT = 100.0
 
 /** Eine Zutat der Tabelle: Name, weitere Namen, Gramm je Stück, Werte je 100 g. */
-data class Food(val name: String, val aliases: List<String>, val pieceGrams: Double?, val per100: Map<Nutrient, Double>)
+data class Food(val name: String, val aliases: List<String>, val pieceGrams: Double?, val per100: Map<Nutrient, Double>, val kcal: Double = 0.0)
 
 /** Eine als gekocht eingetragene Mahlzeit: Tag, Rezeptname, tatsächlich verwendete Mengen. */
 data class CookedMeal(val day: LocalDate, val name: String, val used: List<Ingredient>)
@@ -53,9 +53,9 @@ private fun norm(s: String) = s.trim().lowercase(Locale.GERMAN)
 fun parseNutritionTable(text: String): List<Food> = text.lines().mapNotNull { line ->
     if (line.isBlank() || line.trimStart().startsWith("#")) return@mapNotNull null
     val f = line.split(';')
-    if (f.size != 3 + Nutrient.entries.size) return@mapNotNull null
+    if (f.size != 4 + Nutrient.entries.size) return@mapNotNull null
     val values = Nutrient.entries.mapIndexed { i, n -> n to (f[3 + i].toDoubleOrNull() ?: return@mapNotNull null) }.toMap()
-    Food(f[0].trim(), f[1].split(',').map(::norm).filter(String::isNotEmpty), f[2].toDoubleOrNull(), values)
+    Food(f[0].trim(), f[1].split(',').map(::norm).filter(String::isNotEmpty), f[2].toDoubleOrNull(), values, f.last().toDoubleOrNull() ?: return@mapNotNull null)
 }
 
 /** Passende Zutat: erst genauer Name oder Alias, sonst ein Name/Alias als ganzes Wort im Zutatennamen („rote Paprika“). */
@@ -85,19 +85,25 @@ fun nutrientsOf(ingredients: List<Ingredient>, table: List<Food>): Map<Nutrient,
     return sum
 }
 
+/** Kalorien einer Zutatenliste; null, wenn keine Zutat mit Menge in der Tabelle steht. */
+fun kcalOf(ingredients: List<Ingredient>, table: List<Food>): Int? = ingredients.mapNotNull { i ->
+    val food = findFood(table, i.name) ?: return@mapNotNull null
+    gramsOf(i, food)?.let { food.kcal * it / 100 }
+}.takeIf { it.isNotEmpty() }?.sum()?.let { Math.round(it).toInt() }
+
 /** Anteil einer Mahlzeit am Richtwert einer Mahlzeit (Tagesrichtwert × [NUTRITION_MEAL_SHARE]) für die Rezept-Balken. */
 fun mealShares(values: Map<Nutrient, Double>, daily: Map<Nutrient, Double>): Map<Nutrient, Double> =
     Nutrient.entries.associateWith { n -> (values[n] ?: 0.0) / ((daily[n] ?: n.dailyDefault) * NUTRITION_MEAL_SHARE) }
 
 /** Gekochte Mahlzeiten der letzten [NUTRITION_DAYS] Tage (heute mitgezählt). */
-fun recentMeals(meals: List<CookedMeal>, today: LocalDate, days: Int = NUTRITION_DAYS): List<CookedMeal> =
-    meals.filter { !it.day.isAfter(today) && it.day.isAfter(today.minusDays(days.toLong())) }
+fun recentMeals(meals: List<CookedMeal>, today: LocalDate): List<CookedMeal> =
+    meals.filter { !it.day.isAfter(today) && it.day.isAfter(today.minusDays(NUTRITION_DAYS.toLong())) }
 
 /** Wochen-Anteile je Nährstoff: Summe der Mahlzeiten / (Tagesrichtwert × Tage × Anteil einer Mahlzeit). */
-fun weekShares(meals: List<CookedMeal>, today: LocalDate, table: List<Food>, daily: Map<Nutrient, Double>, days: Int = NUTRITION_DAYS): Map<Nutrient, Double> {
+fun weekShares(meals: List<CookedMeal>, today: LocalDate, table: List<Food>, daily: Map<Nutrient, Double>): Map<Nutrient, Double> {
     val total = Nutrient.entries.associateWith { 0.0 }.toMutableMap()
-    recentMeals(meals, today, days).forEach { m -> nutrientsOf(m.used, table).forEach { (n, v) -> total[n] = total.getValue(n) + v } }
-    return Nutrient.entries.associateWith { n -> total.getValue(n) / ((daily[n] ?: n.dailyDefault) * days * NUTRITION_MEAL_SHARE) }
+    recentMeals(meals, today).forEach { m -> nutrientsOf(m.used, table).forEach { (n, v) -> total[n] = total.getValue(n) + v } }
+    return Nutrient.entries.associateWith { n -> total.getValue(n) / ((daily[n] ?: n.dailyDefault) * NUTRITION_DAYS * NUTRITION_MEAL_SHARE) }
 }
 
 /** Die knappsten Nährstoffe (unter [NUTRIENT_LOW_SHARE]), knappster zuerst. */

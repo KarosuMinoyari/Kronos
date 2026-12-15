@@ -9,7 +9,7 @@
   - MINOR: wichtige neue Funktion oder neuer Tab (PATCH auf 0).
   - PATCH: Bugfix oder kleine Designänderung.
   - Reine Doku-/Workflow-Änderungen ohne Wirkung auf die App: Version bleibt.
-  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.39.0.
+  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.40.0.
 
 ## Bauen
 
@@ -86,6 +86,15 @@
 05:45 Aufstehen und Frühstück (Licht an; Wecker, 20 P) · 06:00 Freizeit (früher Daily Rewards; frei, z. B. Petit Planet, max. 15 Min) · 06:15 Vorbereitung (30 Min aufholen, was heute in den Vorlesungen drankommt; 0 P) · 06:45 Fertigmachen · 07:00 Weg zur Uni (40 Min, Abgang 07:00) · 07:40 Puffer (20 Min: Tram fällt aus, zu Fuß zum Bahnhof, Getränk am Coop) · 08:00 Uni (bis 13:00) · 13:00 Mensa · 13:30 Nap (20 Min, Wecker) · 13:50 Lernen (einziger Lernblock, 20 P) · 18:00 Kochen und Abendessen (30 Min; seit 1.12.0, zeigt das gewählte Gericht mit Kochzeit) · 18:30 Discord und frei (bis 21:00, seit 1.12.1) · 21:00 Licht dimmen · 21:30 Handy weg · 22:00 Schlafen (bis 05:45, 30 P)
 
 **Fertig:**
+- Seit 1.40.0 Küche-Tab neu (`logic/Overview.kt`, `ui/KitchenScreen.kt`, `ui/Recap.kt`, `ui/FullScreen.kt`, `alarm/RecapReminder.kt`, Tests `OverviewTest`):
+  - Übersicht: nur Mangel-Hinweis (häufig gebraucht = in mind. 3 gekochten Gerichten der letzten 14 Tage; Mangel = unter Mindestmenge, leer oder unter 2 üblichen Portionen; Tipp → Einkaufsliste), Kalorien heute gegen Tagesziel (Standard 2200), Netzdiagramm der Kalenderwoche Mo–So (ohne Heute/Woche-Umschalter und ohne Vorschlagsliste), drei Kästen Früh/Mittag/Abend mit Ø kcal und Ø Preis (30 Tage), oben rechts das Recap.
+  - Rezepte: Liste mit Zutaten, kcal und Preis je Portion (ein Rezept = eine Portion), Antippen bearbeitet/löscht. „GEKOCHT“ und die Abend-Wahl entfallen (kein Gericht-Hinweis mehr am Koch-Block); gekocht wird nur über die Essens-Auswahl.
+  - Vorrat: „+ Zutat“, − und + je Zeile, Editor mit Name, Menge, Einheit, Kategorie (neu, gruppiert die Liste), Mindestmenge, Preis pro 100 g/ml bzw. Einheit. Unten fest „Einkaufsliste (n)“ als Vollbild: abhaken → Vorrat, eigene Posten anlegen/ändern/löschen, Kassenbon-Karten (zog aus den Optionen hierher).
+  - To-do-Liste zog vom Küche-Tab unter die Extra-Quests im Quests-Tab.
+  - Kalorien: Spalte „Energie kcal“ in `naehrwerte.csv` (grobe eigene Werte), dazu Öl und Zucker. Auswärts optional Kalorien über die Zifferntasten. Gekochtes speichert kcal und Preis.
+  - Wochen-Recap: sonntags 20:00 (einstellbar) Benachrichtigung; Ersparnis = Summe (Ø Auswärtspreis der Mahlzeitenart − Preis zuhause), Ausgaben, Preisvergleich, Netzdiagramm; Vorwochen blätterbar (aus dem Protokoll berechnet, gekochte Mahlzeiten 400 Tage).
+  - Optionen → Küche: Tagesziel Kalorien, Zeitraum der Durchschnitte, Recap-Zeit.
+  - **Nicht gebaut:** Foto der Nährwerttafel und JSON-Import der Einkaufsliste. Beides setzt Vorhandenes voraus, das es nicht gibt; eine Texterkennung wurde bewusst nicht eingebaut (ML Kit sendet Daten an Google).
 - Seit 1.39.0 Nährwert-Übersicht als Netzdiagramm (`logic/Radar.kt`, `ui/NutritionRadar.kt`, Tests `RadarTest`; ersetzt die Wochen-Balken): eine Ecke je `Nutrient` (zur Zeit 9, unter 3 die alten Balken), erste oben, im Uhrzeigersinn; Ringe 25/50/75 und Sollring 100 %, Fläche in Cyan, gezeichnet bis 150 %. Ecken mit Name (schmal gekürzt), Prozent und Statuspunkt (unter 50 rot, unter 100 gelb, sonst grün). Tipp: Ist und Ziel mit Einheit und Zutaten aus `suggestFoods`; ohne Wahl wie bisher Vorschläge für die 3 knappsten. Umschalter Heute / Woche (Ziel Heute = ein Drittel des Tagesrichtwerts), animiert nur mit „Bewegung“. Berechnung unverändert.
 - Seit 1.38.0 Küche auf drei Wisch-Seiten und Essens-Einstellungen gebündelt:
   - Küche-Tab: `HorizontalPager` mit antippbarer Seitenanzeige Übersicht / Rezepte / Vorrat (`KitchenPage`), Seite bleibt gespeichert (ViewStore `kitchenPage`). Übersicht: To-do-Liste (ohne Mahlzeiten), Heute Abend, Einkaufsliste mit Preisfrage, Nährwerte. Rezepte: wie bisher mit Bearbeiten und „GEKOCHT“. Vorrat: A–Z (es gibt keine Kategorien), Standardsachen mit Mindestmenge als Balken (`stapleShare`), darunter rot mit Marker; im Editor zusätzlich „− Weniger / + Mehr“.
@@ -181,7 +190,7 @@
 - Sperrbildschirm-Karte: Vollbild (auch hinter Status-/Navigationsleiste und Kamera-Aussparung), Uhrzeit groß oben links mit Datum, Jetzt (seit), Blockname groß, Restzeit, Danach mit Uhrzeit, Sanduhr-Leiste über die ganze Höhe am linken Rand, gewählter Kartenrahmen 3 dp innerhalb der sicheren Fläche (Sanduhr liegt innen). Seit 1.6.0 nutzt die Karte keine Blockfarben mehr, sondern die gewählte Rahmenfarbe (Standard Cyan, `DefaultCardAccent` in `ui/CardPaint.kt`) für Rahmen, Sanduhr (bei Verlauf senkrechter Verlauf), Restzeit und Marken; Hologramm baut sich bei Blockwechsel trotzdem neu auf (`rebuildKey`). Wischen: die ganze Fläche folgt dem Finger, schließt ab 20 % der Breite oder bei schnellem Wisch (≥ 400 dp/s), sonst federt sie zurück; schneller Wisch zurück zur Mitte bricht ab (Logik in `logic/SwipeDismiss.kt`, getestet). Mittleres 200-dp-Band ist von der Zurück-Geste ausgenommen. Entsperren schließt ebenfalls. Vordergrunddienst mit ruhiger Benachrichtigung (Block, Restzeit, Danach) öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs), startet nach Neustart wieder, übernimmt Planänderungen sofort.
   - Braucht „Über anderen Apps anzeigen“ (sonst nur Benachrichtigung) und auf Android 13+ Benachrichtigungen. Xiaomi/HyperOS zusätzlich manuell: „Auf Sperrbildschirm anzeigen“, „Pop-up-Fenster im Hintergrund öffnen“, Autostart, Akku „Keine Einschränkungen“.
 - Plan über Mitternacht, Unit-Tests für Plan-Logik, Speicherformat, Quests sowie Kauf und Rahmenwahl.
-- Versionsnummer zentral in `version.properties`, in den Optionen ganz unten angezeigt („Kronos 1.39.0“).
+- Versionsnummer zentral in `version.properties`, in den Optionen ganz unten angezeigt („Kronos 1.40.0“).
 - In-App-Update (seit 1.9.0, Optionen → Update): installierte Version, GitHub-Token (fine-grained, nur Repo Kronos, Contents: Read-only; Eingabe verdeckt, danach nur „Token gespeichert“ + Löschen mit zweitem Tipp), „Nach Update suchen“ auf Knopfdruck (seit 1.20.0 zusätzlich automatisch, siehe Auto-Update). Neuere Version (numerischer Vergleich, Build-Anhang derselben Version zählt nicht) → Tag und Release-Hinweise, „Herunterladen und installieren“ mit Fortschritt und Abbrechen, APK (kronos-<Version>.apk, sonst kronos-debug.apk) nach cache/updates, dann System-Installer über FileProvider (`${applicationId}.updates`). Ohne Erlaubnis „Aus dieser Quelle installieren“ führt ein Knopf in die Systemeinstellung. Klare Meldungen für kein Netz, kein Token, Token abgelehnt (401), kein Zugriff (403/404), fehlende APK, Abbruch. Alte APKs werden beim Öffnen, vor jedem Download und bei „Aktuell“ gelöscht. Berechtigungen dafür: INTERNET, REQUEST_INSTALL_PACKAGES. Funktioniert nur, weil alle APKs mit `app/debug.keystore` signiert sind (geprüft: lokales Build und Release-APK haben dasselbe Zertifikat). Ein Tab-Wechsel während des Downloads bricht ihn ab.
 - APK-Build über GitHub Actions, pro Push auf `main` ein Release `v<Version>` mit `kronos-<Version>.apk` (plus `kronos-debug.apk` für den festen Link), feste Debug-Signatur.
 
@@ -194,6 +203,7 @@
 - Kartenrahmen optional auch auf der Heute-Seite.
 
 **Offene Punkte:**
+- Küche 1.40.0 noch nicht auf dem Handy geprüft (Übersicht, Vollbild mit Tastatur, Recap-Benachrichtigung). Schwelle „Vorrat für mindestens n Rezepte“ füllt die Einkaufsliste wie bisher.
 - Netzdiagramm (1.39.0) noch nicht auf dem Handy geprüft (Lesbarkeit der 9 Ecken auf schmalem Bildschirm, Querformat, große Systemschrift).
 - Küche mit drei Seiten (1.38.0) noch nicht auf dem Handy geprüft (Wischen gegen Zurück-Geste und Griffe, Höhe der Seitenanzeige). Nicht geprüfte Kassenbon-Karten gehen beim Verlassen von Optionen → Küche verloren.
 - Nacht-Rating (1.37.0) noch nicht auf dem Handy geprüft. Der Rhythmus-Teil eines Tages nutzt schon immer den Morgen dieses Tages (Aufstehen und Bildschirmzeit der Nacht davor); die kommende Nacht zählt zum nächsten Tag. Nach Mitternacht ist der Vortag bereits bewertet, die Karte zeigt ihn weiter als „vorläufig“.

@@ -121,6 +121,7 @@ fun QuestsScreen(
     streak: Int = 0,
     ratings: Map<LocalDate, Int> = emptyMap(),
     today: LocalDate = LocalDate.now(),
+    todos: LazyListScope.() -> Unit = {},
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 32.dp)) {
         item {
@@ -140,6 +141,7 @@ fun QuestsScreen(
         items(sortQuests(ExtraQuests, sort, settledDone), key = { it.id }) { quest ->
             QuestRow(quest, done = quest.id in doneToday, onToggle = { onToggle(quest) }, modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = glideSpec()))
         }
+        todos()
     }
 }
 

@@ -1,5 +1,6 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.logic.calendarWeekShares
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -46,32 +47,24 @@ import de.oscar.tagesplan.logic.RADAR_MIN_AXES
 import de.oscar.tagesplan.logic.RADAR_RINGS
 import de.oscar.tagesplan.logic.RadarStatus
 import de.oscar.tagesplan.logic.formatNutrient
-import de.oscar.tagesplan.logic.lowNutrients
 import de.oscar.tagesplan.logic.radarDirection
 import de.oscar.tagesplan.logic.radarLabel
 import de.oscar.tagesplan.logic.radarPercent
 import de.oscar.tagesplan.logic.radarRadius
 import de.oscar.tagesplan.logic.radarReach
 import de.oscar.tagesplan.logic.radarStatus
-import de.oscar.tagesplan.logic.recentMeals
 import de.oscar.tagesplan.logic.suggestFoods
-import de.oscar.tagesplan.logic.weekShares
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-private enum class Span(val label: String, val days: Int) { Today("Heute", 1), Week("Woche", NUTRITION_DAYS) }
-
-/**
- * Nährwert-Übersicht als Netzdiagramm für heute oder die Woche. Eine Ecke antippen zeigt Ist, Ziel und Zutaten; ohne Wahl
- * stehen darunter die Vorschläge für die knappsten Nährstoffe.
- */
+/** Netzdiagramm der Kalenderwoche von [day]. Eine Ecke antippen zeigt Ist, Wochenziel und passende Zutaten. */
 @Composable
 internal fun NutritionOverview(
     meals: List<CookedMeal>,
-    today: LocalDate,
+    day: LocalDate,
     table: List<Food>,
     refs: Map<Nutrient, Double>,
     preferred: List<String>,
@@ -79,33 +72,17 @@ internal fun NutritionOverview(
     motion: Boolean,
     onAdd: (Food) -> Unit,
 ) {
-    var span by rememberSaveable { mutableStateOf(Span.Week) }
     var selected by rememberSaveable { mutableStateOf<Nutrient?>(null) }
-    val recent = recentMeals(meals, today, span.days)
-    val shares = remember(meals, today, span, table, refs) { weekShares(meals, today, table, refs, span.days) }
-
-    Text("Grobe Richtwerte aus einer eigenen Tabelle, keine Ernährungsberatung. Zählt nur, was als gekocht eingetragen ist; Zutaten ohne Tabelleneintrag oder Menge fehlen.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
-    SortChips(Span.entries, span, { it.label }, title = "Zeitraum") { span = it }
-    Text(
-        if (recent.isEmpty()) "${if (span == Span.Today) "Heute" else "In den letzten $NUTRITION_DAYS Tagen"} nichts als gekocht eingetragen. „GEKOCHT“ am Rezept."
-        else "${recent.size} ${if (recent.size == 1) "Mahlzeit" else "Mahlzeiten"} · Ziel: ein Drittel des Tagesbedarfs je Tag",
-        style = Type.RowHint, color = Ink.Secondary,
-    )
-    Spacer(Modifier.height(8.dp))
-    if (Nutrient.entries.size < RADAR_MIN_AXES) NutrientBars(shares) else Radar(shares, motion, selected) { selected = if (selected == it) null else it }
-
-    val pick = selected
-    if (pick != null) {
-        val target = refs.getValue(pick) * span.days * NUTRITION_MEAL_SHARE
-        val share = shares.getValue(pick)
-        Spacer(Modifier.height(10.dp))
-        Text(pick.title, style = Type.RowTitle, color = Ink.Primary)
-        Text("Ist ${formatNutrient(pick, share * target)} · Ziel ${formatNutrient(pick, target)} · ${radarPercent(share)} %", style = Type.Clock, color = Ink.Secondary)
-        Suggestions("Gute Quellen:", suggestFoods(pick, table, preferred), onList, onAdd)
-    } else {
-        if (Nutrient.entries.size >= RADAR_MIN_AXES) Text("Ecke antippen: Ist, Ziel und passende Zutaten.", style = Type.RowHint, color = Ink.Tertiary)
-        if (recent.isNotEmpty()) lowNutrients(shares).forEach { n ->
-            Suggestions("Wenig ${n.title}, zum Beispiel:", suggestFoods(n, table, preferred), onList, onAdd)
+    val shares = remember(meals, day, table, refs) { calendarWeekShares(meals, day, table, refs) }
+    Column {
+        if (Nutrient.entries.size < RADAR_MIN_AXES) NutrientBars(shares) else Radar(shares, motion, selected) { selected = if (selected == it) null else it }
+        selected?.let { pick ->
+            val target = refs.getValue(pick) * NUTRITION_DAYS * NUTRITION_MEAL_SHARE
+            val share = shares.getValue(pick)
+            Spacer(Modifier.height(10.dp))
+            Text(pick.title, style = Type.RowTitle, color = Ink.Primary)
+            Text("Ist ${formatNutrient(pick, share * target)} · Ziel ${formatNutrient(pick, target)} · ${radarPercent(share)} %", style = Type.Clock, color = Ink.Secondary)
+            Suggestions("Gute Quellen:", suggestFoods(pick, table, preferred), onList, onAdd)
         }
     }
 }

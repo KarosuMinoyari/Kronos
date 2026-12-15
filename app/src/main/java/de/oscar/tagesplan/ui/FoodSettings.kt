@@ -1,5 +1,10 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.alarm.RecapReminder
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import de.oscar.tagesplan.logic.parseClock
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -16,30 +21,26 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.alarm.EveningReminder
-import de.oscar.tagesplan.alarm.KitchenReminder
 import de.oscar.tagesplan.data.DefaultTodos
 import de.oscar.tagesplan.data.KitchenStore
 import de.oscar.tagesplan.data.MealStore
 import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.data.TodoItem
 import de.oscar.tagesplan.logic.Meal
-import de.oscar.tagesplan.logic.ReceiptLine
 import de.oscar.tagesplan.logic.SNOOZE_MINUTES
-import de.oscar.tagesplan.logic.addToPantry
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.mealWindow
 import de.oscar.tagesplan.logic.monthCosts
-import de.oscar.tagesplan.logic.newlyLow
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
 
 /**
  * Optionen → Küche, der Teil rund ums Essen, der seit 1.38.0 hier gebündelt ist: Essenszeiten (Name, Uhrzeit, Punkte
- * der Mahlzeiten), Frage zur Abend-Wahl, Kassenbon von Hand und die Essenskosten. Gespeichert wird wie bisher.
+ * der Mahlzeiten), Frage zur Abend-Wahl, Kalorienziel, Durchschnitte, Recap-Zeit und die Essenskosten. Gespeichert wird wie bisher.
  */
 @Composable
-internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>) -> Unit, onKitchenChange: () -> Unit) {
+internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>) -> Unit) {
     val context = LocalContext.current
     var edited by remember { mutableStateOf<Meal?>(null) }
     val plan = remember { PlanStore(context).forDay() }
@@ -97,18 +98,34 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
     )
 
     Spacer(Modifier.height(32.dp))
-    Label("Kassenbon")
-    val receipt = remember { ReceiptState() }
-    ReceiptEntry(receipt) { line: ReceiptLine ->
-        val kitchen = KitchenStore(context)
-        val before = kitchen.pantry
-        val after = addToPantry(before, listOf(line.item))
-        KitchenReminder.notifyLow(context, newlyLow(before, after))
-        kitchen.pantry = after
-        line.cents?.let { MealStore(context).setPrice(line.item, it) }
-        kitchen.extraShopping = kitchen.extraShopping.filter { it.name.lowercase() != line.item.name.lowercase() }
-        onKitchenChange()
+    Label("Übersicht und Recap")
+    val store = remember { KitchenStore(context) }
+    var goal by remember { mutableStateOf(store.kcalGoal) }
+    var days by remember { mutableStateOf(store.averageDays) }
+    var recapAt by remember { mutableStateOf(store.recapAt) }
+    var recapText by remember { mutableStateOf<String?>(null) }
+    SettingRow("Tagesziel Kalorien", "$goal KCAL", Ink.Secondary)
+    Row {
+        TextAction("− Weniger", Ink.Secondary) { goal = (goal - 100).coerceAtLeast(800); store.kcalGoal = goal }
+        Spacer(Modifier.width(28.dp))
+        TextAction("+ Mehr", Ink.Secondary) { goal = (goal + 100).coerceAtMost(6000); store.kcalGoal = goal }
     }
+    SettingRow("Durchschnitte aus", "$days TAGE", Ink.Secondary, hint = "Ø Kalorien und Preis je Mahlzeit, Ersatzwert im Recap.")
+    Row {
+        TextAction("− Weniger", Ink.Secondary) { days = (days - 5).coerceAtLeast(5); store.averageDays = days }
+        Spacer(Modifier.width(28.dp))
+        TextAction("+ Mehr", Ink.Secondary) { days = (days + 5).coerceAtMost(90); store.averageDays = days }
+    }
+    val text = recapText
+    if (text == null) {
+        SettingRow("Wochen-Recap", "SO " + formatClock(recapAt), Ink.Primary, Modifier.clickable { recapText = formatClock(recapAt) })
+    } else {
+        Field("Uhrzeit am Sonntag (HH:MM)", text, { recapText = it }, KeyboardType.Number, mono = true)
+        TextAction("Übernehmen", BlockColors.Green) {
+            parseClock(text)?.let { recapAt = it; store.recapAt = it; RecapReminder.sync(context); recapText = null }
+        }
+    }
+    Text("Kassenbon eintragen: Küche → Vorrat → Einkaufsliste.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
 
     Spacer(Modifier.height(32.dp))
     Label("Essenskosten pro Monat")

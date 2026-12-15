@@ -41,8 +41,12 @@ class MainActivity : ComponentActivity() {
         Alarm.sync(this)
         de.oscar.tagesplan.alarm.KitchenReminder.sync(this)
         de.oscar.tagesplan.alarm.EveningReminder.sync(this)
+        de.oscar.tagesplan.alarm.RecapReminder.sync(this)
         // Nur beim ersten Start mit diesem Intent: nach Drehen (savedInstanceState) nicht nochmal importieren.
-        if (savedInstanceState == null) handleShare(intent)
+        if (savedInstanceState == null) {
+            handleShare(intent)
+            handleRecap(intent)
+        }
         setContent {
             TagesplanTheme {
                 KronosApp(
@@ -57,6 +61,11 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleShare(intent)
+        handleRecap(intent)
+    }
+
+    private fun handleRecap(intent: Intent?) {
+        if (intent?.getBooleanExtra(de.oscar.tagesplan.alarm.RecapReminder.OPEN_RECAP, false) == true) de.oscar.tagesplan.ui.RecapRequest.pending = true
     }
 
     /** Geteilte Datei (oder geteilter Text) direkt einlesen. Nur lokale Inhalte, nie Netz; die Datei wird nicht gespeichert. */

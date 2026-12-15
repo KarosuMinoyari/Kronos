@@ -168,5 +168,6 @@ class BootReceiver : BroadcastReceiver() {
         Alarm.sync(context)
         de.oscar.tagesplan.alarm.KitchenReminder.sync(context)
         de.oscar.tagesplan.alarm.EveningReminder.sync(context)
+        de.oscar.tagesplan.alarm.RecapReminder.sync(context)
     }
 }

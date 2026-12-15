@@ -111,6 +111,13 @@ fun KronosApp(
     val now = rememberNow(active)
     var tab by rememberSaveable { mutableStateOf(Tab.Heute) }
     var settings by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    // Recap-Benachrichtigung angetippt: zur Küche, sie öffnet das Recap.
+    LaunchedEffect(RecapRequest.pending) {
+        if (RecapRequest.pending) {
+            tab = Tab.Kueche
+            settings = null
+        }
+    }
     // Beim Start entfernte Shop-Artikel erstatten (idempotent, danach gespeichert).
     val start = remember {
         shopStore.load().withoutRetired(questStore.load()).also { (s, q) ->
@@ -247,7 +254,6 @@ fun KronosApp(
                                 todos = it
                                 todoStore.save(it)
                             },
-                            onKitchenChange = { kitchenVersion++ },
                             onPreview = { preview = it },
                             onUpgradeFrame = { item ->
                                 shop.upgradeFrame(item, quests)?.let { (s, q) ->
@@ -294,8 +300,7 @@ fun KronosApp(
                             streak = streak.count,
                             ratings = ratingHistory,
                             today = now.toLocalDate(),
-                        )
-                        Tab.Kueche -> KitchenScreen(now.toLocalDate(), motion = active && shop.motion, onChange = { kitchenVersion++ }) {
+                        ) {
                             todoSection(
                                 ui = todoUi,
                                 todos = todos,
@@ -313,6 +318,7 @@ fun KronosApp(
                                 onSort = { todoUi.sort = it; view.todoSort = it },
                             )
                         }
+                        Tab.Kueche -> KitchenScreen(now.toLocalDate(), active = active, motion = active && shop.motion, onChange = { kitchenVersion++ })
                         Tab.Shop -> ShopScreen(quests.points, shop, streak.count, onPreview = { preview = it }) { item ->
                             shop.buy(item, quests)?.let { (s, q) ->
                                 shop = s

@@ -17,6 +17,7 @@ data class Ingredient(
     val stock: Stock? = null,
     val staple: Boolean = false,
     val minimum: Double? = null,
+    val category: String = "",
 )
 
 /** Von Hand gesetzter Stand einer Zutat im Vorrat. Namen nie ändern (gespeichert). */
@@ -213,7 +214,7 @@ private fun clean(s: String) = s.replace(Regex("[\t\n;|]"), " ").trim()
 // Seit 1.32.0 drei Felder mehr (Stand, Standardsache, Mindestmenge); ältere Einträge haben nur drei und lesen sich weiter.
 private fun encodeIngredient(i: Ingredient): String {
     val base = listOf(clean(i.name), i.amount?.toString().orEmpty(), clean(i.unit)).joinToString("|")
-    val extra = listOf(i.stock?.name.orEmpty(), if (i.staple) "1" else "", i.minimum?.toString().orEmpty())
+    val extra = listOf(i.stock?.name.orEmpty(), if (i.staple) "1" else "", i.minimum?.toString().orEmpty(), clean(i.category))
     return if (extra.all(String::isEmpty)) base else base + "|" + extra.joinToString("|")
 }
 
@@ -223,6 +224,7 @@ private fun decodeIngredient(s: String): Ingredient = s.split('|').let {
         stock = it.getOrNull(3)?.takeIf(String::isNotEmpty)?.let(Stock::valueOf),
         staple = it.getOrNull(4) == "1",
         minimum = it.getOrNull(5)?.takeIf(String::isNotEmpty)?.toDouble(),
+        category = it.getOrNull(6).orEmpty(),
     )
 }
 

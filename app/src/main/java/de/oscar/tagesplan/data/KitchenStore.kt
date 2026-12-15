@@ -1,5 +1,11 @@
 package de.oscar.tagesplan.data
 
+import de.oscar.tagesplan.R
+import de.oscar.tagesplan.logic.DEFAULT_KCAL_GOAL
+import de.oscar.tagesplan.logic.DEFAULT_AVERAGE_DAYS
+import de.oscar.tagesplan.logic.DefaultRecapTime
+import de.oscar.tagesplan.logic.Food
+import de.oscar.tagesplan.logic.parseNutritionTable
 import android.content.Context
 import de.oscar.tagesplan.logic.DEFAULT_READY_THRESHOLD
 import de.oscar.tagesplan.logic.DefaultKitchenReminder
@@ -81,6 +87,18 @@ class KitchenStore(context: Context) {
         cookedMeals = cookedMeals.filter { it.day.isAfter(meal.day.minusDays(COOKED_KEEP_DAYS)) } + meal
     }
 
+    var kcalGoal: Int
+        get() = prefs.getInt("kcalGoal", DEFAULT_KCAL_GOAL)
+        set(v) = prefs.edit().putInt("kcalGoal", v).apply()
+
+    var recapAt: LocalTime
+        get() = prefs.getString("recapAt", null)?.let(::parseClock) ?: DefaultRecapTime
+        set(v) = prefs.edit().putString("recapAt", formatClock(v)).apply()
+
+    var averageDays: Int
+        get() = prefs.getInt("averageDays", DEFAULT_AVERAGE_DAYS)
+        set(v) = prefs.edit().putInt("averageDays", v).apply()
+
     /** Von Hand auf die Einkaufsliste gelegt (Nährwert-Vorschläge); fällt beim Abhaken weg. */
     var extraShopping: List<Ingredient>
         get() = prefs.getString("extraShopping", null)?.let(::decodePantry).orEmpty()
@@ -99,3 +117,6 @@ class KitchenStore(context: Context) {
         return shoppingList(d, pantry, threshold, dinnerOn(dinner, d, day), extraShopping)
     }
 }
+
+fun loadNutritionTable(context: Context): List<Food> =
+    parseNutritionTable(context.resources.openRawResource(R.raw.naehrwerte).bufferedReader().use { it.readText() })

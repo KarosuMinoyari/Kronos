@@ -132,6 +132,8 @@ fun MealSheet(ui: MealUi) {
     val kitchen = remember { KitchenStore(context) }
     val dishes = remember(meal) { kitchen.dishes }
     var price by remember(meal) { mutableStateOf("") }
+    var kcal by remember(meal) { mutableStateOf("") }
+    var typingKcal by remember(meal) { mutableStateOf(false) }
     var dish by remember(meal) { mutableStateOf(if (meal == Meal.Dinner) dinnerOn(kitchen.dinner, dishes, LocalDate.now()) else null) }
     var amounts by remember(meal, dish?.id) { mutableStateOf(dish?.ingredients.orEmpty()) }
     val close = { ui.open = null }
@@ -148,18 +150,31 @@ fun MealSheet(ui: MealUi) {
         Label(if (ui.away) "Auswärts essen" else "Selber kochen", color = BlockColors.Yellow)
         Spacer(Modifier.height(18.dp))
         if (ui.away) {
-            Label("Preis (optional)")
-            Text(if (price.isEmpty()) "–,–– €" else "$price €", style = Type.Countdown, color = if (price.isEmpty()) Ink.Tertiary else Ink.Primary)
+            // Zwei Felder, eine Tastatur: das angetippte Feld wird beschrieben.
+            Row(Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f).clickable { typingKcal = false }) {
+                    Label("Preis (optional)", color = if (typingKcal) Ink.Tertiary else BlockColors.Yellow)
+                    Text(if (price.isEmpty()) "–,–– €" else "$price €", style = Type.NextTitle, color = if (price.isEmpty()) Ink.Tertiary else Ink.Primary)
+                }
+                Column(Modifier.weight(1f).clickable { typingKcal = true }) {
+                    Label("Kalorien (optional)", color = if (typingKcal) BlockColors.Yellow else Ink.Tertiary)
+                    Text(if (kcal.isEmpty()) "– kcal" else "$kcal kcal", style = Type.NextTitle, color = if (kcal.isEmpty()) Ink.Tertiary else Ink.Primary)
+                }
+            }
             Spacer(Modifier.height(10.dp))
             listOf("123", "456", "789", ",0⌫").forEach { line ->
                 Row(Modifier.fillMaxWidth()) {
                     line.forEach { key ->
                         Box(
                             Modifier.weight(1f).height(54.dp).clickable {
-                                price = when (key) {
-                                    '⌫' -> price.dropLast(1)
-                                    ',' -> if (price.isEmpty() || ',' in price) price else "$price,"
-                                    else -> (price + key).takeIf { parseCents(it) != null } ?: price
+                                if (typingKcal) {
+                                    kcal = if (key == '⌫') kcal.dropLast(1) else if (key.isDigit() && kcal.length < 4) kcal + key else kcal
+                                } else {
+                                    price = when (key) {
+                                        '⌫' -> price.dropLast(1)
+                                        ',' -> if (price.isEmpty() || ',' in price) price else "$price,"
+                                        else -> (price + key).takeIf { parseCents(it) != null } ?: price
+                                    }
                                 }
                             },
                             contentAlignment = Alignment.Center,
@@ -199,7 +214,7 @@ fun MealSheet(ui: MealUi) {
         Spacer(Modifier.height(20.dp))
         Box(
             Modifier.fillMaxWidth().height(56.dp).background(BlockColors.Yellow, RoundedCornerShape(4.dp)).clickable {
-                store.record(meal, ui.away, if (ui.away) parseCents(price) else null, dish.takeIf { !ui.away }, amounts)
+                store.record(meal, ui.away, if (ui.away) parseCents(price) else null, dish.takeIf { !ui.away }, amounts, kcal.toIntOrNull())
                 close()
                 ui.changed()
             },
