@@ -2,7 +2,7 @@
 
 Kronos kann einen Wochenplan als JSON-Datei laden, auf zwei Wegen:
 - **Optionen → Tagesplan → Wochenplan → Wochenplan laden**.
-- **Teilen**: Datei oder Text (z. B. die Antwort aus einem KI-Chat) über das Android-Teilen-Menü an Kronos schicken, oder im Dateimanager „Öffnen mit Kronos“. Kronos erkennt den Wochenplan am Feld `wochenplan` (Version 1 und 2), übernimmt ihn sofort und zeigt oben „Wochenplan übernommen: n Tage“, beim Ersetzen mit dem Zusatz „bisheriger Wochenplan ersetzt“. Ungültige oder fremde Inhalte ändern nichts und zeigen eine Fehlermeldung. Dateien über 1 MB werden abgelehnt. Gelesen werden nur lokale Inhalte, kein Netz; die Datei selbst wird nicht gespeichert (nur der geprüfte Wochenplan, wie beim Laden in den Optionen).
+- **Teilen**: Datei oder Text (z. B. die Antwort aus einem KI-Chat) über das Android-Teilen-Menü an Kronos schicken, oder im Dateimanager „Öffnen mit Kronos“. Kronos erkennt den Wochenplan am Feld `wochenplan` oder `daten` (Version 1 bis 3), übernimmt ihn sofort und zeigt oben „Wochenplan übernommen: n Tage“ (beim Ersetzen mit dem Zusatz „bisherige Wochentage ersetzt“) bzw. „n Daten übernommen“. Ungültige oder fremde Inhalte ändern nichts und zeigen eine Fehlermeldung. Dateien über 1 MB werden abgelehnt. Gelesen werden nur lokale Inhalte, kein Netz; die Datei selbst wird nicht gespeichert (nur der geprüfte Wochenplan, wie beim Laden in den Optionen).
 
 Jeder Wochentag kann zwei Dinge haben:
 - **Termine** (Uni, Pause, Mensa, Nachhilfe) mit Beginn und Ende.
@@ -19,13 +19,15 @@ Die App nimmt automatisch den heutigen Wochentag und baut den Tag so auf:
 
 „Eingefügt“ heißt: Während eines Termins wird der Termin angezeigt. An seinem Ende geht der Block weiter, der dort ohnehin laufen würde.
 
-## Aufbau (Version 2)
+Seit Version 3 gibt es außerdem **einzelne Daten und Zeiträume** (`daten`, z. B. Prüfung, Feiertag, Ferien), die dem Wochentag vorgehen, und einen **Gültigkeitszeitraum** der Wochentage (`zeitraum`, z. B. das Semester). Siehe [Daten](#daten-seit-version-3).
+
+## Aufbau (Version 3)
 
 Diese Datei gibt es auch in der App: Optionen → Tagesplan → Wochenplan → „Vorlage als Datei“ (speichern) oder „Vorlage kopieren“ (Zwischenablage).
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "wochenplan": {
     "mo": {
       "vorlage": [
@@ -53,6 +55,15 @@ Diese Datei gibt es auch in der App: Optionen → Tagesplan → Wochenplan → �
     "fr": [],
     "sa": [],
     "so": []
+  },
+  "daten": {
+    "2027-01-01": { "modus": "ersetzen", "notiz": "Neujahr" },
+    "2027-02-15": {
+      "notiz": "Prüfung",
+      "termine": [
+        { "von": "09:00", "bis": "11:00", "titel": "Prüfung A", "ort": "Halle 1", "typ": "uni" }
+      ]
+    }
   }
 }
 ```
@@ -125,15 +136,68 @@ Optional kann ein Tag (in der Objekt-Form) eine Abend-Wahl haben. Ab einer Uhrze
 - Optional (Optionen → Tagesplan → Wochenplan → „Frage zur Abend-Wahl“, Standard an): 30 Minuten vor `ab` die Benachrichtigung „Wo isst du heute?“ mit einem Knopf je Variante (Android zeigt höchstens drei).
 - Block-Wecker (`wecker`) und das Tages-Rating richten sich nach der gewählten Variante.
 
+## Daten (seit Version 3)
+
+Neben `wochenplan` darf die Datei zwei weitere Felder haben (beide optional, aber mindestens `wochenplan` oder `daten` muss da sein):
+
+```json
+{
+  "version": 3,
+  "zeitraum": { "von": "2026-09-14", "bis": "2026-12-23" },
+  "wochenplan": { … },
+  "daten": {
+    "2026-12-17": [ { "von": "09:00", "bis": "11:00", "titel": "Prüfung", "typ": "uni" } ],
+    "2026-12-08": { "wie": "so", "notiz": "Feiertag" },
+    "2026-12-24 bis 2027-01-06": { "modus": "ersetzen", "notiz": "Ferien" },
+    "2027-01-07": { "notiz": "Nachprüfung", "termine": [ … ], "vorlage": [ … ] }
+  }
+}
+```
+
+### zeitraum
+
+`von` und/oder `bis` als Datum. Die Wochentage aus `wochenplan` gelten nur in diesem Zeitraum (beide Tage eingeschlossen); davor und danach gilt der normale Tagesplan. Einträge unter `daten` gelten immer.
+
+### daten
+
+Schlüssel ist ein Datum (`"2026-12-17"` oder `"17.12.2026"`) oder ein Zeitraum (`"2026-12-24 bis 2027-01-06"`, auch `"…/…"`, höchstens 366 Tage). Wert ist entweder eine Liste von Terminen (Kurzform) oder ein Objekt:
+
+| Feld | Pflicht | Bedeutung |
+|------|---------|-----------|
+| `termine` | nein | Termine wie bei einem Wochentag. |
+| `vorlage` | nein | Eigene Tagesvorlage für dieses Datum (wie bei einem Wochentag, auch mit `wecker`). |
+| `abend` | nein | Eigene Abend-Wahl für dieses Datum. |
+| `modus` | nein | `"ergaenzen"` (Standard) oder `"ersetzen"`, siehe unten. |
+| `wie` | nein | Wochentag (`mo` … `so`), der an diesem Datum statt des eigenen gilt, z. B. ein Feiertag `"wie": "so"`. Nur mit `ergaenzen`. Gilt auch außerhalb von `zeitraum`. |
+| `notiz` | nein | Kurzer Text, z. B. „Prüfung“. Steht im Kalender unter dem Datum und in den Optionen. |
+
+So wird ein Tag mit Eintrag aufgebaut:
+
+| `modus` | Ergebnis |
+|---------|----------|
+| `ergaenzen` | Grundlage ist der Wochentag (bzw. `wie`). Die Termine des Datums kommen dazu; Termine des Wochentags, die sich mit ihnen überschneiden, fallen an diesem Tag weg. `vorlage` und `abend` des Datums ersetzen die des Wochentags, sonst gelten dessen. |
+| `ersetzen` | Der Wochentag gilt an diesem Datum nicht. Es zählt nur, was der Eintrag selbst hat; ein leerer Eintrag (`{"modus":"ersetzen"}`) heißt: normaler Tagesplan, z. B. in den Ferien. |
+
+- Zwei Einträge dürfen sich nur überschneiden, wenn einer ganz im anderen liegt und kürzer ist; dann gilt der kürzere (z. B. eine Prüfung mitten in den Ferien). Sonst wird die Datei abgelehnt.
+- Fehlermeldungen nennen das Datum, z. B. „Do 17.12.2026, Termin 1: …“.
+
+### Laden und Zusammenführen
+
+- Eine Datei **mit** `wochenplan` ersetzt die Wochentage und den `zeitraum` (fehlt er, gilt keiner mehr).
+- Eine Datei **ohne** `wochenplan` lässt Wochentage und Zeitraum stehen (ein `zeitraum` darin ersetzt nur den Zeitraum). So lässt sich z. B. eine einzelne Prüfung nachschieben.
+- Einträge unter `daten` kommen immer zu den bisherigen dazu. Ein bisheriger Eintrag fällt weg, wenn ein neuer denselben Zeitraum hat oder sich mit ihm unerlaubt überschneidet. Liegt er ganz in einem neuen (oder umgekehrt), bleiben beide.
+- Einträge, die vor mehr als 40 Tagen endeten, fallen beim nächsten Laden weg (bis dahin braucht sie das Tages-Rating).
+- In den Optionen stehen die kommenden Daten; zweimal Tippen entfernt einen Eintrag, „Alle Daten entfernen“ alle (Wochentage bleiben).
+
 ## Regeln
 
 - Termine eines Tages dürfen sich nicht überschneiden. Direkt aneinander (`bis` = nächstes `von`) ist erlaubt.
 - Termine über Mitternacht hinaus gehen nicht; dafür am Folgetag ab `"00:00"` fortsetzen.
 - Die Reihenfolge in den Listen ist egal, die App sortiert nach Uhrzeit.
 - Ungültige Dateien werden abgelehnt, mit einer Meldung, was wo falsch ist (z. B. „Montag, Termin 2: …“ oder „Montag, Vorlage-Block 1: …“). Der bisherige Wochenplan bleibt dann unverändert.
-- Eine neue Datei ersetzt den ganzen bisherigen Wochenplan. „Wochenplan entfernen“ löscht ihn wieder.
+- Eine neue Datei mit `wochenplan` ersetzt die bisherigen Wochentage; Daten werden zusammengeführt (siehe oben). „Wochenplan entfernen“ löscht Wochentage und Daten.
 - Der eigene Tagesplan (Kalender → Bearbeiten) wird durch den Import nicht verändert.
 - Wecker und Schlaf-Wertung richten sich weiter nach dem normalen Tagesplan, nicht nach einer Vorlage. Ausnahme: Block-Wecker über `wecker` in der Vorlage. Ein neuer Wochenplan ersetzt die alten Block-Wecker.
-- Dateien im alten Format (`"version": 1`: `typ` frei, Tage nur als Listen) werden weiter gelesen.
+- Dateien im alten Format (`"version": 1`: `typ` frei, Tage nur als Listen; `"version": 2`: ohne `zeitraum` und `daten`) werden weiter gelesen.
 
 Ein Prompt, mit dem ein KI-Chat aus einem Stundenplan-Foto eine passende Datei erstellt: [wochenplan-prompt.md](wochenplan-prompt.md).

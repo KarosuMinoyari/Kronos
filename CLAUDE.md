@@ -9,7 +9,7 @@
   - MINOR: wichtige neue Funktion oder neuer Tab (PATCH auf 0).
   - PATCH: Bugfix oder kleine Designänderung.
   - Reine Doku-/Workflow-Änderungen ohne Wirkung auf die App: Version bleibt.
-  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.41.0.
+  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.42.0.
 
 ## Bauen
 
@@ -23,6 +23,7 @@
 - Erst committen, wenn der lokale Build (inkl. Tests) läuft.
 - Nie Force-Push, nie History umschreiben (kein rebase, amend, reset auf gepushte Commits).
 - Nach dem Push Oscar kurz sagen, was drin ist.
+- Seit 1.42.0 arbeitet Hannes auf dem Branch `Hannes-features` (abgezweigt von `main` bei 1.41.0). In seinen Sitzungen nur dort committen und pushen, nicht auf `main` (dort entsteht kein Release, nur das Build-Artifact).
 
 ## App-Zusammenfassung
 
@@ -64,7 +65,7 @@
 - `data/Shop.kt`: Shop-Artikel `ShopItems` (ID nie ändern; Name, Preis, Kategorie Rahmen, Rahmenfarbe oder Hintergrund), `Frames`, `CardColors`, `Backgrounds`, `ShopStore` (gekauft, gewählter Rahmen, Farbe, Hintergrund, Hintergrund an/aus, Bewegung, fps).
 - `logic/ShopState.kt`: Kauf (zieht Punkte ab, zu wenig Punkte → kein Kauf), Rahmen- und Farbwahl, Rückfall auf Gratis-Rahmen bzw. Cyan, Erstattung entfernter Artikel.
 - `logic/PlanStatus.kt`: aktueller/nächster Block, Restzeit, Fortschritt, Tagessegmente, Formatierung, Minutentakt.
-- `logic/WeekPlan.kt`: Wochenplan-Import (`parseWeekPlan` → `WeekImport.Ok/Error` mit klarem Text, nie Absturz; `WeekPlan` = Wochentag → `WeekDay(entries, template)`, `WeekEntry` in Minuten, `WeekType` (uni, pause, mensa, nachhilfe mit Farbe und Beschriftung), `WeekPlan?.planFor(base, day)` = Vorlage oder Tagesplan, `planForDay` legt die Termine darüber). Gespeichert als geprüfter JSON-Text in PlanStore (`week`, `importWeek`, `clearWeek`, `forDay`). Format: `docs/wochenplan-format.md`, KI-Prompt für Stundenplan-Fotos: `docs/wochenplan-prompt.md`. Tests `WeekPlanTest` (org.json nur als testImplementation).
+- `logic/WeekPlan.kt`: Wochenplan-Import (`parseWeekPlan` → `WeekImport.Ok/Error` mit klarem Text, nie Absturz; `WeekPlan(days, dates, validFrom, validTo)`: `days` = Wochentag → `WeekDay(entries, template, evening)`, `dates` = `DateEntry` (einzelne Daten/Zeiträume, `DateMode` Add/Replace, `like`, `note`), `dayOn(date)` löst Datum vor Wochentag auf, `mergeWeekJson`/`removeDateJson` für das Zusammenführen beim Laden; `WeekEntry` in Minuten, `WeekType` (uni, pause, mensa, nachhilfe mit Farbe und Beschriftung), `WeekPlan?.planFor(base, date)` = Vorlage oder Tagesplan, `planForDay` legt die Termine darüber). Gespeichert als geprüfter JSON-Text in PlanStore (`week`, `importWeek`, `clearWeek`, `forDay`). Format: `docs/wochenplan-format.md`, KI-Prompt für Stundenplan-Fotos: `docs/wochenplan-prompt.md`. Tests `WeekPlanTest` (org.json nur als testImplementation).
 - `logic/PlanEdit.kt`: Baukasten-Logik in Minuten rund um Mitternacht: `snapMinute` (5 Min), `resizeBoundary`, `placeBlock`, `moveBlock`, `removeBlock`, Ergebnis `EditResult.Ok/Rejected`.
 - `logic/PlanCodec.kt`: Plan als Text speichern/laden (Felder: Start, Farbe, Name, Hinweis, Punkte; alte Zeilen ohne Punkte bekommen `defaultPointsFor`: Lernen 20), Prüfung (`validatePlan`), Uhrzeit-Eingabe (`parseClock`).
 - `logic/QuestState.kt`: Punkte, Abhaken/Rücknahme, Tageswechsel. Auch `blockQuest` (Block als Quest, ID aus Startzeit und Name) und `blocksToConfirm`.
@@ -86,6 +87,11 @@
 05:45 Aufstehen und Frühstück (Licht an; Wecker, 20 P) · 06:00 Freizeit (früher Daily Rewards; frei, z. B. Petit Planet, max. 15 Min) · 06:15 Vorbereitung (30 Min aufholen, was heute in den Vorlesungen drankommt; 0 P) · 06:45 Fertigmachen · 07:00 Weg zur Uni (40 Min, Abgang 07:00) · 07:40 Puffer (20 Min: Tram fällt aus, zu Fuß zum Bahnhof, Getränk am Coop) · 08:00 Uni (bis 13:00) · 13:00 Mensa · 13:30 Nap (20 Min, Wecker) · 13:50 Lernen (einziger Lernblock, 20 P) · 18:00 Kochen und Abendessen (30 Min; seit 1.12.0, zeigt das gewählte Gericht mit Kochzeit) · 18:30 Discord und frei (bis 21:00, seit 1.12.1) · 21:00 Licht dimmen · 21:30 Handy weg · 22:00 Schlafen (bis 05:45, 30 P)
 
 **Fertig:**
+- Seit 1.42.0 einzelne Daten im Wochenplan (Format-Version 3; 1 und 2 werden weiter gelesen; `logic/WeekPlan.kt`, Tests `DateEntriesTest`, Doku `docs/wochenplan-format.md` Abschnitt „Daten“):
+  - `daten`: Schlüssel Datum („2026-12-17“ oder „17.12.2026“) oder Zeitraum („… bis …“ bzw. „…/…“, höchstens 366 Tage); Wert Liste von Terminen oder Objekt mit `termine`, `vorlage`, `abend`, `modus` (`ergaenzen` Standard: Termine kommen zum Wochentag dazu, überschneidende Wochentag-Termine fallen weg, Vorlage/Abend ersetzen nur wenn angegeben; `ersetzen`: Wochentag gilt nicht, leer = normaler Tagesplan, z. B. Ferien), `wie` (anderer Wochentag als Grundlage, z. B. Feiertag wie Sonntag, nur mit ergaenzen) und `notiz` (im Kalender unter dem Datum und in den Optionen). Überschneidungen nur, wenn einer ganz im längeren liegt; dann gilt der kürzere.
+  - `zeitraum` { `von`, `bis` }: Wochentage gelten nur darin (z. B. Semester), Daten immer.
+  - Laden führt zusammen (`mergeWeekJson`): Datei mit `wochenplan` ersetzt Wochentage und Zeitraum; Daten kommen immer dazu (gleicher oder unerlaubt überschneidender alter Eintrag fällt weg); Datei nur mit `daten` lässt die Wochentage stehen. Einträge, die vor über 40 Tagen endeten, fallen beim Laden weg. Teilen-Menü erkennt auch `daten`.
+  - Heute, Karte, Kalender, Rating, Abend-Wahl, Frage und Block-Wecker richten sich nach dem Datum (`dayOn`). Optionen → Tagesplan → Wochenplan: Gültigkeit, kommende Daten (zweimal tippen entfernt einen), „Alle Daten entfernen“. Vorlage-Datei und KI-Prompt auf Version 3 (Prompt nimmt einzelne Daten, Feiertage und Semesterzeitraum auf).
 - Seit 1.41.0 Nährwerte per Foto, komplett lokal (`logic/NutritionScan.kt`, `scan/TextReader.kt`, `ui/Scanner.kt`, Tests `NutritionScanTest`):
   - Texterkennung: Tesseract über Tesseract4Android (Apache-2.0, kein Netz, kein Google), deutsches Modell `assets/tessdata/deu.traineddata` (tessdata_fast, 1,5 MB); Bibliothek über JitPack nur für diese Gruppe (`settings.gradle.kts`), nur arm64-v8a und armeabi-v7a (APK dadurch rund 27 MB). Foto per System-Kamera (kein CAMERA-Recht, Datei nur im App-Cache) oder Galerie, höchstens `SCAN_MAX_PX` 1800 lang, nur auf Knopfdruck im Hintergrund-Thread, danach gelöscht; gespeichert werden nur die Zahlen. `parseNutritionText` liest Brennwert (kcal, sonst kJ/4,184), Fett, Kohlenhydrate und alle `Nutrient`s (Einheiten mg/µg/g umgerechnet), überspringt „davon …“ und Fettsäuren, verwirft Lesefehler (`SCAN_*_MAX`).
   - Vorrat: im Zutaten-Editor „Nährwerte“ von Hand oder per „Foto: Nährwerttabelle“ / Galerie, pro 100 g oder pro Portion (mit Portion in g, wird auf 100 g umgerechnet), als Vorschlag in den Feldern; Anzeige „Gelesen: …“ und „Geschätzt aus der Tabelle: …“. Gespeichert je Zutat (`Facts`, KitchenStore `facts`, Schlüssel Zutatenname klein); eigene Werte gehen vor der Tabelle (`nutrientsOf`, `kcalOf`), Fehlendes kommt wie bisher aus der eingebauten Tabelle.
@@ -196,7 +202,7 @@
 - Sperrbildschirm-Karte: Vollbild (auch hinter Status-/Navigationsleiste und Kamera-Aussparung), Uhrzeit groß oben links mit Datum, Jetzt (seit), Blockname groß, Restzeit, Danach mit Uhrzeit, Sanduhr-Leiste über die ganze Höhe am linken Rand, gewählter Kartenrahmen 3 dp innerhalb der sicheren Fläche (Sanduhr liegt innen). Seit 1.6.0 nutzt die Karte keine Blockfarben mehr, sondern die gewählte Rahmenfarbe (Standard Cyan, `DefaultCardAccent` in `ui/CardPaint.kt`) für Rahmen, Sanduhr (bei Verlauf senkrechter Verlauf), Restzeit und Marken; Hologramm baut sich bei Blockwechsel trotzdem neu auf (`rebuildKey`). Wischen: die ganze Fläche folgt dem Finger, schließt ab 20 % der Breite oder bei schnellem Wisch (≥ 400 dp/s), sonst federt sie zurück; schneller Wisch zurück zur Mitte bricht ab (Logik in `logic/SwipeDismiss.kt`, getestet). Mittleres 200-dp-Band ist von der Zurück-Geste ausgenommen. Entsperren schließt ebenfalls. Vordergrunddienst mit ruhiger Benachrichtigung (Block, Restzeit, Danach) öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs), startet nach Neustart wieder, übernimmt Planänderungen sofort.
   - Braucht „Über anderen Apps anzeigen“ (sonst nur Benachrichtigung) und auf Android 13+ Benachrichtigungen. Xiaomi/HyperOS zusätzlich manuell: „Auf Sperrbildschirm anzeigen“, „Pop-up-Fenster im Hintergrund öffnen“, Autostart, Akku „Keine Einschränkungen“.
 - Plan über Mitternacht, Unit-Tests für Plan-Logik, Speicherformat, Quests sowie Kauf und Rahmenwahl.
-- Versionsnummer zentral in `version.properties`, in den Optionen ganz unten angezeigt („Kronos 1.41.0“).
+- Versionsnummer zentral in `version.properties`, in den Optionen ganz unten angezeigt („Kronos 1.42.0“).
 - In-App-Update (seit 1.9.0, Optionen → Update): installierte Version, GitHub-Token (fine-grained, nur Repo Kronos, Contents: Read-only; Eingabe verdeckt, danach nur „Token gespeichert“ + Löschen mit zweitem Tipp), „Nach Update suchen“ auf Knopfdruck (seit 1.20.0 zusätzlich automatisch, siehe Auto-Update). Neuere Version (numerischer Vergleich, Build-Anhang derselben Version zählt nicht) → Tag und Release-Hinweise, „Herunterladen und installieren“ mit Fortschritt und Abbrechen, APK (kronos-<Version>.apk, sonst kronos-debug.apk) nach cache/updates, dann System-Installer über FileProvider (`${applicationId}.updates`). Ohne Erlaubnis „Aus dieser Quelle installieren“ führt ein Knopf in die Systemeinstellung. Klare Meldungen für kein Netz, kein Token, Token abgelehnt (401), kein Zugriff (403/404), fehlende APK, Abbruch. Alte APKs werden beim Öffnen, vor jedem Download und bei „Aktuell“ gelöscht. Berechtigungen dafür: INTERNET, REQUEST_INSTALL_PACKAGES. Funktioniert nur, weil alle APKs mit `app/debug.keystore` signiert sind (geprüft: lokales Build und Release-APK haben dasselbe Zertifikat). Ein Tab-Wechsel während des Downloads bricht ihn ab.
 - APK-Build über GitHub Actions, pro Push auf `main` ein Release `v<Version>` mit `kronos-<Version>.apk` (plus `kronos-debug.apk` für den festen Link), feste Debug-Signatur.
 
@@ -204,11 +210,11 @@
 - Kassenbon-Scan (vorbereitet, nicht gebaut): Foto vom Bon, lokal per ML Kit Text Recognition, danach ein Prüf-Bildschirm (Posten korrigieren/abwählen), erst dann über `addToPantry` in den Vorrat. Bräuchte Kamera-Berechtigung und ML-Kit-Bibliothek.
 - Essens-Foto-Erkennung: Foto vom fertigen Essen hakt das passende To-do ab (siehe To-do-Foto-Erkennung unten).
 - Foto-Erkennung für To-dos: lokal auf dem Handy (z. B. ML Kit Image Labeling), Foto vom Essen hakt den Eintrag ab. Vorbereitet: `completeTodo(…, TodoProof.Photo)` hakt nur ab, nimmt nie zurück. Noch nicht gebaut (bräuchte eine Kamera-Berechtigung und eine ML-Kit-Bibliothek).
-- Termin-Import für einzelne Daten (wöchentlich wiederkehrende Termine gehen seit 1.19.0 über den Wochenplan).
 - Hintergrundbilder zum Auswählen, mit Effekten.
 - Kartenrahmen optional auch auf der Heute-Seite.
 
 **Offene Punkte:**
+- Einzelne Daten (1.42.0) noch nicht auf dem Handy geprüft. Der Wecker richtet sich weiter nur nach dem normalen Tagesplan (wie bei Vorlagen). Die Notiz erscheint nur im Kalender und in den Optionen, nicht auf Heute oder der Karte. Vergangene Tage werden mit dem jetzigen Wochenplan bewertet; ein schon gelöschter Datumseintrag zählt dann nicht mehr.
 - Foto-Erkennung (1.41.0) noch nicht auf dem Handy geprüft (Trefferquote bei Schildern und Verpackungen, Dauer, Kamera über dem Sperrbildschirm, ob JitPack im GitHub-Build erreichbar ist). Tesseract liest schräge, glänzende oder zweispaltige Tabellen schlechter; deshalb immer als Vorschlag. Der Bon bleibt Handeingabe.
 - Küche 1.40.0 noch nicht auf dem Handy geprüft (Übersicht, Vollbild mit Tastatur, Recap-Benachrichtigung). Schwelle „Vorrat für mindestens n Rezepte“ füllt die Einkaufsliste wie bisher.
 - Netzdiagramm (1.39.0) noch nicht auf dem Handy geprüft (Lesbarkeit der 9 Ecken auf schmalem Bildschirm, Querformat, große Systemschrift).
@@ -235,7 +241,7 @@
 - Weckton-Auswahl (1.13.0) noch nicht auf dem Handy geprüft (HyperOS-Tonauswahl, eigene Datei nach Neustart).
 - Wecker noch nicht auf dem Handy geprüft. Grenzen: HyperOS/Xiaomi kann Apps trotz Einstellungen beenden oder Vollbild blockieren (dann nur Benachrichtigung oder verspätet); ohne „Wecker und Erinnerungen“ klingelt er nur ungefähr; Wecker-Lautstärke 0 = nur Vibration. Zeitzonenwechsel setzt den Wecker erst beim nächsten App-Start neu. Ist nur der Wecker an, bleibt die Plan-Benachrichtigung des Dienstes trotzdem sichtbar.
 - Ohne Wecker gibt es keine Punkte für Aufstehen und Schlafen.
-- Kalender zeigt Blöcke und Wochenplan-Termine (als Blöcke), aber keine einmaligen Termine an einem bestimmten Datum.
+- Kalender zeigt nur den heutigen Tag; einzelne Daten (seit 1.42.0) sieht man vorab nur in den Optionen.
 - Extra-Quests sind fest im Code (`data/Quests.kt`).
 - Punkte können negativ werden, wenn man nach einem Kauf eine Quest zurücknimmt (bewusst, sonst ließen sich Punkte doppelt ausgeben).
 - Noch nicht auf einem echten Handy geprüft: Kartenrahmen (Abstand zur Sanduhr, Schein, Bewegung, Akku), 5 Tabs auf kleinen Bildschirmen, neues Design, Plan-Editor (Tastatur), Layout bei kleinen Bildschirmen, Sperrbildschirm-Karte (vor allem auf Xiaomi; neues Vollbild und Wischgefühl).

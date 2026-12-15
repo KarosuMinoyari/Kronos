@@ -10,11 +10,14 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 /*
  * Wochenplan-Import (Format in docs/wochenplan-format.md). Jeder Wochentag hat eigene Termine; sie werden über den
  * Tagesplan des Tages gelegt. Hat der Tag eine eigene Vorlage, ist sie der Tagesplan dieses Tages (statt des normalen).
- * Ein leerer Tag zeigt den normalen Tagesplan. Nichts Persönliches im Code.
+ * Ein leerer Tag zeigt den normalen Tagesplan. Seit Version 3 zusätzlich einzelne Daten und Zeiträume („daten“) und ein
+ * Gültigkeitszeitraum der Wochentage („zeitraum“). Nichts Persönliches im Code.
  */
 
 /** Ein Termin: [fromMin] bis [toMin] in Minuten seit Mitternacht (toMin bis 1440 = 24:00). */
@@ -35,7 +38,66 @@ data class Evening(val fromMin: Int, val default: String, val variants: Map<Stri
 /** Anzeigename einer Variante: Schlüssel aus der Datei mit großem Anfangsbuchstaben („zuhause“ → „Zuhause“). */
 fun variantLabel(key: String) = key.replaceFirstChar { it.titlecase() }
 
-typealias WeekPlan = Map<DayOfWeek, WeekDay>
+/** Wie ein Eintrag unter „daten“ mit dem Wochentag umgeht. */
+enum class DateMode(val key: String) {
+    /** Termine kommen zum Wochentag dazu (überschneidende Termine des Wochentags fallen weg), Vorlage/Abend ersetzen nur, wenn angegeben. */
+    Add("ergaenzen"),
+    /** Der Wochentag gilt an diesem Datum nicht; nur was der Eintrag selbst hat (leer = normaler Tagesplan). */
+    Replace("ersetzen");
+
+    companion object {
+        fun of(key: String) = entries.firstOrNull { it.key == key.trim().lowercase().replace("ä", "ae") }
+    }
+}
+
+/**
+ * Eintrag unter „daten“: gilt von [from] bis [to] (ein einzelner Tag: beide gleich). [like]: statt des eigenen
+ * Wochentags gilt dieser (z. B. ein Feiertag wie Sonntag). [key] ist der Schlüssel aus der Datei.
+ */
+data class DateEntry(
+    val key: String,
+    val from: LocalDate,
+    val to: LocalDate,
+    val day: WeekDay = WeekDay(),
+    val mode: DateMode = DateMode.Add,
+    val like: DayOfWeek? = null,
+    val note: String = "",
+) {
+    val span: Long get() = ChronoUnit.DAYS.between(from, to)
+    fun covers(date: LocalDate) = !date.isBefore(from) && !date.isAfter(to)
+    fun overlaps(o: DateEntry) = !to.isBefore(o.from) && !o.to.isBefore(from)
+    /** Liegt ganz in [o] und ist kürzer: dann gilt dieser Eintrag vor [o]. */
+    fun nestedIn(o: DateEntry) = span < o.span && !from.isBefore(o.from) && !to.isAfter(o.to)
+}
+
+/**
+ * Wochenplan: [days] je Wochentag (gilt nur in [validFrom]..[validTo], wenn angegeben), dazu einzelne Daten [dates].
+ * Ein Datum geht dem Wochentag vor; liegen zwei Einträge übereinander, gilt der kürzere.
+ */
+data class WeekPlan(
+    val days: Map<DayOfWeek, WeekDay> = emptyMap(),
+    val dates: List<DateEntry> = emptyList(),
+    val validFrom: LocalDate? = null,
+    val validTo: LocalDate? = null,
+) {
+    fun inPeriod(date: LocalDate) = (validFrom == null || !date.isBefore(validFrom)) && (validTo == null || !date.isAfter(validTo))
+
+    /** Eintrag unter „daten“, der an [date] gilt (der kürzeste, falls mehrere). */
+    fun dateEntry(date: LocalDate): DateEntry? = dates.filter { it.covers(date) }.minByOrNull { it.span }
+
+    /** Was an [date] gilt: Datum vor Wochentag; null = normaler Tagesplan ohne Termine. */
+    fun dayOn(date: LocalDate): WeekDay? {
+        val weekday = days[date.dayOfWeek]?.takeIf { inPeriod(date) }
+        val e = dateEntry(date) ?: return weekday
+        if (e.mode == DateMode.Replace) return e.day
+        val base = e.like?.let { days[it] } ?: weekday ?: return e.day
+        return WeekDay(
+            entries = (base.entries.filter { b -> e.day.entries.none { it.fromMin < b.toMin && b.fromMin < it.toMin } } + e.day.entries).sortedBy { it.fromMin },
+            template = e.day.template ?: base.template,
+            evening = e.day.evening ?: base.evening,
+        )
+    }
+}
 
 /** Feste Termin-Arten (ab Format-Version 2 Pflicht), jede mit eigener Farbe und Beschriftung. */
 enum class WeekType(val key: String, val label: String, val color: Color) {
@@ -50,12 +112,19 @@ enum class WeekType(val key: String, val label: String, val color: Color) {
 }
 
 sealed interface WeekImport {
-    data class Ok(val week: WeekPlan) : WeekImport
+    /** [hasWeek]: die Datei hatte Wochentage („wochenplan“); [newDates]: so viele Einträge unter „daten“ hatte sie. */
+    data class Ok(val week: WeekPlan, val hasWeek: Boolean = true, val newDates: Int = 0) : WeekImport
     data class Error(val message: String) : WeekImport
 }
 
-/** Aktuelle Format-Version. Version 1 (typ frei, ohne Vorlage) wird weiter gelesen. */
-const val WEEK_FORMAT_VERSION = 2
+/** Aktuelle Format-Version. Version 1 (typ frei, ohne Vorlage) und 2 (ohne „daten“) werden weiter gelesen. */
+const val WEEK_FORMAT_VERSION = 3
+
+/** Längster Zeitraum eines Eintrags unter „daten“ (Tage). */
+const val MAX_DATE_SPAN_DAYS = 366
+
+/** Vergangene Einträge unter „daten“ bleiben so lange gespeichert (Rating rückwirkend bis 30 Tage), dann fallen sie beim nächsten Import weg. */
+const val KEEP_PAST_DATES_DAYS = 40
 
 private val DayKeys = linkedMapOf(
     "mo" to DayOfWeek.MONDAY, "di" to DayOfWeek.TUESDAY, "mi" to DayOfWeek.WEDNESDAY, "do" to DayOfWeek.THURSDAY,
@@ -76,48 +145,194 @@ private val ColorNames = mapOf(
 
 fun dayName(day: DayOfWeek): String = DayNames.getValue(day)
 
+private val ShortDay = mapOf(
+    DayOfWeek.MONDAY to "Mo", DayOfWeek.TUESDAY to "Di", DayOfWeek.WEDNESDAY to "Mi", DayOfWeek.THURSDAY to "Do",
+    DayOfWeek.FRIDAY to "Fr", DayOfWeek.SATURDAY to "Sa", DayOfWeek.SUNDAY to "So",
+)
+private val DateFmt = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
+/** „Do 17.12.2026“ bzw. „Mo 21.12.2026 – Mi 06.01.2027“. */
+fun dateLabel(from: LocalDate, to: LocalDate = from): String {
+    fun one(d: LocalDate) = ShortDay.getValue(d.dayOfWeek) + " " + d.format(DateFmt)
+    return if (from == to) one(from) else one(from) + " – " + one(to)
+}
+
 private class Invalid(message: String) : Exception(message)
 
 /** Liest eine Wochenplan-Datei. Nie eine Ausnahme: Fehler kommen als [WeekImport.Error] mit klarem Text. */
 fun parseWeekPlan(text: String): WeekImport = try {
-    WeekImport.Ok(readWeek(text))
+    readWeek(text)
 } catch (e: Invalid) {
     WeekImport.Error(e.message.orEmpty())
 } catch (e: Exception) {
     WeekImport.Error("Die Datei ist kein gültiges JSON. Bitte Klammern, Kommas und Anführungszeichen prüfen.")
 }
 
-private fun readWeek(text: String): WeekPlan {
+private fun readWeek(text: String): WeekImport.Ok {
     if (text.isBlank()) throw Invalid("Die Datei ist leer.")
-    val root = runCatching { JSONObject(text.trim().removePrefix("﻿")) }.getOrNull()
+    val root = runCatching { JSONObject(text.trim().removePrefix("\uFEFF")) }.getOrNull()
         ?: throw Invalid("Die Datei ist kein gültiges JSON-Objekt. Sie muss mit { beginnen.")
     val version = root.opt("version") ?: throw Invalid("Feld „version“ fehlt (erwartet: $WEEK_FORMAT_VERSION).")
-    if (version != 1 && version != 2) throw Invalid("Unbekannte Version „$version“. Diese App kennt Version 1 und $WEEK_FORMAT_VERSION.")
-    val strictTypes = version == 2
-    val week = root.opt("wochenplan") as? JSONObject ?: throw Invalid("Feld „wochenplan“ fehlt oder ist kein Objekt.")
-    week.keys().forEach { key ->
-        if (key !in DayKeys) throw Invalid("Unbekannter Tag „$key“. Erlaubt: ${DayKeys.keys.joinToString(", ")}.")
+    if (version != 1 && version != 2 && version != 3) throw Invalid("Unbekannte Version „$version“. Diese App kennt Version 1 bis $WEEK_FORMAT_VERSION.")
+    val strictTypes = version != 1
+    if (version == 3) {
+        root.keys().forEach { k ->
+            if (k !in setOf("version", "wochenplan", "zeitraum", "daten")) throw Invalid("Unbekanntes Feld „$k“. Erlaubt: version, wochenplan, zeitraum, daten.")
+        }
+        if (!root.has("wochenplan") && !root.has("daten")) throw Invalid("Weder „wochenplan“ noch „daten“ vorhanden.")
+    } else {
+        listOf("daten", "zeitraum").firstOrNull { root.has(it) }?.let { throw Invalid("„$it“ gibt es erst ab Version 3. Bitte \"version\": 3 eintragen.") }
     }
-    return DayKeys.entries.associate { (key, day) ->
-        val name = dayName(day)
-        day to when (val raw = week.opt(key)) {
-            null, JSONObject.NULL -> WeekDay() // fehlender Tag = leerer Tag
-            is JSONArray -> WeekDay(readEntries(raw, name, strictTypes))
-            is JSONObject -> {
-                raw.keys().forEach { k -> if (k !in setOf("termine", "vorlage", "abend")) throw Invalid("$name: unbekanntes Feld „$k“. Erlaubt: termine, vorlage, abend.") }
-                WeekDay(
-                    entries = readEntries(listOrEmpty(raw, "termine", name), name, strictTypes),
-                    template = raw.opt("vorlage")?.takeIf { it != JSONObject.NULL }?.let {
-                        readTemplate(it as? JSONArray ?: throw Invalid("$name: „vorlage“ muss eine Liste [ … ] sein."), "$name, Vorlage") { i -> "$name, Vorlage-Block $i" }
-                    },
-                    evening = raw.opt("abend")?.takeIf { it != JSONObject.NULL }?.let {
-                        readEvening(it as? JSONObject ?: throw Invalid("$name: „abend“ muss ein Objekt { … } sein."), name)
-                    },
-                )
+    val hasWeek = root.has("wochenplan") && root.opt("wochenplan") != JSONObject.NULL
+    val days = if (!hasWeek && version == 3) emptyMap() else {
+        val week = root.opt("wochenplan") as? JSONObject ?: throw Invalid("Feld „wochenplan“ fehlt oder ist kein Objekt.")
+        week.keys().forEach { key ->
+            if (key !in DayKeys) throw Invalid("Unbekannter Tag „$key“. Erlaubt: ${DayKeys.keys.joinToString(", ")}.")
+        }
+        DayKeys.entries.associate { (key, day) ->
+            val name = dayName(day)
+            day to when (val raw = week.opt(key)) {
+                null, JSONObject.NULL -> WeekDay() // fehlender Tag = leerer Tag
+                is JSONArray -> WeekDay(readEntries(raw, name, strictTypes))
+                is JSONObject -> readDay(raw, name, strictTypes, setOf("termine", "vorlage", "abend")).first
+                else -> throw Invalid("$name: „$key“ muss eine Liste [ … ] oder ein Objekt { \"termine\": …, \"vorlage\": … } sein.")
             }
-            else -> throw Invalid("$name: „$key“ muss eine Liste [ … ] oder ein Objekt { \"termine\": …, \"vorlage\": … } sein.")
         }
     }
+    val (validFrom, validTo) = readPeriod(root.opt("zeitraum"))
+    val dates = readDates(root.opt("daten"), strictTypes)
+    return WeekImport.Ok(WeekPlan(days, dates, validFrom, validTo), hasWeek = hasWeek, newDates = dates.size)
+}
+
+/** Tag in Objekt-Form: Termine, Vorlage, Abend (und bei Daten weitere Felder, die der Aufrufer liest). */
+private fun readDay(raw: JSONObject, name: String, strictTypes: Boolean, allowed: Set<String>): Pair<WeekDay, JSONObject> {
+    raw.keys().forEach { k -> if (k !in allowed) throw Invalid("$name: unbekanntes Feld „$k“. Erlaubt: ${allowed.joinToString(", ")}.") }
+    return WeekDay(
+        entries = readEntries(listOrEmpty(raw, "termine", name), name, strictTypes),
+        template = raw.opt("vorlage")?.takeIf { it != JSONObject.NULL }?.let {
+            readTemplate(it as? JSONArray ?: throw Invalid("$name: „vorlage“ muss eine Liste [ … ] sein."), "$name, Vorlage") { i -> "$name, Vorlage-Block $i" }
+        },
+        evening = raw.opt("abend")?.takeIf { it != JSONObject.NULL }?.let {
+            readEvening(it as? JSONObject ?: throw Invalid("$name: „abend“ muss ein Objekt { … } sein."), name)
+        },
+    ) to raw
+}
+
+/** „zeitraum“: { "von": "2026-09-14", "bis": "2026-12-23" }, beide optional. */
+private fun readPeriod(raw: Any?): Pair<LocalDate?, LocalDate?> {
+    if (raw == null || raw == JSONObject.NULL) return null to null
+    val o = raw as? JSONObject ?: throw Invalid("„zeitraum“ muss ein Objekt { \"von\": …, \"bis\": … } sein.")
+    o.keys().forEach { k -> if (k !in setOf("von", "bis")) throw Invalid("Zeitraum: unbekanntes Feld „$k“. Erlaubt: von, bis.") }
+    fun date(field: String) = o.opt(field)?.takeIf { it != JSONObject.NULL }?.let {
+        parseDate(it as? String ?: throw Invalid("Zeitraum: „$field“ muss ein Datum in Anführungszeichen sein."))
+            ?: throw Invalid("Zeitraum: „$field“ ist „$it“, erwartet wird ein Datum wie \"2026-12-17\" oder \"17.12.2026\".")
+    }
+    val from = date("von")
+    val to = date("bis")
+    if (from == null && to == null) throw Invalid("Zeitraum: „von“ oder „bis“ angeben.")
+    if (from != null && to != null && to.isBefore(from)) throw Invalid("Zeitraum: „bis“ liegt vor „von“.")
+    return from to to
+}
+
+/** „daten“: { "2026-12-17": … , "2026-12-21 bis 2027-01-06": … }. */
+private fun readDates(raw: Any?, strictTypes: Boolean): List<DateEntry> {
+    if (raw == null || raw == JSONObject.NULL) return emptyList()
+    val o = raw as? JSONObject ?: throw Invalid("„daten“ muss ein Objekt { \"2026-12-17\": … } sein.")
+    val list = o.keys().asSequence().toList().map { key ->
+        val (from, to) = parseDateKey(key)
+        val name = dateLabel(from, to)
+        when (val v = o.opt(key)) {
+            is JSONArray -> DateEntry(key, from, to, WeekDay(readEntries(v, name, strictTypes)))
+            is JSONObject -> {
+                val (day, obj) = readDay(v, name, strictTypes, setOf("termine", "vorlage", "abend", "modus", "wie", "notiz"))
+                val modeText = readText(obj, "modus", name)
+                val mode = if (modeText.isBlank()) DateMode.Add
+                else DateMode.of(modeText) ?: throw Invalid("$name: „modus“ ist „$modeText“. Erlaubt: ergaenzen, ersetzen.")
+                val likeText = readText(obj, "wie", name).lowercase()
+                val like = if (likeText.isBlank()) null
+                else DayKeys[likeText] ?: throw Invalid("$name: „wie“ ist „$likeText“. Erlaubt: ${DayKeys.keys.joinToString(", ")}.")
+                if (like != null && mode == DateMode.Replace) throw Invalid("$name: „wie“ geht nur mit „modus“ ergaenzen, nicht mit ersetzen.")
+                DateEntry(key, from, to, day, mode, like, readText(obj, "notiz", name))
+            }
+            else -> throw Invalid("$name: muss eine Liste von Terminen [ … ] oder ein Objekt { … } sein.")
+        }
+    }.sortedWith(compareBy({ it.from }, { it.to }))
+    list.forEachIndexed { i, a ->
+        list.drop(i + 1).firstOrNull { b -> a.overlaps(b) && !a.nestedIn(b) && !b.nestedIn(a) }?.let { b ->
+            throw Invalid("Daten: „${a.key}“ und „${b.key}“ überschneiden sich. Erlaubt ist nur ein Eintrag, der ganz in einem längeren liegt (dann gilt der kürzere).")
+        }
+    }
+    return list
+}
+
+/** Datum als „2026-12-17“ oder „17.12.2026“; sonst null. */
+fun parseDate(text: String): LocalDate? {
+    val t = text.trim()
+    Regex("""(\d{4})-(\d{1,2})-(\d{1,2})""").matchEntire(t)?.let { m ->
+        return runCatching { LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()) }.getOrNull()
+    }
+    Regex("""(\d{1,2})\.(\d{1,2})\.(\d{4})""").matchEntire(t)?.let { m ->
+        return runCatching { LocalDate.of(m.groupValues[3].toInt(), m.groupValues[2].toInt(), m.groupValues[1].toInt()) }.getOrNull()
+    }
+    return null
+}
+
+/** Schlüssel unter „daten“: ein Datum oder ein Zeitraum „A bis B“ (auch „A/B“). */
+private fun parseDateKey(key: String): Pair<LocalDate, LocalDate> {
+    val parts = key.split(Regex("""\s+bis\s+|\s*/\s*""")).map { it.trim() }
+    if (parts.size !in 1..2 || parts.any { it.isEmpty() }) throw Invalid("Daten: „$key“ ist kein Datum. Erwartet: \"2026-12-17\" oder \"2026-12-21 bis 2027-01-06\".")
+    val dates = parts.map { parseDate(it) ?: throw Invalid("Daten: „$key“: „$it“ ist kein gültiges Datum (z. B. \"2026-12-17\" oder \"17.12.2026\").") }
+    val from = dates.first()
+    val to = dates.last()
+    if (to.isBefore(from)) throw Invalid("Daten: „$key“: das Ende liegt vor dem Anfang.")
+    if (ChronoUnit.DAYS.between(from, to) >= MAX_DATE_SPAN_DAYS) throw Invalid("Daten: „$key“ ist länger als $MAX_DATE_SPAN_DAYS Tage.")
+    return from to to
+}
+
+/**
+ * Neue Datei [incoming] (schon geprüft) mit dem gespeicherten Text [stored] zusammenführen:
+ * „wochenplan“ in der Datei ersetzt Wochentage und „zeitraum“; ohne bleiben die bisherigen (ein „zeitraum“ allein ersetzt nur ihn).
+ * „daten“ kommen zu den bisherigen dazu; bisherige Einträge mit demselben Zeitraum oder einer unerlaubten Überschneidung
+ * fallen weg, ebenso (alte wie neue) Einträge, die vor mehr als [KEEP_PAST_DATES_DAYS] Tagen endeten.
+ */
+fun mergeWeekJson(stored: String?, incoming: String, today: LocalDate): String {
+    val inc = JSONObject(incoming.trim().removePrefix("\uFEFF"))
+    val old = stored?.let { runCatching { JSONObject(it) }.getOrNull() }
+    val out = JSONObject()
+    val weekSource = if (inc.has("wochenplan") || old == null) inc else old
+    weekSource.opt("wochenplan")?.takeIf { it != JSONObject.NULL }?.let { out.put("wochenplan", it) }
+    (if (inc.has("zeitraum") || inc.has("wochenplan")) inc else old)?.opt("zeitraum")?.takeIf { it != JSONObject.NULL }?.let { out.put("zeitraum", it) }
+    val newDates = inc.optJSONObject("daten") ?: JSONObject()
+    val newRanges = newDates.keys().asSequence().map { k -> parseDateKey(k).let { (f, t) -> DateEntry(k, f, t) } }.toList()
+    val dates = JSONObject()
+    old?.optJSONObject("daten")?.let { od ->
+        od.keys().forEach { key ->
+            val (f, t) = runCatching { parseDateKey(key) }.getOrNull() ?: return@forEach
+            val e = DateEntry(key, f, t)
+            val expired = t.isBefore(today.minusDays(KEEP_PAST_DATES_DAYS.toLong()))
+            val replaced = newRanges.any { n -> n.overlaps(e) && !n.nestedIn(e) && !e.nestedIn(n) }
+            if (!expired && !replaced) dates.put(key, od.get(key))
+        }
+    }
+    newRanges.filter { !it.to.isBefore(today.minusDays(KEEP_PAST_DATES_DAYS.toLong())) }.forEach { dates.put(it.key, newDates.get(it.key)) }
+    if (dates.length() > 0) out.put("daten", dates)
+    val weekVersion = (weekSource.opt("version") as? Int) ?: WEEK_FORMAT_VERSION
+    out.put("version", if (out.has("daten") || out.has("zeitraum") || !out.has("wochenplan")) WEEK_FORMAT_VERSION else weekVersion)
+    return out.toString()
+}
+
+/** Gespeicherten Text ohne den Eintrag [key] unter „daten“; null = nichts mehr übrig. */
+fun removeDateJson(stored: String, key: String): String? {
+    val o = JSONObject(stored)
+    o.optJSONObject("daten")?.let { it.remove(key); if (it.length() == 0) o.remove("daten") }
+    return o.takeIf { it.has("wochenplan") || it.has("daten") }?.toString()
+}
+
+/** Gespeicherten Text ohne alle Einträge unter „daten“; null = nichts mehr übrig. */
+fun removeAllDatesJson(stored: String): String? {
+    val o = JSONObject(stored)
+    o.remove("daten")
+    return o.takeIf { it.has("wochenplan") }?.toString()
 }
 
 private fun listOrEmpty(o: JSONObject, field: String, day: String): JSONArray = when (val v = o.opt(field)) {
@@ -222,9 +437,9 @@ private fun readText(o: JSONObject, field: String, where: String): String = when
 
 private fun clock(minute: Int) = if (minute == DAY_MINUTES) "24:00" else formatClock(timeOf(minute))
 
-/** Plan für einen Wochentag: Vorlage des Tages (sonst [base], Abend nach [choice]) mit den Terminen darüber. Ohne Wochenplan = [base]. */
-fun WeekPlan?.planFor(base: List<PlanBlock>, day: DayOfWeek, choice: String? = null): List<PlanBlock> {
-    val d = this?.get(day) ?: return base
+/** Plan für ein Datum: Vorlage des Tages (sonst [base], Abend nach [choice]) mit den Terminen darüber. Ohne Wochenplan = [base]. */
+fun WeekPlan?.planFor(base: List<PlanBlock>, date: LocalDate, choice: String? = null): List<PlanBlock> {
+    val d = this?.dayOn(date) ?: return base
     return planForDay(d.templateFor(base, choice), d.entries)
 }
 
@@ -237,12 +452,12 @@ fun WeekDay.templateFor(base: List<PlanBlock>, choice: String?): List<PlanBlock>
 
 /** Abend-Wahl, die an [date] um [now] noch offen ist (vor „ab“); null = keine Auswahl anzeigen. */
 fun WeekPlan?.openEvening(date: LocalDate, now: LocalTime): Evening? =
-    this?.get(date.dayOfWeek)?.evening?.takeIf { minuteOf(now) < it.fromMin }
+    this?.dayOn(date)?.evening?.takeIf { minuteOf(now) < it.fromMin }
 
 /** Nächste Frage „Wo isst du heute?“: [EVENING_ASK_MINUTES] vor „ab“, nur an Tagen mit Abend-Wahl und noch ohne Wahl. */
 fun nextEveningAsk(week: WeekPlan?, now: LocalDateTime, chosen: (LocalDate) -> Boolean): Pair<LocalDateTime, LocalDate>? = week?.let {
     (0L..7L).map { now.toLocalDate().plusDays(it) }.firstNotNullOfOrNull { date ->
-        val e = week[date.dayOfWeek]?.evening ?: return@firstNotNullOfOrNull null
+        val e = week.dayOn(date)?.evening ?: return@firstNotNullOfOrNull null
         val at = date.atStartOfDay().plusMinutes((e.fromMin - EVENING_ASK_MINUTES).toLong())
         (at to date).takeIf { at.isAfter(now) && !chosen(date) }
     }
@@ -288,7 +503,7 @@ private fun colorFor(key: String) = BlockColors.All[Math.floorMod(key.trim().low
 
 /**
  * Nächster Block-Wecker nach [now]: Ende (= Start des nächsten Blocks) jedes Vorlage-Blocks mit „wecker“,
- * nur an dem Wochentag, dessen Vorlage den Block hat. Der letzte Block endet am Folgetag beim ersten.
+ * nur an dem Tag, dessen Vorlage (Wochentag oder Datum) den Block hat. Der letzte Block endet am Folgetag beim ersten.
  */
 fun nextBlockAlarm(
     week: WeekPlan?,
@@ -299,7 +514,7 @@ fun nextBlockAlarm(
     (-1L..7L).flatMap { offset ->
         val date = now.toLocalDate().plusDays(offset)
         // Mit Abend-Wahl zählen die Blöcke der gewählten Variante dieses Tages.
-        val blocks = week[date.dayOfWeek]?.templateFor(base, choiceOn(date)).orEmpty()
+        val blocks = week.dayOn(date)?.templateFor(base, choiceOn(date)).orEmpty()
         blocks.indices.filter { blocks[it].alarm }.map { i ->
             val end = blocks[(i + 1) % blocks.size].start
             date.atTime(end).let { if (end <= blocks[i].start) it.plusDays(1) else it }

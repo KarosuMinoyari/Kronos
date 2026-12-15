@@ -90,6 +90,9 @@ import de.oscar.tagesplan.logic.rentDaysLeft
 import de.oscar.tagesplan.logic.upgradePrice
 import java.time.LocalDate
 import de.oscar.tagesplan.logic.WeekPlan
+import de.oscar.tagesplan.logic.DateMode
+import de.oscar.tagesplan.logic.dateLabel
+import de.oscar.tagesplan.logic.importSummary
 import de.oscar.tagesplan.logic.dayName
 import de.oscar.tagesplan.logic.timeOf
 import java.time.DayOfWeek
@@ -123,6 +126,7 @@ fun SettingsScreen(
     week: WeekPlan?,
     onImportWeek: (String) -> WeekImport,
     onClearWeek: () -> Unit,
+    onRemoveDate: (String?) -> Unit,
     points: Int,
     streak: Int,
     onUpgradeEffect: (LockEffect) -> Unit,
@@ -163,7 +167,7 @@ fun SettingsScreen(
                 PlanEditor(plan, onPlanChange)
                 Spacer(Modifier.height(44.dp))
                 Section("Wochenplan")
-                WeekImportSection(week, onImportWeek, onClearWeek)
+                WeekImportSection(week, onImportWeek, onClearWeek, onRemoveDate)
             }
             SettingsPage.Kitchen -> {
                 KitchenSettings()
@@ -572,7 +576,7 @@ private fun PlanEditor(plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>?) -
 
 /** Wochenplan als JSON-Datei laden (Format: docs/wochenplan-format.md), Übersicht je Tag, entfernen. */
 @Composable
-private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport, onClear: () -> Unit) {
+private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport, onClear: () -> Unit, onRemoveDate: (String?) -> Unit) {
     val context = LocalContext.current
     var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) } // Text, Fehler?
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -582,8 +586,12 @@ private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport,
             bytes == null -> "Die Datei ließ sich nicht öffnen." to true
             bytes.size > MAX_IMPORT_BYTES -> "Die Datei ist zu groß (über 1 MB)." to true
             else -> when (val r = onImport(bytes.toString(Charsets.UTF_8))) {
-                is WeekImport.Ok -> "Wochenplan geladen: ${r.week.values.sumOf { it.entries.size }} Termine, " +
-                    "${r.week.values.count { it.template != null }} Tage mit eigener Vorlage." to false
+                is WeekImport.Ok -> (
+                    if (!r.hasWeek) importSummary(r, hadWeek = true)
+                    else "Wochenplan geladen: ${r.week.days.values.sumOf { it.entries.size }} Termine, " +
+                        "${r.week.days.values.count { it.template != null }} Tage mit eigener Vorlage" +
+                        (if (r.newDates > 0) ", ${r.newDates} ${if (r.newDates == 1) "Datum" else "Daten"}." else ".")
+                    ) to false
                 is WeekImport.Error -> "Nicht geladen: ${r.message} Der bisherige Plan bleibt." to true
             }
         }
@@ -595,12 +603,22 @@ private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport,
         message = if (ok) "Vorlage gespeichert. Anpassen und über „Wochenplan laden“ einlesen." to false else "Vorlage ließ sich nicht speichern." to true
     }
     Text(
-        "Termine je Wochentag aus einer JSON-Datei, auf Wunsch mit eigener Tagesvorlage. Sie liegen über dem Tagesplan des Tages; an Tagen ohne Eintrag gilt der normale Tagesplan.",
+        "Termine je Wochentag aus einer JSON-Datei, auf Wunsch mit eigener Tagesvorlage. Sie liegen über dem Tagesplan des Tages; an Tagen ohne Eintrag gilt der normale Tagesplan. " +
+            "Einzelne Daten und Zeiträume (z. B. Prüfung, Feiertag, Ferien) gehen dem Wochentag vor.",
         style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp),
     )
-    if (week != null) {
+    if (week != null && (week.validFrom != null || week.validTo != null)) {
+        val today = LocalDate.now()
+        SettingRow(
+            label = "Wochentage gelten",
+            value = if (week.inPeriod(today)) "JETZT" else "NICHT JETZT",
+            valueColor = if (week.inPeriod(today)) Ink.Secondary else Ink.Tertiary,
+            hint = listOfNotNull(week.validFrom?.let { "ab " + dateLabel(it) }, week.validTo?.let { "bis " + dateLabel(it) }).joinToString(" "),
+        )
+    }
+    if (week != null && week.days.isNotEmpty()) {
         DayOfWeek.entries.forEach { day ->
-            val d = week[day]
+            val d = week.days[day]
             val entries = d?.entries.orEmpty()
             val template = d?.template?.let { "Eigene Vorlage (${it.size} Blöcke)" }
             SettingRow(
@@ -611,9 +629,10 @@ private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport,
             )
         }
     }
+    if (week != null) DateEntries(week, onRemoveDate)
     SettingRow(
         label = if (week == null) "Wochenplan laden" else "Neue Datei laden",
-        hint = "JSON-Datei vom Handy wählen. Eine neue Datei ersetzt den bisherigen Wochenplan.",
+        hint = "JSON-Datei vom Handy wählen. Mit „wochenplan“ ersetzt sie die Wochentage; Einträge unter „daten“ kommen zu den bisherigen dazu (gleicher Tag: der neue gilt).",
         value = "WÄHLEN",
         valueColor = Ink.Secondary,
         modifier = Modifier.clickable { pick.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
@@ -644,10 +663,45 @@ private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport,
         ConfirmRow(
             label = "Wochenplan entfernen",
             detail = "",
-            confirmText = "Termine aller Tage löschen? Nochmal tippen.",
+            confirmText = "Wochentage und alle Daten löschen? Nochmal tippen.",
             onConfirm = { onClear(); message = null },
         )
     }
+}
+
+/** Einträge unter „daten“, die heute oder später gelten; antippen und nochmal tippen entfernt einen. */
+@Composable
+private fun DateEntries(week: WeekPlan, onRemove: (String?) -> Unit) {
+    val today = LocalDate.now()
+    val upcoming = week.dates.filter { !it.to.isBefore(today) }
+    if (week.dates.isEmpty()) return
+    Text("Einzelne Daten", style = Type.RowHint, color = Ink.Secondary, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+    if (upcoming.isEmpty()) Text("Keine kommenden Daten.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
+    upcoming.forEach { e ->
+        var armed by remember(e.key) { mutableStateOf(false) }
+        val what = listOfNotNull(
+            e.note.ifBlank { null },
+            if (e.mode == DateMode.Replace) "ohne Wochentag" else e.like?.let { "wie ${dayName(it)}" },
+            e.day.template?.let { "eigene Vorlage (${it.size} Blöcke)" },
+            e.day.evening?.let { "eigene Abend-Wahl" },
+        ) + e.day.entries.map { formatClock(timeOf(it.fromMin)) + " " + it.title }
+        SettingRow(
+            label = dateLabel(e.from, e.to),
+            value = if (armed) "ENTFERNEN?" else if (e.covers(today)) "HEUTE" else "",
+            valueColor = if (armed) BlockColors.Red else Ink.Secondary,
+            hint = if (armed) "Nochmal tippen entfernt diesen Eintrag." else what.joinToString(" · ").ifBlank { "Wochentag wie gewohnt" },
+            modifier = Modifier.clickable {
+                if (armed) onRemove(e.key)
+                armed = !armed
+            },
+        )
+    }
+    ConfirmRow(
+        label = "Alle Daten entfernen",
+        detail = "",
+        confirmText = "Einträge aller Daten löschen, die Wochentage bleiben? Nochmal tippen.",
+        onConfirm = { onRemove(null) },
+    )
 }
 
 /** Ruft [ok] nur mit gültigem Plan auf; sonst Fehlertext. Rückgabe: Fehler oder null. */

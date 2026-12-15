@@ -17,22 +17,22 @@ class WeekPlanTest {
 
     @Test fun readsDaysSortedAndEmptyDays() {
         val week = ok(sample)
-        assertEquals(listOf("Termin A", "Termin B"), week.getValue(DayOfWeek.MONDAY).entries.map { it.title })
-        assertEquals(WeekEntry(600, 690, "Termin B", "Raum 1", "kurs"), week.getValue(DayOfWeek.MONDAY).entries[1])
-        assertTrue(week.getValue(DayOfWeek.SUNDAY).entries.isEmpty())
-        assertEquals(7, week.size)
+        assertEquals(listOf("Termin A", "Termin B"), week.days.getValue(DayOfWeek.MONDAY).entries.map { it.title })
+        assertEquals(WeekEntry(600, 690, "Termin B", "Raum 1", "kurs"), week.days.getValue(DayOfWeek.MONDAY).entries[1])
+        assertTrue(week.days.getValue(DayOfWeek.SUNDAY).entries.isEmpty())
+        assertEquals(7, week.days.size)
     }
 
     @Test fun missingDayIsEmptyAndMidnightEndAllowed() {
         val week = ok("""{"version":1,"wochenplan":{"fr":[{"von":"23:00","bis":"24:00","titel":"Spät"}]}}""")
-        assertEquals(1440, week.getValue(DayOfWeek.FRIDAY).entries.single().toMin)
-        assertTrue(week.getValue(DayOfWeek.MONDAY).entries.isEmpty())
+        assertEquals(1440, week.days.getValue(DayOfWeek.FRIDAY).entries.single().toMin)
+        assertTrue(week.days.getValue(DayOfWeek.MONDAY).entries.isEmpty())
     }
 
     @Test fun clearErrors() {
         assertTrue(error("").contains("leer"))
         assertTrue(error("not json").contains("JSON"))
-        assertTrue(error("""{"version":3,"wochenplan":{}}""").contains("Version"))
+        assertTrue(error("""{"version":4,"wochenplan":{}}""").contains("Version"))
         assertTrue(error("""{"version":1}""").contains("wochenplan"))
         assertTrue(error("""{"version":1,"wochenplan":{"xx":[]}}""").contains("xx"))
         assertTrue(error("""{"version":1,"wochenplan":{"mo":5}}""").contains("Montag"))
@@ -57,7 +57,7 @@ class WeekPlanTest {
     }
 
     @Test fun entriesOverlayAndBaseResumes() {
-        val day = planForDay(base, ok(sample).getValue(DayOfWeek.MONDAY).entries)
+        val day = planForDay(base, ok(sample).days.getValue(DayOfWeek.MONDAY).entries)
         assertEquals(
             listOf("07:00 Frei", "08:00 Termin A", "09:00 Frei", "10:00 Termin B", "11:30 Frei", "14:00 Lernen", "22:00 Schlafen"),
             day.map { formatClock(it.start) + " " + it.title },
@@ -103,7 +103,7 @@ class WeekPlanTest {
 
     @Test fun templateReplacesDayPlanAndEntriesAreInserted() {
         val week = ok(v2)
-        val day = week.planFor(base, DayOfWeek.MONDAY)
+        val day = week.planFor(base, dateOf(DayOfWeek.MONDAY))
         assertEquals(
             listOf("07:00 Aufstehen", "08:00 Lernen", "09:00 Vorlesung A", "10:30 Pause", "10:45 Vorlesung B", "12:15 Mensa", "13:00 Lernen", "23:00 Schlafen"),
             day.map { formatClock(it.start) + " " + it.title },
@@ -118,11 +118,11 @@ class WeekPlanTest {
     }
 
     @Test fun eachTypeHasItsOwnLook() {
-        val day = ok(v2).planFor(base, DayOfWeek.MONDAY)
+        val day = ok(v2).planFor(base, dateOf(DayOfWeek.MONDAY))
         val uni = day.first { it.title == "Vorlesung A" }
         val pause = day.first { it.title == "Pause" }
         val mensa = day.first { it.title == "Mensa" }
-        val tutoring = ok(v2).planFor(base, DayOfWeek.TUESDAY).first { it.title == "Nachhilfe Mathe" }
+        val tutoring = ok(v2).planFor(base, dateOf(DayOfWeek.TUESDAY)).first { it.title == "Nachhilfe Mathe" }
         assertEquals(WeekType.Uni.color, uni.color)
         assertEquals("HS 1 · Uni", uni.hint)
         assertEquals(WeekType.Pause.color, pause.color)
@@ -134,12 +134,12 @@ class WeekPlanTest {
 
     @Test fun withoutTemplateOldBehaviour() {
         val week = ok(v2)
-        assertEquals(null, week.getValue(DayOfWeek.TUESDAY).template)
+        assertEquals(null, week.days.getValue(DayOfWeek.TUESDAY).template)
         // Dienstag: normaler Tagesplan plus Termin.
-        assertEquals(listOf("07:00", "14:00", "16:00", "17:00", "22:00"), week.planFor(base, DayOfWeek.TUESDAY).map { formatClock(it.start) })
+        assertEquals(listOf("07:00", "14:00", "16:00", "17:00", "22:00"), week.planFor(base, dateOf(DayOfWeek.TUESDAY)).map { formatClock(it.start) })
         // Leerer Tag und kein Wochenplan: normaler Tagesplan.
-        assertSame(base, week.planFor(base, DayOfWeek.SUNDAY))
-        assertSame(base, (null as WeekPlan?).planFor(base, DayOfWeek.MONDAY))
+        assertSame(base, week.planFor(base, dateOf(DayOfWeek.SUNDAY)))
+        assertSame(base, (null as WeekPlan?).planFor(base, dateOf(DayOfWeek.MONDAY)))
     }
 
     @Test fun version2Errors() {

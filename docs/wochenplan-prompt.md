@@ -7,8 +7,8 @@ Diesen Text zusammen mit einem Foto oder Screenshot des Stundenplans in einen KI
 ```text
 Erstelle aus dem beigefügten Stundenplan-Bild eine JSON-Datei für die App „Kronos“.
 
-Format (genau so, keine weiteren Felder):
-{"version":2,"wochenplan":{"mo":[],"di":[],"mi":[],"do":[],"fr":[],"sa":[],"so":[]}}
+Format (genau so, keine weiteren Felder; "zeitraum" und "daten" nur, wenn es solche Angaben gibt):
+{"version":3,"zeitraum":{"von":"JJJJ-MM-TT","bis":"JJJJ-MM-TT"},"wochenplan":{"mo":[],"di":[],"mi":[],"do":[],"fr":[],"sa":[],"so":[]},"daten":{}}
 
 Jeder Tag ist eine Liste von Terminen in dieser Form:
 {"von":"HH:MM","bis":"HH:MM","titel":"...","ort":"...","typ":"..."}
@@ -29,11 +29,11 @@ So baust du jeden Tag auf:
 4. Zusatztermine (unten) übernimmst du mit passendem Typ: Nachhilfe als "nachhilfe", Lehrveranstaltungen als "uni". Zusatztermine, die zu keinem der vier Typen passen (z. B. Arbeit), lässt du weg und nennst sie unter dem JSON.
 5. Termine eines Tages dürfen sich nicht überschneiden. Überschneiden sich zwei, behalte den Zusatztermin bzw. den, der wichtiger aussieht, und nenne den anderen unter dem JSON.
 6. Tage ohne Termine bleiben leere Listen [].
-7. Nur Termine übernehmen, die jede Woche gleich stattfinden.
+7. Termine, die jede Woche gleich stattfinden, kommen in "wochenplan". Termine an einem einzelnen Datum (z. B. Prüfung, Blockveranstaltung) kommen unter "daten" mit dem Datum als Schlüssel ("JJJJ-MM-TT") und einer Liste von Terminen. Fällt an einem Datum alles aus (Feiertag, vorlesungsfrei), trage es als {"modus":"ersetzen","notiz":"..."} ein, Zeiträume als "JJJJ-MM-TT bis JJJJ-MM-TT". Steht im Plan, von wann bis wann das Semester läuft, trage es als "zeitraum" ein.
 8. Wenn etwas im Bild nicht lesbar ist, rate nicht: lass den Termin weg und nenne ihn unter dem JSON.
 
 Zusatztermine (nicht auf dem Bild, bitte ebenfalls aufnehmen):
-Format je Zeile: Wochentag, Beginn, Ende, Titel
+Format je Zeile: Wochentag oder Datum, Beginn, Ende, Titel
 keine
 
 Gib zuerst das vollständige JSON in einem einzigen Codeblock aus, danach höchstens eine kurze Liste mit Unklarheiten.
@@ -46,6 +46,7 @@ Beispiel für Zusatztermine (statt „keine“):
 ```text
 Dienstag, 16:00, 17:00, Nachhilfe
 Donnerstag, 18:00, 19:30, Nachhilfe Mathe
+2027-02-15, 09:00, 11:00, Prüfung Analysis
 ```
 
-Eigene Tagesvorlagen (`"vorlage"`, ein kompletter Tagesplan für einen Wochentag) erzeugt dieser Prompt nicht. Sie lassen sich von Hand ergänzen, siehe [wochenplan-format.md](wochenplan-format.md). Dort kann jeder Vorlage-Block das optionale Feld `"wecker": true` bekommen (Standard `false`): dann klingelt der Wecker am Ende des Blocks, z. B. nach einem Nap. Außerdem kann ein Tag ein Objekt `"abend"` mit `ab`, `standard` und benannten `varianten` (z. B. `zuhause`, `mensa`) bekommen: Ab `ab` gelten dann die Blöcke der in der App gewählten Variante.
+Eigene Tagesvorlagen (`"vorlage"`, ein kompletter Tagesplan für einen Wochentag) erzeugt dieser Prompt nicht. Sie lassen sich von Hand ergänzen, siehe [wochenplan-format.md](wochenplan-format.md). Dort kann jeder Vorlage-Block das optionale Feld `"wecker": true` bekommen (Standard `false`): dann klingelt der Wecker am Ende des Blocks, z. B. nach einem Nap. Außerdem kann ein Tag ein Objekt `"abend"` mit `ab`, `standard` und benannten `varianten` (z. B. `zuhause`, `mensa`) bekommen: Ab `ab` gelten dann die Blöcke der in der App gewählten Variante. Einzelne Daten haben dieselben Möglichkeiten (`termine`, `vorlage`, `abend`) plus `modus`, `wie` und `notiz`, siehe dort.

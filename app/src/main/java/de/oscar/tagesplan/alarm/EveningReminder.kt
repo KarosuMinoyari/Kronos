@@ -53,7 +53,7 @@ object EveningReminder {
     fun show(context: Context) {
         val plans = PlanStore(context)
         val today = LocalDate.now()
-        val evening = plans.week()?.get(today.dayOfWeek)?.evening ?: return
+        val evening = plans.week()?.dayOn(today)?.evening ?: return
         val nm = context.getSystemService(NotificationManager::class.java)
         if (!plans.eveningAsk || plans.eveningChoice(today) != null || !nm.areNotificationsEnabled()) return
         nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Abend-Wahl", NotificationManager.IMPORTANCE_DEFAULT))

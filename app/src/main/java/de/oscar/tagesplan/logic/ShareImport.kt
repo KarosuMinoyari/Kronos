@@ -34,7 +34,7 @@ fun extractJson(text: String): String {
 /** Format am Inhalt erkennen: ein JSON-Objekt mit Feld „wochenplan“ ist ein Wochenplan (Version 1 und 2). */
 fun detectImport(text: String): ImportKind {
     val root = runCatching { JSONObject(extractJson(text)) }.getOrNull() ?: return ImportKind.Unknown
-    return if (root.has("wochenplan")) ImportKind.WeekPlan else ImportKind.Unknown
+    return if (root.has("wochenplan") || root.has("daten")) ImportKind.WeekPlan else ImportKind.Unknown
 }
 
 /**
@@ -47,21 +47,24 @@ fun importShared(bytes: ByteArray?, hadWeek: Boolean, importWeek: (String) -> We
     val text = extractJson(bytes.toString(Charsets.UTF_8))
     return when (detectImport(text)) {
         ImportKind.WeekPlan -> when (val r = importWeek(text)) {
-            is WeekImport.Ok -> {
-                val days = r.week.values.count { it.entries.isNotEmpty() || it.template != null }
-                ImportNotice(
-                    "Wochenplan übernommen: $days ${if (days == 1) "Tag" else "Tage"}" + if (hadWeek) " (bisheriger Wochenplan ersetzt)." else ".",
-                    error = false,
-                )
-            }
+            is WeekImport.Ok -> ImportNotice(importSummary(r, hadWeek), error = false)
             is WeekImport.Error -> ImportNotice("Nicht übernommen: ${r.message} Der bisherige Plan bleibt.", error = true)
         }
         ImportKind.Unknown -> {
             // Kein JSON: die bekannte Meldung des Wochenplan-Imports; gültiges JSON in fremdem Format: unbekannt.
             val parsed = parseWeekPlan(text)
             val reason = if (parsed is WeekImport.Error && runCatching { JSONObject(text) }.isFailure) parsed.message
-            else "Unbekanntes Format. Kronos kann Wochenpläne (Feld „wochenplan“) übernehmen."
+            else "Unbekanntes Format. Kronos kann Wochenpläne (Feld „wochenplan“ oder „daten“) übernehmen."
             ImportNotice("Nicht übernommen: $reason Nichts geändert.", error = true)
         }
     }
+}
+
+/** Meldung nach einem Import: Wochentage (ersetzt) und/oder einzelne Daten (ergänzt). */
+fun importSummary(r: WeekImport.Ok, hadWeek: Boolean): String {
+    val dates = r.newDates.takeIf { it > 0 }?.let { "$it ${if (it == 1) "Datum" else "Daten"}" }
+    if (!r.hasWeek) return "${dates ?: "Keine Daten"} übernommen. Wochentage unverändert."
+    val days = r.week.days.values.count { it.entries.isNotEmpty() || it.template != null }
+    return "Wochenplan übernommen: $days ${if (days == 1) "Tag" else "Tage"}" + (dates?.let { ", $it" } ?: "") +
+        if (hadWeek) " (bisherige Wochentage ersetzt)." else "."
 }

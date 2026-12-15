@@ -186,7 +186,7 @@ class LockCardActivity : ComponentActivity() {
         val plans = PlanStore(this)
         val today = LocalDate.now()
         plan = plans.forDay(today)
-        evening = plans.week()?.get(today.dayOfWeek)?.evening
+        evening = plans.week()?.dayOn(today)?.evening
         eveningChoice = plans.eveningChoice(today)
     }
 

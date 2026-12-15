@@ -134,7 +134,7 @@ fun KronosApp(
     // Abend-Wahl des Tages (auch aus der Benachrichtigung): bei jedem Minutentakt und nach einer Wahl neu gelesen.
     var eveningPicked by remember { mutableStateOf(0) }
     val eveningChoice = remember(now, eveningPicked, imported) { planStore.eveningChoice(now.toLocalDate()) }
-    val dayPlan = remember(plan, week, now.toLocalDate(), eveningChoice) { week.planFor(plan, now.dayOfWeek, eveningChoice) }
+    val dayPlan = remember(plan, week, now.toLocalDate(), eveningChoice) { week.planFor(plan, now.toLocalDate(), eveningChoice) }
     var shop by remember { mutableStateOf(start.first) }
     var preview by remember { mutableStateOf<ShopItem?>(null) }
     val todoStore = remember { TodoStore(context) }
@@ -229,6 +229,13 @@ fun KronosApp(
                                 Alarm.sync(context)
                                 de.oscar.tagesplan.alarm.EveningReminder.sync(context)
                             },
+                            onRemoveDate = { key ->
+                                if (key == null) planStore.removeAllDates() else planStore.removeDate(key)
+                                week = planStore.week()
+                                LockCardService.refresh(context)
+                                Alarm.sync(context)
+                                de.oscar.tagesplan.alarm.EveningReminder.sync(context)
+                            },
                             points = quests.points,
                             streak = streak.count,
                             onUpgradeEffect = { effect ->
@@ -288,7 +295,7 @@ fun KronosApp(
                                 eveningPicked++
                             },
                         )
-                        Tab.Kalender -> CalendarScreen(now, plan, dayPlan, onPlanChange = changePlan, cookHint = cookHint)
+                        Tab.Kalender -> CalendarScreen(now, plan, dayPlan, onPlanChange = changePlan, cookHint = cookHint, dayNote = week?.dateEntry(now.toLocalDate())?.note)
                         Tab.Quests -> QuestsScreen(
                             doneToday = doneToday,
                             settledDone = settledDone,

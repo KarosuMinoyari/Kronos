@@ -19,11 +19,11 @@ class BlockAlarmTest {
     )
 
     @Test fun readsFieldDefaultFalse() {
-        val blocks = week.getValue(java.time.DayOfWeek.MONDAY).template!!
+        val blocks = week.days.getValue(java.time.DayOfWeek.MONDAY).template!!
         assertEquals(listOf(false, true, false, true), blocks.map { it.alarm })
         // Ältere Dateien ohne das Feld: kein Wecker.
         val old = ok("""{"version":2,"wochenplan":{"mo":{"vorlage":[{"start":"07:00","titel":"A"}]}}}""")
-        assertFalse(old.getValue(java.time.DayOfWeek.MONDAY).template!!.single().alarm)
+        assertFalse(old.days.getValue(java.time.DayOfWeek.MONDAY).template!!.single().alarm)
         assertNull(nextBlockAlarm(old, LocalDateTime.of(2026, 12, 14, 8, 0)))
     }
 
