@@ -113,7 +113,7 @@ private const val NO_NUTRITION = "Nichts Lesbares gefunden. Näher, gerade und g
 /** Nährwerttabelle fotografieren. */
 @Composable
 fun rememberScanner(inApp: Boolean = false, onResult: (ScanResult) -> Unit): Scanner =
-    rememberTextScanner(inApp, NO_NUTRITION, { parseNutritionText(it).takeIf { r -> !r.isEmpty } }, onResult)
+    rememberTextScanner(inApp, NO_NUTRITION, { parseNutritionText(it).takeIf { r -> !r.isEmpty } }, onResult = onResult)
 
 /** Die eigene Aufnahme-Ansicht über dem Inhalt, solange [Scanner.capturing]. */
 @Composable
