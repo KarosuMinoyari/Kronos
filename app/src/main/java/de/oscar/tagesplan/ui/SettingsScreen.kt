@@ -1,5 +1,6 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.data.TodoItem
 import de.oscar.tagesplan.data.RatingStore
 import de.oscar.tagesplan.R
 import android.Manifest
@@ -104,7 +105,7 @@ enum class SettingsPage(val title: String, val hint: String, internal val icon: 
     Alarm("Wecker", "Weckton, Probe-Wecker, Erlaubnisse", LineIcon.Alarm),
     Lock("Sperrbildschirm", "Karte, Erlaubnisse, Xiaomi", LineIcon.Lock),
     Plan("Tagesplan", "Blöcke, Punkte, Standard", LineIcon.Calendar),
-    Kitchen("Küche", "Einkaufsliste, Erinnerung", LineIcon.Kitchen),
+    Kitchen("Küche", "Essenszeiten, Einkauf, Kosten", LineIcon.Kitchen),
     App("App", "Quests, Punkte, Update, Version", LineIcon.Info),
 }
 
@@ -130,6 +131,9 @@ fun SettingsScreen(
     onResetPoints: () -> Unit,
     onPreview: (ShopItem) -> Unit,
     onUpgradeFrame: (ShopItem) -> Unit,
+    todos: List<TodoItem>,
+    onTodosChange: (List<TodoItem>) -> Unit,
+    onKitchenChange: () -> Unit,
     questsDown: Boolean = true,
     onQuestsDown: (Boolean) -> Unit = {},
 ) {
@@ -162,7 +166,10 @@ fun SettingsScreen(
                 Section("Wochenplan")
                 WeekImportSection(week, onImportWeek, onClearWeek)
             }
-            SettingsPage.Kitchen -> KitchenSettings()
+            SettingsPage.Kitchen -> {
+                KitchenSettings()
+                FoodSettings(todos, onTodosChange, onKitchenChange)
+            }
             SettingsPage.App -> {
                 SettingRow(
                     label = "Erledigte Quests nach unten",
@@ -633,19 +640,7 @@ private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport,
     message?.let { (text, error) ->
         Text(text, style = Type.RowHint, color = if (error) BlockColors.Red else BlockColors.Green, modifier = Modifier.padding(vertical = 8.dp))
     }
-    var ask by remember { mutableStateOf(de.oscar.tagesplan.data.PlanStore(context).eveningAsk) }
-    SettingRow(
-        label = "Frage zur Abend-Wahl",
-        hint = "Benachrichtigung „Wo isst du heute?“ 30 Minuten vor „ab“ mit einem Knopf je Variante, nur an Tagen mit „abend“ im Wochenplan und nur ohne Wahl. " +
-            "Gewählt wird sonst auf Heute oder der Karte; ohne Wahl gilt „standard“.",
-        value = if (ask) "AN" else "AUS",
-        valueColor = if (ask) BlockColors.Green else Ink.Tertiary,
-        modifier = Modifier.toggleable(ask, role = Role.Switch) { on ->
-            ask = on
-            de.oscar.tagesplan.data.PlanStore(context).eveningAsk = on
-            de.oscar.tagesplan.alarm.EveningReminder.sync(context)
-        },
-    )
+    Text("Die Frage zur Abend-Wahl steht unter Optionen → Küche.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
     if (week != null) {
         ConfirmRow(
             label = "Wochenplan entfernen",

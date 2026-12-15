@@ -20,6 +20,9 @@ class ViewStore(context: Context) {
     var questSort: QuestSort get() = enumOr(prefs.getString("questSort", null), QuestSort.Open); set(v) = put("questSort", v)
     var dishSort: DishSort get() = enumOr(prefs.getString("dishSort", null), DishSort.Ready); set(v) = put("dishSort", v)
 
+    /** Zuletzt gewählte Seite der Küche (Übersicht, Rezepte, Vorrat). */
+    var kitchenPage: Int get() = prefs.getInt("kitchenPage", 0); set(v) = prefs.edit().putInt("kitchenPage", v).apply()
+
     /** Fester Übergang beim Blockwechsel; null = Zufall (Standard). */
     var swapFixed: SwapStyle?
         get() = prefs.getString("swapFixed", null)?.let { n -> SwapStyle.entries.firstOrNull { it.name == n } }

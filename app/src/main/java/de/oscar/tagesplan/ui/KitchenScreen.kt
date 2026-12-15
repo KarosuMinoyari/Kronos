@@ -1,7 +1,14 @@
 package de.oscar.tagesplan.ui
 
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import de.oscar.tagesplan.logic.KitchenPage
+import de.oscar.tagesplan.logic.stapleShare
 import de.oscar.tagesplan.data.MealStore
-import de.oscar.tagesplan.logic.monthCosts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -115,8 +122,6 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.(
     var extra by remember { mutableStateOf(store.extraShopping) }
     val mealStore = remember { MealStore(context) }
     var priced by remember { mutableStateOf<Ingredient?>(null) }
-    val receipt = remember { ReceiptState() }
-    val months = remember { monthCosts(mealStore.records) }
     var meals by remember { mutableStateOf(store.cookedMeals) }
     val nutritionOn = remember { store.nutritionOn }
     val refs = remember { store.nutrientRefs }
@@ -135,154 +140,178 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.(
     }
     val setDishes = { d: List<Dish> -> dishes = d; store.dishes = d; onChange() }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 0.dp, bottom = 32.dp)) {
-        todos()
-        item {
-            Spacer(Modifier.height(40.dp))
-            Label("Heute Abend")
-            Spacer(Modifier.height(8.dp))
-            Text(dinner?.name ?: "Noch nichts gewählt", style = Type.NextTitle, color = if (dinner != null) Ink.Primary else Ink.Tertiary)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                when {
-                    dinner == null -> if (dishes.isEmpty()) "Unten unter Rezepte eigene Rezepte anlegen." else "Unten ein Rezept antippen. Die Kochzeit erscheint dann im Koch-Block."
-                    isReady(dinner, pantry) -> "${dinner.cookMinutes} Min Kochzeit · kochbereit"
-                    else -> "${dinner.cookMinutes} Min Kochzeit · fehlt: ${missingFor(dinner, pantry).joinToString(", ") { it.name }}"
-                },
-                style = Type.RowHint,
-                color = Ink.Tertiary,
-            )
-            Header("Einkaufsliste", "${shopping.size}")
-            if (shopping.isEmpty()) Text("Nichts nötig.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 14.dp))
-        }
-        items(shopping, key = { "shop:" + it.name }) { item ->
-            // Abhaken = gekauft: wandert sofort in den Vorrat (und fällt dadurch von der Liste).
-            CheckRow(
-                formatIngredient(item),
-                hint = if (item.name.lowercase() in restock) "Standardsache, unter der Mindestmenge" else null,
-                onCheck = {
-                    setPantry(addToPantry(pantry, listOf(item)))
-                    priced = item
-                    extra = extra.filter { it.name.lowercase() != item.name.lowercase() }
-                    store.extraShopping = extra
-                },
-            )
-        }
-        item {
-            priced?.let { p -> PriceAsk(p, onSave = { mealStore.setPrice(p, it); priced = null }, onSkip = { priced = null }) }
-            ReceiptEntry(receipt) { line ->
-                setPantry(addToPantry(pantry, listOf(line.item)))
-                line.cents?.let { mealStore.setPrice(line.item, it) }
-                extra = extra.filter { it.name.lowercase() != line.item.name.lowercase() }
-                store.extraShopping = extra
-            }
-            Header("Rezepte", "${dishes.count { isReady(it, pantry) }}/${dishes.size} kochbereit")
-            Row {
-                lastCooked?.let { (name, day) ->
-                    Text("Zuletzt gekocht: $name" + if (day == today) " (heute)" else "", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.weight(1f).padding(top = 14.dp))
-                } ?: Spacer(Modifier.weight(1f))
-                TextAction(if (editingDishes) "FERTIG" else "BEARBEITEN", Ink.Secondary) { editingDishes = !editingDishes; edited = null; cooking = null }
-            }
-            if (dishes.isEmpty() && !editingDishes) Text("Noch keine Rezepte. „Bearbeiten“ → „+ Rezept hinzufügen“.", style = Type.RowHint, color = Ink.Tertiary)
-            if (!editingDishes && dishes.isNotEmpty()) SortChips(DishSort.entries, dishSort, { it.label }) { dishSort = it; view.dishSort = it }
-        }
-        items(if (editingDishes) dishes else sortDishes(dishes, dishSort, pantry), key = { "dish:" + it.id }) { dish ->
-            val missing = missingFor(dish, pantry)
-            when {
-                edited?.id == dish.id -> DishEditor(
-                    dish,
-                    onSave = { d -> setDishes(dishes.map { if (it.id == d.id) d else it }); edited = null },
-                    onDelete = { setDishes(dishes.filter { it.id != dish.id }); edited = null },
-                    onCancel = { edited = null },
-                )
-                editingDishes -> CheckRow(dish.name, "${dish.cookMinutes} Min · ›", checked = null, onCheck = { edited = dish })
-                cooking?.id == dish.id -> CookPanel(
-                    dish,
-                    onCooked = { used ->
-                        setPantry(cook(pantry, used))
-                        lastCooked = dish.name to today
-                        store.lastCooked = lastCooked
-                        store.addCooked(CookedMeal(today, dish.name, used))
-                        meals = store.cookedMeals
-                        cooking = null
-                    },
-                    onCancel = { cooking = null },
-                )
-                else -> CheckRow(
-                    dish.name,
-                    hint = "${dish.cookMinutes} Min · " + if (missing.isEmpty()) "kochbereit" else "fehlt: ${missing.joinToString(", ", transform = ::formatIngredient)}",
-                    hintColor = if (missing.isEmpty()) BlockColors.Green else Ink.Tertiary,
-                    checked = dish.id == dinner?.id,
-                    action = "GEKOCHT" to { cooking = dish },
-                    below = if (nutritionOn) ({ NutrientStrip(remember(dish, refs) { mealShares(nutrientsOf(dish.ingredients, table), refs) }) }) else null,
-                    onCheck = {
-                        choice = if (dish.id == dinner?.id) null else DinnerChoice(dish.id, today)
-                        store.dinner = choice
-                        onChange()
-                    },
-                )
+    val pager = rememberPagerState(initialPage = view.kitchenPage.coerceIn(0, KitchenPage.entries.lastIndex)) { KitchenPage.entries.size }
+    LaunchedEffect(pager.currentPage) { view.kitchenPage = pager.currentPage }
+    val scope = rememberCoroutineScope()
+
+    Column(Modifier.fillMaxSize()) {
+        // Seitenanzeige, auch antippbar.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
+            KitchenPage.entries.forEach { p ->
+                val selected = pager.currentPage == p.ordinal
+                Column(
+                    Modifier.weight(1f).selectable(selected, role = Role.Tab) { scope.launch { pager.animateScrollToPage(p.ordinal) } },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.Center) { Label(p.label, color = if (selected) Ink.Primary else Ink.Tertiary) }
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) BlockColors.Coral else Ink.Hairline))
+                }
             }
         }
-        if (editingDishes) item {
-            val draft = edited
-            if (draft != null && dishes.none { it.id == draft.id }) {
-                DishEditor(draft, onSave = { setDishes(dishes + it); edited = null }, onDelete = {}, onCancel = { edited = null })
-            } else {
-                TextAction("+ Rezept hinzufügen", BlockColors.Green) { edited = Dish(newDishId(dishes), "", emptyList(), 20) }
-            }
-        }
-        if (nutritionOn) item {
-            val recent = recentMeals(meals, today)
-            val shares = remember(meals, today) { weekShares(meals, today, table, refs) }
-            val preferred = pantry.map { it.name } + dishes.flatMap { d -> d.ingredients.map { it.name } }
-            val suggestions = lowNutrients(shares).map { it to suggestFoods(it, table, preferred) }.takeIf { recent.isNotEmpty() }.orEmpty()
-            Header("Nährwerte", "letzte $NUTRITION_DAYS Tage")
-            NutritionWeek(recent, shares, suggestions, shopping.map { it.name.lowercase() }.toSet()) { f ->
-                extra = extra + Ingredient(f.name)
-                store.extraShopping = extra
-                onChange()
-            }
-        }
-        item {
-            Header("Essenskosten", "pro Monat")
-            CostOverview(months)
-        }
-        item {
-            Header("Vorrat", "${pantry.size}")
-            var text by remember { mutableStateOf("") }
-            Spacer(Modifier.height(14.dp))
-            Field("Hinzufügen, z. B. „500 g Nudeln“ oder „Milch“", text, { text = it })
-            TextAction("Hinzufügen", BlockColors.Green) {
-                parseIngredient(text)?.let { setPantry(addToPantry(pantry, listOf(it))); text = "" }
-            }
-            Text(
-                if (pantry.isEmpty()) "Noch leer. Danach wächst der Vorrat mit jedem abgehakten Einkauf."
-                else "Antippen: Menge, Stand (viel, wenig, leer) und Standardsache mit Mindestmenge.",
-                style = Type.RowHint, color = Ink.Tertiary,
-            )
-        }
-        items(sortPantry(pantry), key = { "pantry:" + it.name }) { item ->
-            if (openPantry == item.name) {
-                PantryEditor(
-                    item,
-                    onSave = { setPantry(replaceInPantry(pantry, item.name, it)); openPantry = null },
-                    onStock = { setPantry(setStock(pantry, item.name, it)) },
-                    onRemove = { setPantry(usedUp(pantry, item.name)); openPantry = null },
-                    onClose = { openPantry = null },
-                )
-            } else {
-                val low = isLow(item)
-                CheckRow(
-                    formatIngredient(item),
-                    hint = listOfNotNull(
-                        item.stock?.let { "Stand: ${it.label}" },
-                        if (item.staple) "Standard" + (item.minimum?.let { " ab ${formatAmount(it)} ${item.unit}".trimEnd() } ?: "") else null,
-                        if (low) "knapp" else null,
-                    ).joinToString(" · ").ifEmpty { null },
-                    hintColor = if (low) BlockColors.Red else Ink.Tertiary,
-                    checked = null,
-                    onCheck = { openPantry = item.name },
-                )
+        HorizontalPager(pager, Modifier.weight(1f)) { page ->
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 0.dp, bottom = 32.dp)) {
+                when (KitchenPage.entries[page]) {
+                    KitchenPage.Overview -> {
+                    todos()
+                    item {
+                        Spacer(Modifier.height(40.dp))
+                        Label("Heute Abend")
+                        Spacer(Modifier.height(8.dp))
+                        Text(dinner?.name ?: "Noch nichts gewählt", style = Type.NextTitle, color = if (dinner != null) Ink.Primary else Ink.Tertiary)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            when {
+                                dinner == null -> if (dishes.isEmpty()) "Unter Rezepte eigene Rezepte anlegen." else "Unter Rezepte ein Rezept antippen. Die Kochzeit erscheint dann im Koch-Block."
+                                isReady(dinner, pantry) -> "${dinner.cookMinutes} Min Kochzeit · kochbereit"
+                                else -> "${dinner.cookMinutes} Min Kochzeit · fehlt: ${missingFor(dinner, pantry).joinToString(", ") { it.name }}"
+                            },
+                            style = Type.RowHint,
+                            color = Ink.Tertiary,
+                        )
+                        Header("Einkaufsliste", "${shopping.size}")
+                        if (shopping.isEmpty()) Text("Nichts nötig.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 14.dp))
+                    }
+                    items(shopping, key = { "shop:" + it.name }) { item ->
+                        // Abhaken = gekauft: wandert sofort in den Vorrat (und fällt dadurch von der Liste).
+                        CheckRow(
+                            formatIngredient(item),
+                            hint = if (item.name.lowercase() in restock) "Standardsache, unter der Mindestmenge" else null,
+                            onCheck = {
+                                setPantry(addToPantry(pantry, listOf(item)))
+                                priced = item
+                                extra = extra.filter { it.name.lowercase() != item.name.lowercase() }
+                                store.extraShopping = extra
+                            },
+                        )
+                    }
+                        item {
+                            priced?.let { p -> PriceAsk(p, onSave = { mealStore.setPrice(p, it); priced = null }, onSkip = { priced = null }) }
+                            Text("Kassenbon eintragen und Essenskosten: Optionen → Küche.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(top = 14.dp))
+                        }
+                    if (nutritionOn) item {
+                        val recent = recentMeals(meals, today)
+                        val shares = remember(meals, today) { weekShares(meals, today, table, refs) }
+                        val preferred = pantry.map { it.name } + dishes.flatMap { d -> d.ingredients.map { it.name } }
+                        val suggestions = lowNutrients(shares).map { it to suggestFoods(it, table, preferred) }.takeIf { recent.isNotEmpty() }.orEmpty()
+                        Header("Nährwerte", "letzte $NUTRITION_DAYS Tage")
+                        NutritionWeek(recent, shares, suggestions, shopping.map { it.name.lowercase() }.toSet()) { f ->
+                            extra = extra + Ingredient(f.name)
+                            store.extraShopping = extra
+                            onChange()
+                        }
+                    }
+                    }
+                    KitchenPage.Recipes -> {
+                    item {
+                        Header("Rezepte", "${dishes.count { isReady(it, pantry) }}/${dishes.size} kochbereit")
+                        Row {
+                            lastCooked?.let { (name, day) ->
+                                Text("Zuletzt gekocht: $name" + if (day == today) " (heute)" else "", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.weight(1f).padding(top = 14.dp))
+                            } ?: Spacer(Modifier.weight(1f))
+                            TextAction(if (editingDishes) "FERTIG" else "BEARBEITEN", Ink.Secondary) { editingDishes = !editingDishes; edited = null; cooking = null }
+                        }
+                        if (dishes.isEmpty() && !editingDishes) Text("Noch keine Rezepte. „Bearbeiten“ → „+ Rezept hinzufügen“.", style = Type.RowHint, color = Ink.Tertiary)
+                        if (!editingDishes && dishes.isNotEmpty()) SortChips(DishSort.entries, dishSort, { it.label }) { dishSort = it; view.dishSort = it }
+                    }
+                    items(if (editingDishes) dishes else sortDishes(dishes, dishSort, pantry), key = { "dish:" + it.id }) { dish ->
+                        val missing = missingFor(dish, pantry)
+                        when {
+                            edited?.id == dish.id -> DishEditor(
+                                dish,
+                                onSave = { d -> setDishes(dishes.map { if (it.id == d.id) d else it }); edited = null },
+                                onDelete = { setDishes(dishes.filter { it.id != dish.id }); edited = null },
+                                onCancel = { edited = null },
+                            )
+                            editingDishes -> CheckRow(dish.name, "${dish.cookMinutes} Min · ›", checked = null, onCheck = { edited = dish })
+                            cooking?.id == dish.id -> CookPanel(
+                                dish,
+                                onCooked = { used ->
+                                    setPantry(cook(pantry, used))
+                                    lastCooked = dish.name to today
+                                    store.lastCooked = lastCooked
+                                    store.addCooked(CookedMeal(today, dish.name, used))
+                                    meals = store.cookedMeals
+                                    cooking = null
+                                },
+                                onCancel = { cooking = null },
+                            )
+                            else -> CheckRow(
+                                dish.name,
+                                hint = "${dish.cookMinutes} Min · " + if (missing.isEmpty()) "kochbereit" else "fehlt: ${missing.joinToString(", ", transform = ::formatIngredient)}",
+                                hintColor = if (missing.isEmpty()) BlockColors.Green else Ink.Tertiary,
+                                checked = dish.id == dinner?.id,
+                                action = "GEKOCHT" to { cooking = dish },
+                                below = if (nutritionOn) ({ NutrientStrip(remember(dish, refs) { mealShares(nutrientsOf(dish.ingredients, table), refs) }) }) else null,
+                                onCheck = {
+                                    choice = if (dish.id == dinner?.id) null else DinnerChoice(dish.id, today)
+                                    store.dinner = choice
+                                    onChange()
+                                },
+                            )
+                        }
+                    }
+                    if (editingDishes) item {
+                        val draft = edited
+                        if (draft != null && dishes.none { it.id == draft.id }) {
+                            DishEditor(draft, onSave = { setDishes(dishes + it); edited = null }, onDelete = {}, onCancel = { edited = null })
+                        } else {
+                            TextAction("+ Rezept hinzufügen", BlockColors.Green) { edited = Dish(newDishId(dishes), "", emptyList(), 20) }
+                        }
+                    }
+                    }
+                    KitchenPage.Pantry -> {
+                    item {
+                        Header("Vorrat", "${pantry.size}")
+                        var text by remember { mutableStateOf("") }
+                        Spacer(Modifier.height(14.dp))
+                        Field("Hinzufügen, z. B. „500 g Nudeln“ oder „Milch“", text, { text = it })
+                        TextAction("Hinzufügen", BlockColors.Green) {
+                            parseIngredient(text)?.let { setPantry(addToPantry(pantry, listOf(it))); text = "" }
+                        }
+                        Text(
+                            if (pantry.isEmpty()) "Noch leer. Danach wächst der Vorrat mit jedem abgehakten Einkauf."
+                            else "Antippen: Menge, Stand (viel, wenig, leer) und Standardsache mit Mindestmenge.",
+                            style = Type.RowHint, color = Ink.Tertiary,
+                        )
+                    }
+                    items(sortPantry(pantry), key = { "pantry:" + it.name }) { item ->
+                        if (openPantry == item.name) {
+                            PantryEditor(
+                                item,
+                                onSave = { setPantry(replaceInPantry(pantry, item.name, it)); openPantry = null },
+                                onStock = { setPantry(setStock(pantry, item.name, it)) },
+                                onRemove = { setPantry(usedUp(pantry, item.name)); openPantry = null },
+                                onClose = { openPantry = null },
+                            )
+                        } else {
+                            val low = isLow(item)
+                            CheckRow(
+                                formatIngredient(item),
+                                hint = listOfNotNull(
+                                    item.stock?.let { "Stand: ${it.label}" },
+                                    if (item.staple) "Standard" + (item.minimum?.let { " ab ${formatAmount(it)} ${item.unit}".trimEnd() } ?: "") else null,
+                                    if (low) "knapp" else null,
+                                ).joinToString(" · ").ifEmpty { null },
+                                hintColor = if (low) BlockColors.Red else Ink.Tertiary,
+                                checked = null,
+                                mark = low,
+                                below = stapleShare(item)?.let { share -> ({ StockBar(share, low) }) },
+                                onCheck = { openPantry = item.name },
+                            )
+                        }
+                    }
+                    }
+                }
             }
         }
     }
@@ -350,6 +379,12 @@ private fun PantryEditor(item: Ingredient, onSave: (Ingredient) -> Unit, onStock
         Text(item.name, style = Type.RowTitle, color = Ink.Primary)
         SortChips(listOf(null) + Stock.entries, item.stock, { it?.label ?: "Zahl" }, title = "Stand", onSelect = onStock)
         Field("Menge (leer = ohne Zahl)", amount, { amount = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(8) }, KeyboardType.Decimal, mono = true)
+        Row {
+            val step = { steps: Int -> amount = formatAmount(adjustAmount(amount.replace(',', '.').toDoubleOrNull() ?: 0.0, unit, steps)) }
+            TextAction("− Weniger", Ink.Secondary) { step(-1) }
+            Spacer(Modifier.width(28.dp))
+            TextAction("+ Mehr", Ink.Secondary) { step(1) }
+        }
         Field("Einheit, z. B. g, ml, Stk", unit, { unit = it.take(8) })
         SettingRow(
             label = "Standardsache",
@@ -407,6 +442,7 @@ private fun CheckRow(
     hintColor: androidx.compose.ui.graphics.Color = Ink.Tertiary,
     action: Pair<String, () -> Unit>? = null,
     below: (@Composable () -> Unit)? = null,
+    mark: Boolean = false,
     onCheck: () -> Unit,
 ) {
     Column(Modifier.clickable(role = Role.Button, onClick = onCheck)) {
@@ -416,6 +452,10 @@ private fun CheckRow(
                 val shape = RoundedCornerShape(3.dp)
                 Box(if (checked) box.background(BlockColors.Coral, shape) else box.border(1.5.dp, Ink.Tertiary, shape))
                 Spacer(Modifier.width(18.dp))
+            }
+            if (mark) {
+                Box(Modifier.size(8.dp).background(BlockColors.Red))
+                Spacer(Modifier.width(10.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = Type.RowTitle, color = Ink.Primary)
@@ -428,7 +468,7 @@ private fun CheckRow(
     }
 }
 
-/** Rezept bearbeiten: Name, Kochzeit, Zutaten mit Richtwert-Mengen (eine pro Zeile, z. B. „250 g Nudeln“). */
+/** Rezept bearbeiten: Name, Kochzeit, Zutaten mit Richtwert-Mengen (je ein Feld für Zutat und Menge). */
 @Composable
 private fun DishEditor(initial: Dish, onSave: (Dish) -> Unit, onDelete: () -> Unit, onCancel: () -> Unit) {
     var name by remember { mutableStateOf(initial.name) }
@@ -635,5 +675,13 @@ private fun NutritionWeek(meals: List<CookedMeal>, shares: Map<Nutrient, Double>
                 else TextAction("+ ${f.name}", BlockColors.Green) { onAdd(f) }
             }
         }
+    }
+}
+
+/** Füllstand einer Standardsache gegenüber der Mindestmenge. */
+@Composable
+private fun StockBar(share: Float, low: Boolean) {
+    Box(Modifier.fillMaxWidth().padding(bottom = 10.dp).height(3.dp).background(Ink.Track)) {
+        Box(Modifier.fillMaxWidth(share).height(3.dp).background(if (low) BlockColors.Red else BlockColors.Green))
     }
 }

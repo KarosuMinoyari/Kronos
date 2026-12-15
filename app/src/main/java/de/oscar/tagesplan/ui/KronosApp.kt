@@ -242,6 +242,12 @@ fun KronosApp(
                                 questSort = if (down) QuestSort.Open else QuestSort.Standard
                                 view.questSort = questSort
                             },
+                            todos = todos,
+                            onTodosChange = {
+                                todos = it
+                                todoStore.save(it)
+                            },
+                            onKitchenChange = { kitchenVersion++ },
                             onPreview = { preview = it },
                             onUpgradeFrame = { item ->
                                 shop.upgradeFrame(item, quests)?.let { (s, q) ->

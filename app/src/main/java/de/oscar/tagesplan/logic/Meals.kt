@@ -47,10 +47,15 @@ fun mealBlock(plan: List<PlanBlock>, meal: Meal): Pair<PlanBlock, Int>? {
  * ohne Block im Plan um die Uhrzeit des To-do-Eintrags ([fallback]).
  */
 fun mealOpen(plan: List<PlanBlock>, meal: Meal, fallback: LocalTime?, now: LocalTime): Boolean {
+    val (from, to) = mealWindow(plan, meal, fallback) ?: return false
+    return Math.floorMod(minuteOf(now) - minuteOf(from), DAY_MINUTES) <= Math.floorMod(minuteOf(to) - minuteOf(from), DAY_MINUTES)
+}
+
+/** Zeitfenster der Mahlzeit (von, bis); ohne Essens-Block um [fallback], ohne beides null. */
+fun mealWindow(plan: List<PlanBlock>, meal: Meal, fallback: LocalTime?): Pair<LocalTime, LocalTime>? {
     val block = mealBlock(plan, meal)
-    val start = block?.let { minuteOf(it.first.start) } ?: fallback?.let(::minuteOf) ?: return false
-    val from = start - meal.padMinutes
-    return Math.floorMod(minuteOf(now) - from, DAY_MINUTES) <= (block?.second ?: 0) + 2 * meal.padMinutes
+    val start = block?.first?.start ?: fallback ?: return null
+    return start.minusMinutes(meal.padMinutes.toLong()) to start.plusMinutes(((block?.second ?: 0) + meal.padMinutes).toLong())
 }
 
 // ---- Schieber ----
@@ -171,4 +176,16 @@ data class ReceiptReview(val cards: List<ReceiptLine>, val index: Int = 0, val a
     val discarded get() = index - accepted.size
     fun accept(line: ReceiptLine) = copy(index = index + 1, accepted = accepted + line)
     fun discard() = copy(index = index + 1)
+}
+
+// ---- Küche: drei Seiten ----
+
+enum class KitchenPage(val label: String) { Overview("Übersicht"), Recipes("Rezepte"), Pantry("Vorrat") }
+
+/** Füllstand einer Standardsache zur Mindestmenge (0..1) für den Balken; null = kein Balken. „viel“ gilt als voll. */
+fun stapleShare(item: Ingredient): Float? {
+    val minimum = item.minimum?.takeIf { item.staple && it > 0 } ?: return null
+    if (item.stock == Stock.Plenty) return 1f
+    val amount = effectiveAmount(item) ?: return null
+    return (amount / minimum).toFloat().coerceIn(0f, 1f)
 }

@@ -89,6 +89,21 @@ class MealsTest {
         assertEquals(lines, parseReceipt(lines.joinToString("\n", transform = ::receiptText)))
     }
 
+    @Test fun mealWindowsForTheOptions() {
+        assertEquals(LocalTime.of(5, 30) to LocalTime.of(6, 15), mealWindow(DefaultPlan, Meal.Breakfast, null))
+        assertEquals(LocalTime.of(18, 0) to LocalTime.of(19, 0), mealWindow(emptyList(), Meal.Dinner, LocalTime.of(18, 30)))
+        assertNull(mealWindow(emptyList(), Meal.Dinner, null))
+    }
+
+    @Test fun stapleBarAndPageOrder() {
+        val rice = Ingredient("Reis", 250.0, "g", staple = true, minimum = 500.0)
+        assertEquals(0.5f, stapleShare(rice)!!, 1e-6f)
+        assertEquals(1f, stapleShare(rice.copy(stock = Stock.Plenty))!!, 0f)
+        assertEquals(0f, stapleShare(rice.copy(stock = Stock.Empty))!!, 0f)
+        assertNull(stapleShare(rice.copy(staple = false)))
+        assertEquals(listOf("Übersicht", "Rezepte", "Vorrat"), KitchenPage.entries.map { it.label })
+    }
+
     @Test fun monthsSplitAwayAndCooked() {
         val day = LocalDate.of(2026, 12, 3)
         val months = monthCosts(

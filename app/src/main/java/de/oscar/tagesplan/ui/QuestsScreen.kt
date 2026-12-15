@@ -259,10 +259,10 @@ internal fun LazyListScope.todoSection(
     onSort: (TodoSort) -> Unit,
 ) {
     val own = ui.editing || ui.draft != null
-    // Die Mahlzeiten werden seit 1.36.0 unter Heute und auf der Karte abgehakt; nur beim Bearbeiten stehen sie hier.
+    // Die Mahlzeiten werden seit 1.36.0 unter Heute und auf der Karte abgehakt; Name, Zeit und Punkte stehen in Optionen → Küche.
     val mealIds = Meal.entries.map { it.todoId }
     val others = todos.filter { it.id !in mealIds }
-    val shown = (if (own) ui.draft ?: todos else sortTodos(todos, ui.sort) { todoQuest(it).id in settledDone }).filter { ui.editing || it.id !in mealIds }
+    val shown = (if (own) ui.draft ?: todos else sortTodos(todos, ui.sort) { todoQuest(it).id in settledDone }).filter { it.id !in mealIds }
     val draggable = own || ui.sort == TodoSort.Own
     item {
         SectionHeader(
@@ -521,7 +521,7 @@ private fun TodoEditRow(item: TodoItem, grip: @Composable () -> Unit, onClick: (
 
 /** Editor für einen Eintrag: Name, Uhrzeit (optional), Punkte 0–10, Löschen (nicht bei Frühstück, das braucht der Wecker). */
 @Composable
-private fun TodoEditor(initial: TodoItem, canDelete: Boolean, onSave: (TodoItem) -> Unit, onDelete: () -> Unit, onCancel: () -> Unit) {
+internal fun TodoEditor(initial: TodoItem, canDelete: Boolean, onSave: (TodoItem) -> Unit, onDelete: () -> Unit, onCancel: () -> Unit) {
     var name by remember { mutableStateOf(initial.name) }
     var time by remember { mutableStateOf(initial.time?.let(::formatClock).orEmpty()) }
     var points by remember { mutableStateOf(initial.points.toString()) }
