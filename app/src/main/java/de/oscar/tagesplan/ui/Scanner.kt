@@ -55,7 +55,7 @@ fun hasCameraPermission(context: Context) = ContextCompat.checkSelfPermission(co
  * Entsperren); sonst oder ohne Erlaubnis die System-Kamera. [parse] macht aus dem erkannten Text das Ergebnis (null = nichts).
  */
 @Composable
-fun <T> rememberTextScanner(inApp: Boolean, nothing: String, parse: (String) -> T?, onResult: (T) -> Unit): Scanner {
+fun <T> rememberTextScanner(inApp: Boolean, nothing: String, parse: (String) -> T?, requirePermission: Boolean = false, onResult: (T) -> Unit): Scanner {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -98,7 +98,8 @@ fun <T> rememberTextScanner(inApp: Boolean, nothing: String, parse: (String) -> 
     return Scanner(
         busy, message, capturing,
         camera = {
-            if (inApp && hasCameraPermission(context)) capturing = true
+            if (requirePermission && !hasCameraPermission(context)) message = "Kamera-Erlaubnis fehlt: Optionen → Küche → Kamera für Fotos."
+            else if (inApp && hasCameraPermission(context)) capturing = true
             else { file.parentFile?.mkdirs(); shoot.launch(photo) }
         },
         gallery = { pick.launch("image/*") },

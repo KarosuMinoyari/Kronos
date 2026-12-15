@@ -21,10 +21,12 @@ object TextReader {
     /** Sprachmodell einmalig aus den Assets in den Ordner kopieren, den Tesseract lesen kann. */
     private fun ensureModel(context: Context): Boolean = runCatching {
         val target = File(dataDir(context), "tessdata/$MODEL")
-        val size = context.assets.openFd("tessdata/$MODEL").use { it.length }
-        if (!target.exists() || target.length() != size) {
+        // Nicht openFd: die Datei ist im APK komprimiert, openFd wirft dann (Ursache von „Texterkennung nicht möglich“ bis 1.43.1).
+        if (!target.exists() || target.length() == 0L) {
             target.parentFile!!.mkdirs()
-            context.assets.open("tessdata/$MODEL").use { input -> target.outputStream().use { input.copyTo(it) } }
+            val part = File(target.path + ".part")
+            context.assets.open("tessdata/$MODEL").use { input -> part.outputStream().use { input.copyTo(it) } }
+            if (!part.renameTo(target)) return@runCatching false
         }
         true
     }.getOrDefault(false)

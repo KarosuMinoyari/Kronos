@@ -155,7 +155,7 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
     // Die Sperrbildschirm-Karte kann inzwischen gekocht haben: beim Zurückkehren neu laden.
     LaunchedEffect(active) { if (active) reload() }
     // Kassenbon-Foto vom Kamera-Knopf im Vorrat: Posten als Karteikarten zum Bestätigen.
-    val billScanner = rememberTextScanner(true, "Keine Posten erkannt. Bon flach, gerade und gut beleuchtet?", { parseReceiptOcr(it).takeIf { l -> l.isNotEmpty() } }) { lines ->
+    val billScanner = rememberTextScanner(true, "Keine Posten erkannt. Bon flach, gerade und gut beleuchtet?", { parseReceiptOcr(it).takeIf { l -> l.isNotEmpty() } }, requirePermission = true) { lines ->
         receipt.review = ReceiptReview(lines)
         receipt.open = true
         showBon = true
