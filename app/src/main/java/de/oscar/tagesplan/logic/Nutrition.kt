@@ -90,14 +90,14 @@ fun mealShares(values: Map<Nutrient, Double>, daily: Map<Nutrient, Double>): Map
     Nutrient.entries.associateWith { n -> (values[n] ?: 0.0) / ((daily[n] ?: n.dailyDefault) * NUTRITION_MEAL_SHARE) }
 
 /** Gekochte Mahlzeiten der letzten [NUTRITION_DAYS] Tage (heute mitgezählt). */
-fun recentMeals(meals: List<CookedMeal>, today: LocalDate): List<CookedMeal> =
-    meals.filter { !it.day.isAfter(today) && it.day.isAfter(today.minusDays(NUTRITION_DAYS.toLong())) }
+fun recentMeals(meals: List<CookedMeal>, today: LocalDate, days: Int = NUTRITION_DAYS): List<CookedMeal> =
+    meals.filter { !it.day.isAfter(today) && it.day.isAfter(today.minusDays(days.toLong())) }
 
 /** Wochen-Anteile je Nährstoff: Summe der Mahlzeiten / (Tagesrichtwert × Tage × Anteil einer Mahlzeit). */
-fun weekShares(meals: List<CookedMeal>, today: LocalDate, table: List<Food>, daily: Map<Nutrient, Double>): Map<Nutrient, Double> {
+fun weekShares(meals: List<CookedMeal>, today: LocalDate, table: List<Food>, daily: Map<Nutrient, Double>, days: Int = NUTRITION_DAYS): Map<Nutrient, Double> {
     val total = Nutrient.entries.associateWith { 0.0 }.toMutableMap()
-    recentMeals(meals, today).forEach { m -> nutrientsOf(m.used, table).forEach { (n, v) -> total[n] = total.getValue(n) + v } }
-    return Nutrient.entries.associateWith { n -> total.getValue(n) / ((daily[n] ?: n.dailyDefault) * NUTRITION_DAYS * NUTRITION_MEAL_SHARE) }
+    recentMeals(meals, today, days).forEach { m -> nutrientsOf(m.used, table).forEach { (n, v) -> total[n] = total.getValue(n) + v } }
+    return Nutrient.entries.associateWith { n -> total.getValue(n) / ((daily[n] ?: n.dailyDefault) * days * NUTRITION_MEAL_SHARE) }
 }
 
 /** Die knappsten Nährstoffe (unter [NUTRIENT_LOW_SHARE]), knappster zuerst. */

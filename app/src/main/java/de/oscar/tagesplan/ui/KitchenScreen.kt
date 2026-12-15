@@ -75,17 +75,11 @@ import de.oscar.tagesplan.logic.setStock
 import de.oscar.tagesplan.logic.ingredientFrom
 import de.oscar.tagesplan.R
 import de.oscar.tagesplan.logic.CookedMeal
-import de.oscar.tagesplan.logic.Food
 import de.oscar.tagesplan.logic.NUTRIENT_LOW_SHARE
-import de.oscar.tagesplan.logic.NUTRITION_DAYS
 import de.oscar.tagesplan.logic.Nutrient
-import de.oscar.tagesplan.logic.lowNutrients
 import de.oscar.tagesplan.logic.mealShares
 import de.oscar.tagesplan.logic.nutrientsOf
 import de.oscar.tagesplan.logic.parseNutritionTable
-import de.oscar.tagesplan.logic.recentMeals
-import de.oscar.tagesplan.logic.suggestFoods
-import de.oscar.tagesplan.logic.weekShares
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.semantics.contentDescription
@@ -106,7 +100,7 @@ import java.time.LocalDate
  * [onChange] nach jeder Änderung, damit Heute und Kalender den Koch-Hinweis neu zeigen.
  */
 @Composable
-fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.() -> Unit) {
+fun KitchenScreen(today: LocalDate, motion: Boolean, onChange: () -> Unit, todos: LazyListScope.() -> Unit) {
     val context = LocalContext.current
     val store = remember { KitchenStore(context) }
     val view = remember { ViewStore(context) }
@@ -199,12 +193,9 @@ fun KitchenScreen(today: LocalDate, onChange: () -> Unit, todos: LazyListScope.(
                             Text("Kassenbon eintragen und Essenskosten: Optionen → Küche.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(top = 14.dp))
                         }
                     if (nutritionOn) item {
-                        val recent = recentMeals(meals, today)
-                        val shares = remember(meals, today) { weekShares(meals, today, table, refs) }
                         val preferred = pantry.map { it.name } + dishes.flatMap { d -> d.ingredients.map { it.name } }
-                        val suggestions = lowNutrients(shares).map { it to suggestFoods(it, table, preferred) }.takeIf { recent.isNotEmpty() }.orEmpty()
-                        Header("Nährwerte", "letzte $NUTRITION_DAYS Tage")
-                        NutritionWeek(recent, shares, suggestions, shopping.map { it.name.lowercase() }.toSet()) { f ->
+                        Header("Nährwerte", "Netzdiagramm")
+                        NutritionOverview(meals, today, table, refs, preferred, shopping.map { it.name.lowercase() }.toSet(), motion) { f ->
                             extra = extra + Ingredient(f.name)
                             store.extraShopping = extra
                             onChange()
@@ -637,42 +628,6 @@ private fun NutrientStrip(shares: Map<Nutrient, Double>) {
                     Box(Modifier.fillMaxWidth().fillMaxHeight(share.coerceIn(0.0, 1.0).toFloat()).background(if (share >= NUTRIENT_LOW_SHARE) BlockColors.Green else Ink.Secondary))
                 }
                 Text(n.short, style = Type.RowHint.copy(fontSize = 9.sp), color = Ink.Tertiary, maxLines = 1)
-            }
-        }
-    }
-}
-
-/**
- * Wochenübersicht: Anteil am Richtwert je Nährstoff aus den gekochten Mahlzeiten der letzten [NUTRITION_DAYS] Tage,
- * knappe rot; für die knappsten Vorschläge aus der Tabelle (Vorrat und Rezepte zuerst), Tipp legt sie auf die Einkaufsliste.
- */
-@Composable
-private fun NutritionWeek(meals: List<CookedMeal>, shares: Map<Nutrient, Double>, suggestions: List<Pair<Nutrient, List<Food>>>, onList: Set<String>, onAdd: (Food) -> Unit) {
-    Text("Grobe Richtwerte aus einer eigenen Tabelle, keine Ernährungsberatung. Zählt nur, was als gekocht eingetragen ist; Zutaten ohne Tabelleneintrag oder Menge fehlen.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
-    if (meals.isEmpty()) {
-        Text("In den letzten $NUTRITION_DAYS Tagen nichts als gekocht eingetragen. „GEKOCHT“ am Rezept.", style = Type.RowHint, color = Ink.Tertiary)
-        return
-    }
-    Text("${meals.size} ${if (meals.size == 1) "Mahlzeit" else "Mahlzeiten"} · Richtwert: ein Drittel des Tagesbedarfs je Tag", style = Type.RowHint, color = Ink.Secondary)
-    Spacer(Modifier.height(6.dp))
-    Nutrient.entries.forEach { n ->
-        val share = shares[n] ?: 0.0
-        val low = share < NUTRIENT_LOW_SHARE
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(n.title, style = Type.RowHint, color = if (low) BlockColors.Red else Ink.Secondary, modifier = Modifier.weight(1f))
-            Box(Modifier.width(96.dp).height(4.dp).background(Ink.Track)) {
-                Box(Modifier.fillMaxWidth(share.coerceIn(0.0, 1.0).toFloat()).height(4.dp).background(if (low) BlockColors.Red else BlockColors.Green))
-            }
-            Text("${(share * 100).roundToInt()} %", style = Type.Clock, color = Ink.Secondary, modifier = Modifier.width(64.dp).padding(start = 12.dp))
-        }
-    }
-    suggestions.forEach { (n, foods) ->
-        Spacer(Modifier.height(10.dp))
-        Text("Wenig ${n.title}, zum Beispiel:", style = Type.RowHint, color = Ink.Secondary)
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            foods.forEach { f ->
-                if (f.name.lowercase() in onList) Text("${f.name} ✓", style = Type.RowHint, color = BlockColors.Green, modifier = Modifier.padding(vertical = 12.dp))
-                else TextAction("+ ${f.name}", BlockColors.Green) { onAdd(f) }
             }
         }
     }

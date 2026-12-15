@@ -295,7 +295,7 @@ fun KronosApp(
                             ratings = ratingHistory,
                             today = now.toLocalDate(),
                         )
-                        Tab.Kueche -> KitchenScreen(now.toLocalDate(), onChange = { kitchenVersion++ }) {
+                        Tab.Kueche -> KitchenScreen(now.toLocalDate(), motion = active && shop.motion, onChange = { kitchenVersion++ }) {
                             todoSection(
                                 ui = todoUi,
                                 todos = todos,
