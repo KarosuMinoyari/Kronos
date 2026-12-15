@@ -1,5 +1,9 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.logic.Facts
+import de.oscar.tagesplan.logic.Nutrient
+import de.oscar.tagesplan.logic.newDishId
+import de.oscar.tagesplan.logic.Dish
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -130,10 +134,23 @@ fun MealSheet(ui: MealUi) {
     val context = LocalContext.current
     val store = remember { MealStore(context) }
     val kitchen = remember { KitchenStore(context) }
-    val dishes = remember(meal) { kitchen.dishes }
+    var dishes by remember(meal) { mutableStateOf(kitchen.dishes) }
+    var creating by remember(meal) { mutableStateOf(false) }
     var price by remember(meal) { mutableStateOf("") }
-    var kcal by remember(meal) { mutableStateOf("") }
-    var typingKcal by remember(meal) { mutableStateOf(false) }
+    // Auswärts: Preis, Kalorien und was sonst auf dem Schild steht; ein Zahlenblock schreibt in das gewählte Feld.
+    var typed by remember(meal) { mutableStateOf(mapOf<AwayField, String>()) }
+    var target by remember(meal) { mutableStateOf(AwayField.Kcal) }
+    var extras by remember(meal) { mutableStateOf(mapOf<Nutrient, Double>()) }
+    var read by remember(meal) { mutableStateOf(setOf<AwayField>()) }
+    val scanner = rememberScanner { r ->
+        val got = mapOf(
+            AwayField.Kcal to r.kcal?.let { Math.round(it).toDouble() }, AwayField.Protein to r.nutrients[Nutrient.Protein], AwayField.Fat to r.fat,
+            AwayField.Carbs to r.carbs, AwayField.Fiber to r.nutrients[Nutrient.Fiber],
+        ).filterValues { it != null }
+        typed = typed + got.mapValues { formatAmount(it.value!!) }
+        read = got.keys
+        extras = r.nutrients - Nutrient.Protein - Nutrient.Fiber
+    }
     var dish by remember(meal) { mutableStateOf(if (meal == Meal.Dinner) dinnerOn(kitchen.dinner, dishes, LocalDate.now()) else null) }
     var amounts by remember(meal, dish?.id) { mutableStateOf(dish?.ingredients.orEmpty()) }
     val close = { ui.open = null }
@@ -150,45 +167,43 @@ fun MealSheet(ui: MealUi) {
         Label(if (ui.away) "Auswärts essen" else "Selber kochen", color = BlockColors.Yellow)
         Spacer(Modifier.height(18.dp))
         if (ui.away) {
-            // Zwei Felder, eine Tastatur: das angetippte Feld wird beschrieben.
-            Row(Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f).clickable { typingKcal = false }) {
-                    Label("Preis (optional)", color = if (typingKcal) Ink.Tertiary else BlockColors.Yellow)
-                    Text(if (price.isEmpty()) "–,–– €" else "$price €", style = Type.NextTitle, color = if (price.isEmpty()) Ink.Tertiary else Ink.Primary)
-                }
-                Column(Modifier.weight(1f).clickable { typingKcal = true }) {
-                    Label("Kalorien (optional)", color = if (typingKcal) BlockColors.Yellow else Ink.Tertiary)
-                    Text(if (kcal.isEmpty()) "– kcal" else "$kcal kcal", style = Type.NextTitle, color = if (kcal.isEmpty()) Ink.Tertiary else Ink.Primary)
+            AwayField.entries.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { f ->
+                        val value = typed[f].orEmpty()
+                        Column(
+                            Modifier.weight(1f).border(1.dp, if (f == target) BlockColors.Yellow else Ink.Hairline, RoundedCornerShape(4.dp))
+                                .clickable { target = f }.padding(10.dp),
+                        ) {
+                            Label(f.label, color = if (f == target) BlockColors.Yellow else Ink.Tertiary)
+                            Text(if (value.isEmpty()) "–" else value + " " + f.unit, style = Type.Clock, color = if (value.isEmpty()) Ink.Tertiary else Ink.Primary, maxLines = 1)
+                            if (f in read) Text("gelesen", style = Type.RowHint, color = BlockColors.Green)
+                        }
+                    }
                 }
             }
+            ScanActions(scanner, "Nährwert-Schild")
+            Text("Nicht Gelesenes oder Fehlendes schätzt die App nach den Kalorien. Alles lässt sich vor dem Abhaken korrigieren.", style = Type.RowHint, color = Ink.Tertiary)
             Spacer(Modifier.height(10.dp))
             listOf("123", "456", "789", ",0⌫").forEach { line ->
                 Row(Modifier.fillMaxWidth()) {
                     line.forEach { key ->
                         Box(
-                            Modifier.weight(1f).height(54.dp).clickable {
-                                if (typingKcal) {
-                                    kcal = if (key == '⌫') kcal.dropLast(1) else if (key.isDigit() && kcal.length < 4) kcal + key else kcal
-                                } else {
-                                    price = when (key) {
-                                        '⌫' -> price.dropLast(1)
-                                        ',' -> if (price.isEmpty() || ',' in price) price else "$price,"
-                                        else -> (price + key).takeIf { parseCents(it) != null } ?: price
-                                    }
-                                }
-                            },
+                            Modifier.weight(1f).height(54.dp).clickable { typed = typed + (target to target.type(typed[target].orEmpty(), key)); read = read - target },
                             contentAlignment = Alignment.Center,
                         ) { Text(key.toString(), style = Type.Countdown.copy(fontSize = Type.NextTitle.fontSize), color = Ink.Primary) }
                     }
                 }
             }
         } else if (dishes.isEmpty()) {
-            Text("Noch keine Rezepte. Im Küche-Tab unter Rezepte anlegen, dann werden Vorrat und Preis mitgerechnet.", style = Type.RowHint, color = Ink.Tertiary)
+            Text("Noch keine Rezepte. Lege unten eins an, dann werden Vorrat und Preis mitgerechnet.", style = Type.RowHint, color = Ink.Tertiary)
+            NewRecipe(creating, dishes, { creating = it }) { d -> kitchen.dishes = dishes + d; dishes = dishes + d; dish = d }
         } else {
             Label("Rezept")
             dishes.forEach { d ->
                 Choice(d.name, d.id == dish?.id, Modifier.fillMaxWidth().padding(top = 8.dp)) { dish = if (d.id == dish?.id) null else d }
             }
+            NewRecipe(creating, dishes, { creating = it }) { d -> kitchen.dishes = dishes + d; dishes = dishes + d; dish = d }
             amounts.forEachIndexed { i, ing ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(ing.name, style = Type.RowTitle, color = Ink.Primary, modifier = Modifier.weight(1f))
@@ -214,7 +229,10 @@ fun MealSheet(ui: MealUi) {
         Spacer(Modifier.height(20.dp))
         Box(
             Modifier.fillMaxWidth().height(56.dp).background(BlockColors.Yellow, RoundedCornerShape(4.dp)).clickable {
-                store.record(meal, ui.away, if (ui.away) parseCents(price) else null, dish.takeIf { !ui.away }, amounts, kcal.toIntOrNull())
+                store.record(
+                    meal, ui.away, if (ui.away) parseCents(typed[AwayField.Price].orEmpty()) else null, dish.takeIf { !ui.away }, amounts,
+                    awayFacts(typed, extras).takeIf { ui.away },
+                )
                 close()
                 ui.changed()
             },
@@ -230,4 +248,39 @@ private fun Choice(text: String, selected: Boolean, modifier: Modifier, onClick:
             .clickable(onClick = onClick).semantics { contentDescription = text + if (selected) " gewählt" else "" }.padding(12.dp),
         contentAlignment = Alignment.Center,
     ) { Label(text, color = if (selected) BlockColors.Yellow else Ink.Secondary) }
+}
+
+/** Felder der Auswärts-Eingabe; [type] fügt eine Taste an (Preis in Cent-Schreibweise, Kalorien ganzzahlig). */
+private enum class AwayField(val label: String, val unit: String) {
+    Price("Preis", "€"), Kcal("Kalorien", "kcal"), Protein("Eiweiß", "g"), Fat("Fett", "g"), Carbs("Kohlenhydrate", "g"), Fiber("Ballaststoffe", "g");
+
+    fun type(current: String, key: Char): String = when {
+        key == '⌫' -> current.dropLast(1)
+        key == ',' -> if (this == Kcal || current.isEmpty() || ',' in current) current else "$current,"
+        this == Price -> (current + key).takeIf { parseCents(it) != null } ?: current
+        this == Kcal -> if (current.length < 4) current + key else current
+        else -> if (current.length < 6) current + key else current
+    }
+}
+
+private fun awayFacts(typed: Map<AwayField, String>, extras: Map<Nutrient, Double>): Facts? {
+    fun n(f: AwayField) = typed[f]?.replace(',', '.')?.toDoubleOrNull()
+    val protein = n(AwayField.Protein)?.let { Nutrient.Protein to it }
+    val fiber = n(AwayField.Fiber)?.let { Nutrient.Fiber to it }
+    return Facts(n(AwayField.Kcal), n(AwayField.Fat), n(AwayField.Carbs), extras + listOfNotNull(protein, fiber)).takeIf { !it.isEmpty }
+}
+
+/** Schnell ein Rezept anlegen: Name, Kochzeit und Zutaten wie im Küche-Tab. */
+@Composable
+private fun NewRecipe(open: Boolean, dishes: List<Dish>, setOpen: (Boolean) -> Unit, onCreated: (Dish) -> Unit) {
+    if (!open) {
+        TextAction("+ Neues Rezept", BlockColors.Green) { setOpen(true) }
+        return
+    }
+    DishEditor(
+        Dish(newDishId(dishes), "", emptyList(), 20),
+        onSave = { onCreated(it); setOpen(false) },
+        onDelete = { setOpen(false) },
+        onCancel = { setOpen(false) },
+    )
 }

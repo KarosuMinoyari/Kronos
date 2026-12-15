@@ -1,5 +1,8 @@
 package de.oscar.tagesplan.data
 
+import de.oscar.tagesplan.logic.Facts
+import de.oscar.tagesplan.logic.decodeFacts
+import de.oscar.tagesplan.logic.encodeFacts
 import de.oscar.tagesplan.R
 import de.oscar.tagesplan.logic.DEFAULT_KCAL_GOAL
 import de.oscar.tagesplan.logic.DEFAULT_AVERAGE_DAYS
@@ -86,6 +89,11 @@ class KitchenStore(context: Context) {
     fun addCooked(meal: CookedMeal) {
         cookedMeals = cookedMeals.filter { it.day.isAfter(meal.day.minusDays(COOKED_KEEP_DAYS)) } + meal
     }
+
+    /** Eigene Nährwerte je Zutat (je 100 g), Schlüssel [factsKey]. */
+    var facts: Map<String, Facts>
+        get() = prefs.getString("facts", null)?.let(::decodeFacts).orEmpty()
+        set(v) = prefs.edit().putString("facts", encodeFacts(v)).apply()
 
     var kcalGoal: Int
         get() = prefs.getInt("kcalGoal", DEFAULT_KCAL_GOAL)

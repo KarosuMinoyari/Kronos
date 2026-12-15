@@ -24,6 +24,8 @@ android {
         targetSdk = 35
         versionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
         versionName = appVersion
+        // Texterkennung bringt je Architektur eigene Bibliotheken mit: nur Handys (64 und 32 Bit), keine Emulatoren.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     // Fester Debug-Schlüssel im Repo (kein Geheimnis): jede APK, lokal oder aus GitHub Actions,
@@ -63,6 +65,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.tesseract4android)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

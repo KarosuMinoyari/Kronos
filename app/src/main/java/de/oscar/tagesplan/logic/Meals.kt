@@ -123,6 +123,7 @@ data class MealRecord(
     val dish: String? = null,
     val used: List<Ingredient> = emptyList(),
     val kcal: Int? = null,
+    val facts: Facts? = null,
 )
 
 /** Was [cook] wirklich abgezogen hat (Vorrat vorher minus nachher). */

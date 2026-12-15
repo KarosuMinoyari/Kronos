@@ -1,5 +1,8 @@
 package de.oscar.tagesplan.data
 
+import de.oscar.tagesplan.logic.Facts
+import de.oscar.tagesplan.logic.decodeFact
+import de.oscar.tagesplan.logic.encodeFact
 import de.oscar.tagesplan.logic.kcalOf
 import android.content.Context
 import de.oscar.tagesplan.alarm.Alarm
@@ -45,6 +48,7 @@ class MealStore(private val context: Context) {
                     if (o.has("dish")) o.getString("dish") else null,
                     decodePantry(o.optString("used")).orEmpty(),
                     if (o.has("kcal")) o.getInt("kcal") else null,
+                    o.optString("facts").takeIf { it.isNotEmpty() }?.let(::decodeFact),
                 )
             }
         }.getOrDefault(emptyList())
@@ -53,7 +57,7 @@ class MealStore(private val context: Context) {
             v.forEach { r ->
                 a.put(
                     JSONObject().put("day", r.day.toString()).put("meal", r.meal.name).put("away", r.away).put("cents", r.cents)
-                        .put("unknown", r.unknown).put("dish", r.dish).put("used", encodePantry(r.used)).put("kcal", r.kcal),
+                        .put("unknown", r.unknown).put("dish", r.dish).put("used", encodePantry(r.used)).put("kcal", r.kcal).put("facts", r.facts?.let(::encodeFact)),
                 )
             }
             prefs.edit().putString("records", a.toString()).apply()
@@ -82,12 +86,12 @@ class MealStore(private val context: Context) {
      * Mahlzeit abhaken. Auswärts: [cents] (null = ohne Preis). Selbst gekocht: [amounts] des Rezepts [dish] werden vom
      * Vorrat abgezogen und aus den Zutatenpreisen berechnet. Frühstück beendet den Morgenwecker für den Tag.
      */
-    fun record(meal: Meal, away: Boolean, cents: Int?, dish: Dish? = null, amounts: List<Ingredient> = emptyList(), awayKcal: Int? = null) {
+    fun record(meal: Meal, away: Boolean, cents: Int?, dish: Dish? = null, amounts: List<Ingredient> = emptyList(), awayFacts: Facts? = null) {
         val today = LocalDate.now()
         if (done(meal, today)) return // z. B. Doppeltipp
         val quests = QuestStore(context)
         quests.save(completeTodo(quests.load(), todo(meal), today))
-        var record = MealRecord(today, meal, away, cents, kcal = awayKcal.takeIf { away })
+        var record = MealRecord(today, meal, away, cents, kcal = awayFacts?.kcal?.let { Math.round(it).toInt() }.takeIf { away }, facts = awayFacts.takeIf { away })
         if (!away && dish != null) {
             val kitchen = KitchenStore(context)
             val before = kitchen.pantry
@@ -97,7 +101,7 @@ class MealStore(private val context: Context) {
             kitchen.addCooked(CookedMeal(today, dish.name, amounts))
             kitchen.lastCooked = dish.name to today
             val cost = mealCost(amounts, prices)
-            record = record.copy(cents = cost.cents, unknown = cost.unknown.size, dish = dish.name, used = deducted(before, after), kcal = kcalOf(amounts, loadNutritionTable(context)))
+            record = record.copy(cents = cost.cents, unknown = cost.unknown.size, dish = dish.name, used = deducted(before, after), kcal = kcalOf(amounts, loadNutritionTable(context), kitchen.facts))
         }
         records = records.filterNot { it.day == today && it.meal == meal } + record
         if (meal == Meal.Breakfast) stopMorningAlarm()

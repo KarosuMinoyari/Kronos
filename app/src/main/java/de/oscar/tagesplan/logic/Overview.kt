@@ -58,8 +58,15 @@ fun mealAverage(records: List<MealRecord>, meal: Meal, today: LocalDate, days: I
 fun weekStart(day: LocalDate): LocalDate = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
 /** Anteile am Wochenziel für die Kalenderwoche (Montag bis Sonntag) von [day]; am Montag beginnt sie bei null. */
-fun calendarWeekShares(meals: List<CookedMeal>, day: LocalDate, table: List<Food>, daily: Map<Nutrient, Double>): Map<Nutrient, Double> =
-    weekShares(meals, weekStart(day).plusDays(6), table, daily)
+fun calendarWeekShares(
+    meals: List<CookedMeal>,
+    day: LocalDate,
+    table: List<Food>,
+    daily: Map<Nutrient, Double>,
+    facts: Map<String, Facts> = emptyMap(),
+    away: List<MealRecord> = emptyList(),
+    kcalGoal: Int = DEFAULT_KCAL_GOAL,
+): Map<Nutrient, Double> = weekShares(meals, weekStart(day).plusDays(6), table, daily, facts, away, kcalGoal)
 
 /** Preisvergleich einer Mahlzeitenart: auswärts gegen zuhause (Cent). */
 data class MealCompare(val meal: Meal, val away: Int?, val home: Int?)
@@ -108,8 +115,8 @@ fun nextRecap(now: LocalDateTime, time: LocalTime): LocalDateTime {
 }
 
 /** Ältere gekochte Einträge ohne Kalorien aus den abgezogenen Mengen ergänzen. */
-fun fillKcal(records: List<MealRecord>, table: List<Food>): List<MealRecord> =
-    records.map { if (it.kcal == null && !it.away && it.used.isNotEmpty()) it.copy(kcal = kcalOf(it.used, table)) else it }
+fun fillKcal(records: List<MealRecord>, table: List<Food>, facts: Map<String, Facts> = emptyMap()): List<MealRecord> =
+    records.map { if (it.kcal == null && !it.away && it.used.isNotEmpty()) it.copy(kcal = kcalOf(it.used, table, facts)) else it }
 
 /** Preisfelder rechnen bei Gramm und Milliliter je 100, sonst je Einheit. */
 fun priceAmount(unit: String): Double = if (unit.trim().lowercase() in setOf("g", "ml")) 100.0 else 1.0

@@ -1,5 +1,7 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.logic.Facts
+import de.oscar.tagesplan.logic.MealRecord
 import de.oscar.tagesplan.logic.calendarWeekShares
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -70,10 +72,13 @@ internal fun NutritionOverview(
     preferred: List<String>,
     onList: Set<String>,
     motion: Boolean,
+    facts: Map<String, Facts>,
+    records: List<MealRecord>,
+    kcalGoal: Int,
     onAdd: (Food) -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf<Nutrient?>(null) }
-    val shares = remember(meals, day, table, refs) { calendarWeekShares(meals, day, table, refs) }
+    val shares = remember(meals, day, table, refs, facts, records, kcalGoal) { calendarWeekShares(meals, day, table, refs, facts, records, kcalGoal) }
     Column {
         if (Nutrient.entries.size < RADAR_MIN_AXES) NutrientBars(shares) else Radar(shares, motion, selected) { selected = if (selected == it) null else it }
         selected?.let { pick ->

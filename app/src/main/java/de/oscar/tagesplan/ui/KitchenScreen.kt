@@ -1,5 +1,8 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.logic.Facts
+import de.oscar.tagesplan.logic.estimatedNames
+import de.oscar.tagesplan.logic.factsKey
 import de.oscar.tagesplan.logic.Food
 import de.oscar.tagesplan.logic.Meal
 import de.oscar.tagesplan.logic.MealRecord
@@ -102,11 +105,13 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
     var pantry by remember { mutableStateOf(store.pantry) }
     var dishes by remember { mutableStateOf(store.dishes) }
     var meals by remember { mutableStateOf(store.cookedMeals) }
-    var records by remember { mutableStateOf(fillKcal(mealStore.records, table)) }
+    var facts by remember { mutableStateOf(store.facts) }
+    var records by remember { mutableStateOf(fillKcal(mealStore.records, table, facts)) }
     var prices by remember { mutableStateOf(mealStore.prices) }
     var extra by remember { mutableStateOf(store.extraShopping) }
     var dishSort by remember { mutableStateOf(view.dishSort) }
     var edited by remember { mutableStateOf<Dish?>(null) }
+    var openDishes by rememberSaveable { mutableStateOf(setOf<String>()) }
     var openPantry by rememberSaveable { mutableStateOf<String?>(null) }
     var priced by remember { mutableStateOf<Ingredient?>(null) }
     var showShopping by rememberSaveable { mutableStateOf(false) }
@@ -120,7 +125,8 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
         if (active) {
             pantry = store.pantry
             meals = store.cookedMeals
-            records = fillKcal(mealStore.records, table)
+            facts = store.facts
+            records = fillKcal(mealStore.records, table, facts)
             extra = store.extraShopping
         }
     }
@@ -147,6 +153,11 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
     val bought = { item: Ingredient ->
         setPantry(addToPantry(pantry, listOf(item)))
         setExtra(extra.filter { it.name.lowercase() != item.name.lowercase() })
+    }
+    val setFacts = { oldName: String, newName: String, f: Facts? ->
+        val rest = facts - factsKey(oldName)
+        facts = if (f != null) rest + (factsKey(newName) to f) else rest
+        store.facts = facts
     }
     val setPrice = { item: Ingredient, cents: Int -> mealStore.setPrice(item, cents); prices = mealStore.prices }
 
@@ -189,7 +200,7 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
                             KcalBar(records.filter { it.day == today }, store.kcalGoal)
                             if (nutritionOn) {
                                 Header("Nährwerte", "diese Woche")
-                                NutritionOverview(meals, today, table, refs, preferred, onList, motion, addFood)
+                                NutritionOverview(meals, today, table, refs, preferred, onList, motion, facts, records, store.kcalGoal, addFood)
                             }
                             Spacer(Modifier.height(32.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -228,15 +239,18 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
                                         onCancel = { edited = null },
                                     )
                                 } else {
-                                    val cost = mealCost(dish.ingredients, prices)
                                     CheckRow(
                                         dish.name,
-                                        hint = dish.ingredients.joinToString(", ", transform = ::formatIngredient) + "\n" +
-                                            (kcalOf(dish.ingredients, table)?.let { "≈ $it kcal" } ?: "– kcal") + " · " +
-                                            (cost.cents?.let(::formatEuro) ?: "– €") + " je Portion" +
-                                            if (cost.cents != null && cost.unknown.isNotEmpty()) " · Preis unvollständig" else "",
+                                        hint = "${dish.cookMinutes} Min",
                                         checked = null,
-                                        onCheck = { edited = dish },
+                                        action = "BEARBEITEN" to { edited = dish },
+                                        below = if (dish.id in openDishes) ({
+                                            Column(Modifier.padding(bottom = 12.dp)) {
+                                                dish.ingredients.forEach { Text(formatIngredient(it), style = Type.RowHint, color = Ink.Secondary) }
+                                                if (dish.ingredients.isEmpty()) Text("Keine Zutaten.", style = Type.RowHint, color = Ink.Tertiary)
+                                            }
+                                        }) else null,
+                                        onCheck = { openDishes = if (dish.id in openDishes) openDishes - dish.id else openDishes + dish.id },
                                     )
                                 }
                             }
@@ -250,8 +264,11 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
                                         Ingredient(""),
                                         others = pantry.map { it.name.lowercase() },
                                         prices = prices,
-                                        onSave = { item, cents ->
+                                        facts = null,
+                                        table = table,
+                                        onSave = { item, cents, own ->
                                             setPantry(pantry + item)
+                                            setFacts(item.name, item.name, own)
                                             cents?.let { setPrice(item.copy(amount = priceAmount(item.unit)), it) }
                                             openPantry = null
                                         },
@@ -275,8 +292,11 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
                                         item,
                                         others = pantry.filter { it.name != item.name }.map { it.name.lowercase() },
                                         prices = prices,
-                                        onSave = { changed, cents ->
+                                        facts = facts[factsKey(item.name)],
+                                        table = table,
+                                        onSave = { changed, cents, own ->
                                             setPantry(replaceInPantry(pantry, item.name, changed))
+                                            setFacts(item.name, changed.name, own)
                                             cents?.let { setPrice(changed.copy(amount = priceAmount(changed.unit)), it) }
                                             openPantry = null
                                         },
@@ -357,7 +377,7 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
     if (showRecap) FullScreen("Wochen-Recap", { showRecap = false }) {
         item {
             RecapContent(records, today, store.averageDays) { monday ->
-                if (nutritionOn) NutritionOverview(meals, monday, table, refs, preferred, onList, motion, addFood)
+                if (nutritionOn) NutritionOverview(meals, monday, table, refs, preferred, onList, motion, facts, records, store.kcalGoal, addFood)
             }
         }
     }
@@ -414,13 +434,25 @@ private fun PantryRow(item: Ingredient, onStep: (Int) -> Unit, onOpen: () -> Uni
     }
 }
 
+private fun decimal(s: String) = s.filter { it.isDigit() || it == ',' || it == '.' }.take(7)
+
+/** Aus den Feldern (je 100 g oder je Portion) die Nährwerte je 100 g; null, wenn die Portion fehlt. */
+private fun currentFacts(kcal: String, fat: String, carbs: String, protein: String, fiber: String, extras: Map<Nutrient, Double>, perPortion: Boolean, portion: String): Facts? {
+    fun n(t: String) = t.replace(',', '.').toDoubleOrNull()
+    val raw = Facts(n(kcal), n(fat), n(carbs), extras + listOfNotNull(n(protein)?.let { Nutrient.Protein to it }, n(fiber)?.let { Nutrient.Fiber to it }))
+    if (!perPortion) return raw
+    return n(portion)?.takeIf { it > 0 }?.let(raw::per100)
+}
+
 /** Zutat anlegen oder bearbeiten: Name, Menge, Einheit, Kategorie, Mindestmenge, Preis pro Einheit. */
 @Composable
 private fun PantryEditor(
     item: Ingredient,
     others: List<String>,
     prices: Map<String, Double>,
-    onSave: (Ingredient, Int?) -> Unit,
+    facts: Facts?,
+    table: List<Food>,
+    onSave: (Ingredient, Int?, Facts?) -> Unit,
     onStock: (Stock?) -> Unit,
     onRemove: () -> Unit,
     onClose: () -> Unit,
@@ -436,6 +468,28 @@ private fun PantryEditor(
     var minimum by remember(item) { mutableStateOf(item.minimum?.let(::formatAmount).orEmpty()) }
     var price by remember(item) { mutableStateOf(before) }
     var error by remember(item) { mutableStateOf<String?>(null) }
+    var perPortion by remember(item) { mutableStateOf(false) }
+    var portionGrams by remember(item) { mutableStateOf("") }
+    var kcalText by remember(item) { mutableStateOf(facts?.kcal?.let(::formatAmount).orEmpty()) }
+    var proteinText by remember(item) { mutableStateOf(facts?.nutrients?.get(Nutrient.Protein)?.let(::formatAmount).orEmpty()) }
+    var fatText by remember(item) { mutableStateOf(facts?.fat?.let(::formatAmount).orEmpty()) }
+    var carbsText by remember(item) { mutableStateOf(facts?.carbs?.let(::formatAmount).orEmpty()) }
+    var fiberText by remember(item) { mutableStateOf(facts?.nutrients?.get(Nutrient.Fiber)?.let(::formatAmount).orEmpty()) }
+    // Weitere gelesene Werte (Vitamine, Mineralstoffe) und welche Werte vom Foto stammen.
+    var extras by remember(item) { mutableStateOf(facts?.nutrients.orEmpty() - Nutrient.Protein - Nutrient.Fiber) }
+    var read by remember(item) { mutableStateOf(setOf<String>()) }
+    val scanner = rememberScanner { r ->
+        // Gelesen wird als Vorschlag in die Felder gesetzt; bestätigt wird mit „Übernehmen“. Angaben auf der Packung gelten je 100 g.
+        perPortion = false
+        r.kcal?.let { kcalText = formatAmount(Math.round(it).toDouble()) }
+        r.fat?.let { fatText = formatAmount(it) }
+        r.carbs?.let { carbsText = formatAmount(it) }
+        r.nutrients[Nutrient.Protein]?.let { proteinText = formatAmount(it) }
+        r.nutrients[Nutrient.Fiber]?.let { fiberText = formatAmount(it) }
+        extras = extras + (r.nutrients - Nutrient.Protein - Nutrient.Fiber)
+        read = setOf("Kalorien" to r.kcal, "Fett" to r.fat, "Kohlenhydrate" to r.carbs).filter { it.second != null }.map { it.first }.toSet() +
+            r.nutrients.keys.map { it.title }
+    }
     Column(
         Modifier
             .padding(vertical = 12.dp)
@@ -458,6 +512,24 @@ private fun PantryEditor(
         )
         if (staple) Field("Mindestmenge (gleiche Einheit)", minimum, { minimum = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(8) }, KeyboardType.Decimal, mono = true)
         Field("${priceLabel(unit)} in € (optional)", price, { price = it.take(8) }, KeyboardType.Decimal, mono = true)
+        // Nährwerte: von Hand oder vom Foto der Verpackung; was leer bleibt, schätzt die App aus ihrer Tabelle.
+        Spacer(Modifier.height(10.dp))
+        Label("Nährwerte (optional)")
+        SortChips(listOf(false, true), perPortion, { if (it) "Pro Portion" else "Pro 100 g" }, title = "Angaben") { perPortion = it }
+        if (perPortion) Field("Portion in g", portionGrams, { portionGrams = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(6) }, KeyboardType.Decimal, mono = true)
+        Field("Kalorien (kcal)", kcalText, { kcalText = decimal(it); read = read - "kcal" }, KeyboardType.Decimal, mono = true)
+        Field("Eiweiß (g)", proteinText, { proteinText = decimal(it); read = read - "protein" }, KeyboardType.Decimal, mono = true)
+        Field("Fett (g)", fatText, { fatText = decimal(it) }, KeyboardType.Decimal, mono = true)
+        Field("Kohlenhydrate (g)", carbsText, { carbsText = decimal(it) }, KeyboardType.Decimal, mono = true)
+        Field("Ballaststoffe (g)", fiberText, { fiberText = decimal(it); read = read - "fiber" }, KeyboardType.Decimal, mono = true)
+        ScanActions(scanner, "Nährwerttabelle")
+        val estimated = estimatedNames(name, table, currentFacts(kcalText, fatText, carbsText, proteinText, fiberText, extras, perPortion, portionGrams))
+        Text(
+            (if (read.isNotEmpty()) "Gelesen: " + read.joinToString(", ") + ". " else "") +
+                if (estimated.isEmpty()) "Die Tabelle kennt diese Zutat nicht; ohne Angabe zählt der Wert nicht."
+                else "Geschätzt aus der Tabelle: " + estimated.take(4).joinToString(", ") + if (estimated.size > 4) " und weitere" else "",
+            style = Type.RowHint, color = Ink.Tertiary,
+        )
         error?.let { Text(it, style = Type.RowHint, color = BlockColors.Red) }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -471,6 +543,7 @@ private fun PantryEditor(
                     amount.isNotBlank() && (a == null || a < 0) -> "Menge als Zahl eingeben."
                     staple && minimum.isNotBlank() && (m == null || m < 0) -> "Mindestmenge als Zahl eingeben."
                     price.isNotBlank() && cents == null -> "Preis z. B. als 1,29 eingeben."
+                    perPortion && (portionGrams.replace(',', '.').toDoubleOrNull() ?: 0.0) <= 0 && listOf(kcalText, proteinText, fatText, carbsText, fiberText).any { it.isNotBlank() } -> "Portion in g eingeben."
                     else -> null
                 }
                 if (error == null) {
@@ -481,7 +554,8 @@ private fun PantryEditor(
                         staple = staple, minimum = if (staple) m else null, category = category.trim(),
                     )
                     // Preis nur speichern, wenn er neu ist oder die Zutat umbenannt wurde.
-                    onSave(changed, cents.takeIf { price != before || changed.name != item.name })
+                    val own = currentFacts(kcalText, fatText, carbsText, proteinText, fiberText, extras, perPortion, portionGrams)?.takeIf { !it.isEmpty }
+                    onSave(changed, cents.takeIf { price != before || changed.name != item.name }, own)
                 }
             }
             Spacer(Modifier.width(24.dp))
@@ -543,7 +617,7 @@ private fun CheckRow(
 
 /** Rezept bearbeiten: Name, Kochzeit, Zutaten mit Richtwert-Mengen (je ein Feld für Zutat und Menge). */
 @Composable
-private fun DishEditor(initial: Dish, onSave: (Dish) -> Unit, onDelete: () -> Unit, onCancel: () -> Unit) {
+internal fun DishEditor(initial: Dish, onSave: (Dish) -> Unit, onDelete: () -> Unit, onCancel: () -> Unit) {
     var name by remember { mutableStateOf(initial.name) }
     var minutes by remember { mutableStateOf(initial.cookMinutes.toString()) }
     // Je Zutat ein Paar (Name, Menge mit Einheit); leere Zeilen zählen nicht.
