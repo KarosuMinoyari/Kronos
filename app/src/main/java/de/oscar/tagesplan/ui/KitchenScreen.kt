@@ -65,6 +65,7 @@ import de.oscar.tagesplan.logic.newlyLow
 import de.oscar.tagesplan.logic.replaceInPantry
 import de.oscar.tagesplan.logic.restockList
 import de.oscar.tagesplan.logic.setStock
+import de.oscar.tagesplan.logic.ingredientFrom
 import de.oscar.tagesplan.R
 import de.oscar.tagesplan.logic.CookedMeal
 import de.oscar.tagesplan.logic.Food
@@ -432,7 +433,10 @@ private fun CheckRow(
 private fun DishEditor(initial: Dish, onSave: (Dish) -> Unit, onDelete: () -> Unit, onCancel: () -> Unit) {
     var name by remember { mutableStateOf(initial.name) }
     var minutes by remember { mutableStateOf(initial.cookMinutes.toString()) }
-    var ingredients by remember { mutableStateOf(initial.ingredients.joinToString("\n", transform = ::formatIngredient)) }
+    // Je Zutat ein Paar (Name, Menge mit Einheit); leere Zeilen zählen nicht.
+    var rows by remember {
+        mutableStateOf(initial.ingredients.map { i -> i.name to listOfNotNull(i.amount?.let(::formatAmount), i.unit.ifEmpty { null }).joinToString(" ") }.ifEmpty { listOf("" to "") })
+    }
     var error by remember { mutableStateOf<String?>(null) }
     Column(
         Modifier
@@ -444,16 +448,16 @@ private fun DishEditor(initial: Dish, onSave: (Dish) -> Unit, onDelete: () -> Un
     ) {
         Field("Name", name, { name = it })
         Field("Kochzeit (Minuten)", minutes, { minutes = it.filter(Char::isDigit).take(3) }, KeyboardType.Number, mono = true)
-        Label("Zutaten, eine pro Zeile (Mengen sind Richtwerte)")
-        Spacer(Modifier.height(6.dp))
-        BasicTextField(
-            value = ingredients,
-            onValueChange = { ingredients = it },
-            textStyle = Type.RowTitle.copy(color = Ink.Primary),
-            cursorBrush = SolidColor(Ink.Primary),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = 4.dp),
-        )
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Track))
+        Label("Zutaten · Menge z. B. „250 g“, „2“, „1 EL“")
+        Spacer(Modifier.height(12.dp))
+        rows.forEachIndexed { i, (ing, amount) ->
+            fun set(row: Pair<String, String>) { rows = rows.toMutableList().also { it[i] = row } }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f)) { Field("Zutat", ing, { set(it to amount) }) }
+                Column(Modifier.width(96.dp)) { Field("Menge", amount, { set(ing to it) }, mono = true) }
+            }
+        }
+        TextAction("+ Zutat", BlockColors.Green) { rows = rows + ("" to "") }
         error?.let {
             Spacer(Modifier.height(10.dp))
             Text(it, style = Type.RowHint, color = BlockColors.Red)
@@ -461,11 +465,14 @@ private fun DishEditor(initial: Dish, onSave: (Dish) -> Unit, onDelete: () -> Un
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextAction("Übernehmen", BlockColors.Green) {
-                val list = ingredients.lines().mapNotNull(::parseIngredient)
+                val filled = rows.filter { it.first.isNotBlank() }
+                val list = filled.mapNotNull { ingredientFrom(it.first, it.second) }
+                val wrong = filled.firstOrNull { ingredientFrom(it.first, it.second) == null }
                 val m = minutes.toIntOrNull()
                 error = when {
                     name.isBlank() -> "Bitte einen Namen eingeben."
                     m == null || m == 0 -> "Kochzeit in Minuten eingeben."
+                    wrong != null -> "Menge bei „${wrong.first}“ nicht lesbar (g, kg, ml, l, EL, TL, Stk, Prise, Dose, Pck, Bund, Glas)."
                     list.isEmpty() -> "Mindestens eine Zutat eingeben."
                     else -> null
                 }

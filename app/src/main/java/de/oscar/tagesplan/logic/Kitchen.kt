@@ -45,6 +45,21 @@ fun parseIngredient(text: String): Ingredient? {
     return if (name.isEmpty()) Ingredient(parts.joinToString(" ")) else Ingredient(name, amount, unit.orEmpty())
 }
 
+private val AmountText = Regex("(\\d+(?:[.,]\\d+)?)\\s*(\\p{L}*)\\.?")
+
+/**
+ * Zutat aus den zwei Feldern des Rezept-Editors: Name und Menge („250 g“, „250g“, „2“, leer = ohne Menge).
+ * null, wenn die Menge nicht lesbar ist oder die Einheit nicht zu [Units] gehört.
+ */
+fun ingredientFrom(name: String, amount: String): Ingredient? {
+    if (amount.isBlank()) return Ingredient(name.trim())
+    val m = AmountText.matchEntire(amount.trim()) ?: return null
+    val number = m.groupValues[1].replace(',', '.').toDouble().takeIf { it > 0 } ?: return null
+    val typed = m.groupValues[2]
+    val unit = if (typed.isEmpty()) "" else Units.firstOrNull { it.equals(typed, ignoreCase = true) } ?: return null
+    return Ingredient(name.trim(), number, unit)
+}
+
 fun formatAmount(a: Double): String = if (a == Math.floor(a)) a.toLong().toString() else "%.2f".format(Locale.GERMAN, a).trimEnd('0').trimEnd(',')
 
 fun formatIngredient(i: Ingredient): String =
