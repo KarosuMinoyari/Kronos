@@ -30,7 +30,7 @@ object KitchenReminder {
         val am = context.getSystemService(AlarmManager::class.java)
         am.cancel(intent(context))
         val store = KitchenStore(context)
-        if (!store.reminderOn) return
+        if (!store.reminderOn || !store.kitchenOn) return
         val now = LocalDateTime.now()
         val today = now.toLocalDate().atTime(store.reminderAt)
         val at = if (today.isAfter(now)) today else today.plusDays(1)
@@ -43,7 +43,7 @@ object KitchenReminder {
      */
     fun notifyLow(context: Context, items: List<Ingredient>) {
         val nm = context.getSystemService(NotificationManager::class.java)
-        if (items.isEmpty() || !KitchenStore(context).lowAlertOn || !nm.areNotificationsEnabled()) return
+        if (items.isEmpty() || !KitchenStore(context).let { it.lowAlertOn && it.kitchenOn } || !nm.areNotificationsEnabled()) return
         nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Einkaufsliste", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(context, 4, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val names = items.joinToString(", ") { it.name }

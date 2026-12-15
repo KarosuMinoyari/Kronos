@@ -109,7 +109,16 @@ fun parseCents(text: String): Int? =
         m.groupValues[1].toInt() * 100 + m.groupValues[2].padEnd(2, '0').toInt()
     }
 
-fun formatEuro(cents: Int) = "${cents / 100},${(cents % 100).toString().padStart(2, '0')} €"
+/** Währungszeichen der Küche (Optionen → Küche, Standard €); wird beim Start aus dem Speicher gesetzt. */
+object Currency {
+    @Volatile var symbol: String = "€"
+    val options = listOf("€", "$", "£", "CHF", "¥", "kr", "zł")
+}
+
+/** „3,50“ ohne Währung (für Eingabefelder). */
+fun formatCents(cents: Int) = "${cents / 100},${(cents % 100).toString().padStart(2, '0')}"
+
+fun formatEuro(cents: Int) = formatCents(cents) + " " + Currency.symbol
 
 // ---- Protokoll und Monatsübersicht ----
 
@@ -127,6 +136,8 @@ data class MealRecord(
     /** Uhrzeit des Eintrags (ältere haben keine) und ob er nachträglich geändert wurde (seit 1.42.0). */
     val time: java.time.LocalTime? = null,
     val edited: Boolean = false,
+    /** Auswärts: Gewicht der Portion in g (optional); der Name des Gerichts steht in [dish]. */
+    val grams: Int? = null,
 )
 
 /** Was [cook] wirklich abgezogen hat (Vorrat vorher minus nachher). */
@@ -169,7 +180,7 @@ fun parseReceipt(text: String): List<ReceiptLine> = text.lines().map(String::tri
     }
 
 /** Zurück in die Eingabezeile, z. B. „500 g Nudeln 1,29“. */
-fun receiptText(line: ReceiptLine) = formatIngredient(line.item) + (line.cents?.let { " " + formatEuro(it).removeSuffix(" €") } ?: "")
+fun receiptText(line: ReceiptLine) = formatIngredient(line.item) + (line.cents?.let { " " + formatCents(it) } ?: "")
 
 /** So lange fliegt eine bestätigte oder verworfene Karteikarte hinaus. */
 const val CARD_OUT_MS = 220

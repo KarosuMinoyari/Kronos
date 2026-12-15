@@ -166,8 +166,7 @@ fun SettingsScreen(
                 WeekImportSection(week, onImportWeek, onClearWeek)
             }
             SettingsPage.Kitchen -> {
-                KitchenSettings()
-                FoodSettings(todos, onTodosChange)
+                if (KitchenSettings()) FoodSettings(todos, onTodosChange)
             }
             SettingsPage.App -> {
                 SettingRow(

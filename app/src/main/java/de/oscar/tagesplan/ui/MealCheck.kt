@@ -1,5 +1,6 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.logic.formatCents
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
@@ -20,7 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +51,7 @@ import de.oscar.tagesplan.data.KitchenStore
 import de.oscar.tagesplan.data.MealStore
 import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.data.TodoStore
+import de.oscar.tagesplan.logic.Currency
 import de.oscar.tagesplan.logic.Dish
 import de.oscar.tagesplan.logic.Facts
 import de.oscar.tagesplan.logic.InputKind
@@ -98,13 +103,13 @@ class MealUi(private val saved: SavedStateHandle = SavedStateHandle()) : ViewMod
     }
 
     fun openMeal(meal: Meal, away: Boolean, dish: Dish?) =
-        update { MealInput(InputKind.Meal, meal, away, dishId = dish?.id, amounts = dish?.ingredients.orEmpty()) }
+        update { MealInput(InputKind.Meal, meal, away, target = "Price", dishId = dish?.id, amounts = dish?.ingredients.orEmpty()) }
 
     /** [editing] = vorhandenen Snack ändern (Werte vorausgefüllt). */
     fun openSnack(editing: Snack? = null) = update {
         MealInput(
             InputKind.Snack, snackId = editing?.id,
-            typed = editing?.let { mapOf("Kcal" to it.kcal.toString(), "Price" to formatEuro(it.cents).removeSuffix(" €")) }.orEmpty(),
+            typed = editing?.let { mapOf("Kcal" to it.kcal.toString(), "Price" to formatCents(it.cents)) }.orEmpty(),
         )
     }
 
@@ -136,6 +141,7 @@ internal tailrec fun android.content.Context.componentActivity(): ComponentActiv
 @Composable
 fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boolean, plates: Boolean = true, snackOnly: Boolean = false, snackList: Boolean = false) {
     val context = LocalContext.current
+    if (!remember(now) { KitchenStore(context).kitchenOn }) return
     val store = remember { MealStore(context) }
     val kitchen = remember { KitchenStore(context) }
     val day = now.toLocalDate()
@@ -165,11 +171,14 @@ fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boo
         }
         // Snack: immer da, auch außerhalb des Essensfensters.
         Spacer(Modifier.height(12.dp))
-        Box(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).border(1.dp, Ink.Hairline, RoundedCornerShape(4.dp))
-                .clickable(onClickLabel = "Snack eintragen") { ui.openSnack() },
-            contentAlignment = Alignment.Center,
-        ) { Label("+ Snack", color = BlockColors.Yellow) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Box(
+                Modifier.size(60.dp).border(1.5.dp, BlockColors.Yellow, CircleShape).clip(CircleShape)
+                    .clickable(role = Role.Button, onClickLabel = "Snack eintragen") { ui.openSnack() }
+                    .semantics { contentDescription = "Snack eintragen" },
+                contentAlignment = Alignment.Center,
+            ) { Text("+", style = Type.NextTitle, color = BlockColors.Yellow) }
+        }
         if (snackList) {
             val today = remember(now, ui.version) { store.snacks.filter { it.day == day }.sortedBy { it.time } }
             today.forEach { s ->
@@ -187,6 +196,7 @@ fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boo
 @Composable
 fun MealPlates(ui: MealUi, now: LocalDateTime, size: Dp = 30.dp) {
     val context = LocalContext.current
+    if (!remember(now) { KitchenStore(context).kitchenOn }) return
     val store = remember { MealStore(context) }
     val done = remember(now, ui.version) { Meal.entries.filter { store.done(it, now.toLocalDate()) }.toSet() }
     Row(horizontalArrangement = Arrangement.spacedBy(size / 2)) {
@@ -209,13 +219,17 @@ private fun Plate(lit: Boolean, diameter: Dp, modifier: Modifier) {
 
 /** Felder der Eingabe; [type] fügt eine Taste an (Preis in Cent-Schreibweise, Kalorien ganzzahlig). */
 internal enum class AwayField(val label: String, val unit: String) {
-    Price("Preis", "€"), Kcal("Kalorien", "kcal"), Protein("Eiweiß", "g"), Fat("Fett", "g"), Carbs("Kohlenhydrate", "g"), Fiber("Ballaststoffe", "g");
+    Price("Preis", ""), Grams("Gewicht", "g"), Kcal("Kalorien", "kcal"), Protein("Eiweiß", "g"), Fat("Fett", "g"), Carbs("Kohlenhydrate", "g"), Fiber("Ballaststoffe", "g");
+
+    /** Auswärts stehen nur Preis und Gewicht zur Eingabe; die Nährwerte kommen vom Foto (Kalorien beim Snack von Hand). */
+    val unitLabel get() = if (this == Price) Currency.symbol else unit
 
     fun type(current: String, key: Char): String = when {
         key == '⌫' -> current.dropLast(1)
-        key == ',' -> if (this == Kcal || current.isEmpty() || ',' in current) current else "$current,"
+        key == ',' -> if (this == Kcal || this == Grams || current.isEmpty() || ',' in current) current else "$current,"
         this == Price -> (current + key).takeIf { parseCents(it) != null } ?: current
         this == Kcal -> if (current.length < 4) current + key else current
+        this == Grams -> if (current.length < 4) current + key else current
         else -> if (current.length < 6) current + key else current
     }
 }
@@ -291,7 +305,7 @@ private fun FieldBox(ui: MealUi, f: AwayField, modifier: Modifier) {
             .clickable { ui.update { it.copy(target = f.name) } }.padding(10.dp),
     ) {
         Label(f.label, color = if (f.name == input.target) BlockColors.Yellow else Ink.Tertiary)
-        Text(if (value.isEmpty()) "–" else value + " " + f.unit, style = Type.Clock, color = if (value.isEmpty()) Ink.Tertiary else Ink.Primary, maxLines = 1)
+        Text(if (value.isEmpty()) "–" else value + " " + f.unitLabel, style = Type.Clock, color = if (value.isEmpty()) Ink.Tertiary else Ink.Primary, maxLines = 1)
         if (f.name in input.read) Text("gelesen", style = Type.RowHint, color = BlockColors.Green)
     }
 }
@@ -320,19 +334,23 @@ private fun MealBody(ui: MealUi, scanner: Scanner, store: MealStore, kitchen: Ki
     Label(if (input.away) "Auswärts essen" else "Selber kochen", color = BlockColors.Yellow)
     Spacer(Modifier.height(18.dp))
     if (input.away) {
-        // Preis mit Kamera und Galerie daneben; darunter Kalorien und was sonst auf dem Schild steht.
+        // Nur Name, Preis und Gewicht; die Nährwerte kommen allein vom Foto (oder später per Online-Schätzung in der Küche).
+        Field("Name des Gerichts", input.typed["Name"].orEmpty(), { v -> ui.update { it.copy(typed = it.typed + ("Name" to v.take(60))) } })
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FieldBox(ui, AwayField.Price, Modifier.weight(1f))
-            PhotoBox(if (scanner.busy) "Liest …" else "Kamera", !scanner.busy, Modifier.weight(1f).heightIn(min = 64.dp)) { scanner.camera() }
-            PhotoBox("Galerie", !scanner.busy, Modifier.weight(1f).heightIn(min = 64.dp)) { scanner.gallery() }
+            FieldBox(ui, AwayField.Grams, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PhotoBox(if (scanner.busy) "Liest …" else "Foto: Nährwerte", !scanner.busy, Modifier.weight(1f).heightIn(min = 56.dp)) { scanner.camera() }
+            PhotoBox("Galerie", !scanner.busy, Modifier.weight(1f).heightIn(min = 56.dp)) { scanner.gallery() }
         }
         scanner.message?.let { Text(it, style = Type.RowHint, color = BlockColors.Red) }
-        AwayField.entries.drop(1).chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { f -> FieldBox(ui, f, Modifier.weight(1f)) }
-            }
-        }
-        Text("Foto der Nährwert-Schild: Nicht Gelesenes oder Fehlendes schätzt die App nach den Kalorien. Alles lässt sich vor dem Abhaken korrigieren.", style = Type.RowHint, color = Ink.Tertiary)
+        val got = awayFacts(input.typed, input.extras)
+        Text(
+            if (got == null) "Ohne Foto werden nur Name, Gewicht und Preis gespeichert."
+            else "Vom Foto gelesen: " + listOfNotNull(got.kcal?.let { "${Math.round(it)} kcal" }, got.nutrients.size.takeIf { it > 0 }?.let { "$it Nährwerte" }).joinToString(", "),
+            style = Type.RowHint, color = if (got == null) Ink.Tertiary else BlockColors.Green,
+        )
         Spacer(Modifier.height(10.dp))
         NumPad { typeKey(ui, it) }
     } else if (dishes.isEmpty()) {
@@ -372,6 +390,7 @@ private fun MealBody(ui: MealUi, scanner: Scanner, store: MealStore, kitchen: Ki
             store.record(
                 meal, input.away, if (input.away) parseCents(input.typed["Price"].orEmpty()) else null, dish.takeIf { !input.away }, input.amounts,
                 awayFacts(input.typed, input.extras).takeIf { input.away },
+                input.typed["Name"], input.typed["Grams"]?.toIntOrNull(),
             )
             ui.close()
             ui.changed()
@@ -397,14 +416,14 @@ private fun SnackBody(ui: MealUi, scanner: Scanner, store: MealStore) {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             recent.take(3).forEach { s ->
                 Choice("${s.kcal} kcal · ${formatEuro(s.cents)}", false, Modifier.weight(1f)) {
-                    ui.update { it.copy(typed = it.typed + mapOf("Kcal" to s.kcal.toString(), "Price" to formatEuro(s.cents).removeSuffix(" €")), read = emptySet()) }
+                    ui.update { it.copy(typed = it.typed + mapOf("Kcal" to s.kcal.toString(), "Price" to formatCents(s.cents)), read = emptySet()) }
                 }
             }
         }
         if (recent.size > 3) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             recent.drop(3).forEach { s ->
                 Choice("${s.kcal} kcal · ${formatEuro(s.cents)}", false, Modifier.weight(1f)) {
-                    ui.update { it.copy(typed = it.typed + mapOf("Kcal" to s.kcal.toString(), "Price" to formatEuro(s.cents).removeSuffix(" €")), read = emptySet()) }
+                    ui.update { it.copy(typed = it.typed + mapOf("Kcal" to s.kcal.toString(), "Price" to formatCents(s.cents)), read = emptySet()) }
                 }
             }
             if (recent.size == 4) Box(Modifier.weight(1f))

@@ -3,7 +3,7 @@ package de.oscar.tagesplan.data
 import de.oscar.tagesplan.logic.Facts
 import de.oscar.tagesplan.logic.decodeFact
 import de.oscar.tagesplan.logic.encodeFact
-import de.oscar.tagesplan.logic.kcalOf
+import de.oscar.tagesplan.logic.cookedKcal
 import android.content.Context
 import de.oscar.tagesplan.alarm.Alarm
 import de.oscar.tagesplan.alarm.AlarmService
@@ -59,6 +59,7 @@ class MealStore(private val context: Context) {
                     o.optString("facts").takeIf { it.isNotEmpty() }?.let(::decodeFact),
                     o.optString("time").takeIf { it.isNotEmpty() }?.let { runCatching { LocalTime.parse(it) }.getOrNull() },
                     o.optBoolean("edited"),
+                    if (o.has("grams")) o.getInt("grams") else null,
                 )
             }
         }.getOrDefault(emptyList())
@@ -67,7 +68,7 @@ class MealStore(private val context: Context) {
             v.forEach { r ->
                 a.put(
                     JSONObject().put("day", r.day.toString()).put("meal", r.meal.name).put("away", r.away).put("cents", r.cents)
-                        .put("unknown", r.unknown).put("dish", r.dish).put("used", encodePantry(r.used)).put("kcal", r.kcal).put("facts", r.facts?.let(::encodeFact)).put("time", r.time?.toString()).put("edited", r.edited),
+                        .put("unknown", r.unknown).put("dish", r.dish).put("used", encodePantry(r.used)).put("kcal", r.kcal).put("facts", r.facts?.let(::encodeFact)).put("time", r.time?.toString()).put("edited", r.edited).put("grams", r.grams),
                 )
             }
             prefs.edit().putString("records", a.toString()).apply()
@@ -127,6 +128,11 @@ class MealStore(private val context: Context) {
         BudgetAlert.check(context)
     }
 
+    /** Online geschätzte Nährwerte an einen Eintrag hängen (ohne „bearbeitet“-Markierung). */
+    fun setEstimate(old: MealRecord, facts: Facts) {
+        records = records.map { if (it == old) it.copy(facts = facts, kcal = facts.kcal?.let { k -> Math.round(k).toInt() } ?: it.kcal) else it }
+    }
+
     fun deleteRecord(old: MealRecord) {
         val kitchen = KitchenStore(context)
         if (!old.away) {
@@ -145,12 +151,12 @@ class MealStore(private val context: Context) {
      * Mahlzeit abhaken. Auswärts: [cents] (null = ohne Preis). Selbst gekocht: [amounts] des Rezepts [dish] werden vom
      * Vorrat abgezogen und aus den Zutatenpreisen berechnet. Frühstück beendet den Morgenwecker für den Tag.
      */
-    fun record(meal: Meal, away: Boolean, cents: Int?, dish: Dish? = null, amounts: List<Ingredient> = emptyList(), awayFacts: Facts? = null) {
+    fun record(meal: Meal, away: Boolean, cents: Int?, dish: Dish? = null, amounts: List<Ingredient> = emptyList(), awayFacts: Facts? = null, name: String? = null, grams: Int? = null) {
         val today = LocalDate.now()
         if (done(meal, today)) return // z. B. Doppeltipp
         val quests = QuestStore(context)
         quests.save(completeTodo(quests.load(), todo(meal), today))
-        var record = MealRecord(today, meal, away, cents, time = nowMinute(), kcal = awayFacts?.kcal?.let { Math.round(it).toInt() }.takeIf { away }, facts = awayFacts.takeIf { away })
+        var record = MealRecord(today, meal, away, cents, time = nowMinute(), kcal = awayFacts?.kcal?.let { Math.round(it).toInt() }.takeIf { away }, facts = awayFacts.takeIf { away }, dish = name?.trim()?.takeIf { away && it.isNotEmpty() }, grams = grams.takeIf { away })
         if (!away && dish != null) {
             val kitchen = KitchenStore(context)
             val before = kitchen.pantry
@@ -160,7 +166,7 @@ class MealStore(private val context: Context) {
             kitchen.addCooked(CookedMeal(today, dish.name, amounts))
             kitchen.lastCooked = dish.name to today
             val cost = mealCost(amounts, prices)
-            record = record.copy(cents = cost.cents, unknown = cost.unknown.size, dish = dish.name, used = deducted(before, after), kcal = kcalOf(amounts, loadNutritionTable(context), kitchen.facts))
+            record = record.copy(cents = cost.cents, unknown = cost.unknown.size, dish = dish.name, used = deducted(before, after), kcal = cookedKcal(amounts, loadNutritionTable(context), kitchen.facts))
         }
         records = records.filterNot { it.day == today && it.meal == meal } + record
         BudgetAlert.check(context)
@@ -176,7 +182,7 @@ class MealStore(private val context: Context) {
         records.firstOrNull { it.day == today && it.meal == meal }?.let { r ->
             val kitchen = KitchenStore(context)
             if (r.used.isNotEmpty()) kitchen.pantry = addToPantry(kitchen.pantry, r.used)
-            r.dish?.let { name ->
+            r.dish?.takeIf { !r.away }?.let { name ->
                 val cooked = kitchen.cookedMeals
                 val i = cooked.indexOfLast { it.day == today && it.name == name }
                 if (i >= 0) kitchen.cookedMeals = cooked.filterIndexed { k, _ -> k != i }

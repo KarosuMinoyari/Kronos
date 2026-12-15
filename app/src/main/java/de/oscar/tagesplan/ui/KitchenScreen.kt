@@ -1,5 +1,18 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.logic.Currency
+import de.oscar.tagesplan.logic.HistoryRow
+import de.oscar.tagesplan.logic.historyRows
+import de.oscar.tagesplan.logic.ReceiptReview
+import de.oscar.tagesplan.logic.parseReceiptOcr
+import de.oscar.tagesplan.scan.OnlineFacts
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.BoxScope
+import de.oscar.tagesplan.logic.Meal as MealKind
+import de.oscar.tagesplan.logic.formatCents
 import de.oscar.tagesplan.logic.Facts
 import de.oscar.tagesplan.logic.estimatedNames
 import de.oscar.tagesplan.logic.factsKey
@@ -122,17 +135,30 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
     val receipt = remember { ReceiptState() }
     val nutritionOn = remember { store.nutritionOn }
     val refs = remember { store.nutrientRefs }
+    var histVersion by remember { mutableStateOf(0) }
+    var editingRow by remember { mutableStateOf<HistoryRow?>(null) }
+    var showBon by rememberSaveable { mutableStateOf(false) }
+    var addingItem by rememberSaveable { mutableStateOf(false) }
+    var onlineBusy by remember { mutableStateOf(false) }
+    var onlineMsg by remember { mutableStateOf<String?>(null) }
 
+    // Vorrat, Mahlzeiten und Protokoll neu lesen (Sperrbildschirm-Karte, Verlauf und Bearbeiten ändern sie).
+    val reload = {
+        pantry = store.pantry
+        meals = store.cookedMeals
+        facts = store.facts
+        records = fillKcal(mealStore.records, table, facts)
+        extra = store.extraShopping
+        snacks = mealStore.snacks
+        histVersion++
+    }
     // Die Sperrbildschirm-Karte kann inzwischen gekocht haben: beim Zurückkehren neu laden.
-    LaunchedEffect(active) {
-        if (active) {
-            pantry = store.pantry
-            meals = store.cookedMeals
-            facts = store.facts
-            records = fillKcal(mealStore.records, table, facts)
-            extra = store.extraShopping
-            snacks = mealStore.snacks
-        }
+    LaunchedEffect(active) { if (active) reload() }
+    // Kassenbon-Foto vom Kamera-Knopf im Vorrat: Posten als Karteikarten zum Bestätigen.
+    val billScanner = rememberTextScanner(true, "Keine Posten erkannt. Bon flach, gerade und gut beleuchtet?", { parseReceiptOcr(it).takeIf { l -> l.isNotEmpty() } }) { lines ->
+        receipt.review = ReceiptReview(lines)
+        receipt.open = true
+        showBon = true
     }
     LaunchedEffect(RecapRequest.pending) {
         if (RecapRequest.pending) {
@@ -169,6 +195,7 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
     LaunchedEffect(pager.currentPage) { view.kitchenPage = pager.currentPage }
     val scope = rememberCoroutineScope()
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         // Seitenanzeige, auch antippbar.
         Row(Modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
@@ -184,6 +211,7 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
             }
         }
         HorizontalPager(pager, Modifier.weight(1f)) { page ->
+            Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, bottom = 32.dp)) {
                     when (KitchenPage.entries[page]) {
@@ -203,6 +231,26 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
                                 RecapIcon { showRecap = true }
                             }
                             KcalBar(records.filter { it.day == today }, snackKcal(snacks, today), store.kcalGoal)
+                            val todayRows = remember(histVersion, today) { historyRows(mealStore.records, mealStore.snacks).filter { it.day == today } }
+                            Header("Heute gegessen", "${todayRows.size}")
+                            todayRows.forEach { r -> HistoryLine(r) { editingRow = r } }
+                            if (todayRows.isEmpty()) Text("Noch nichts eingetragen.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
+                            Spacer(Modifier.height(8.dp))
+                            TextAction(if (onlineBusy) "Schätzt …" else "Nährwerte online schätzen", BlockColors.Cyan) {
+                                if (!onlineBusy) scope.launch {
+                                    onlineBusy = true
+                                    onlineMsg = null
+                                    // Nur auswärts gegessene Gerichte mit Namen, aber ohne Nährwerte; nur der Name geht ins Netz.
+                                    val todo = mealStore.records.filter { it.away && it.facts == null && !it.dish.isNullOrBlank() && it.day.isAfter(today.minusDays(7)) }
+                                    var ok = 0
+                                    todo.forEach { r -> OnlineFacts.estimate(r.dish!!, r.grams?.toDouble())?.let { mealStore.setEstimate(r, it); ok++ } }
+                                    onlineMsg = if (todo.isEmpty()) "Nichts zu schätzen: nur auswärts gegessene Gerichte mit Namen und ohne Nährwerte (letzte 7 Tage)." else "$ok von ${todo.size} geschätzt." + if (ok < todo.size) " Der Rest: keine Treffer oder kein Netz." else ""
+                                    reload()
+                                    onChange()
+                                    onlineBusy = false
+                                }
+                            }
+                            Text(onlineMsg ?: "Hebt die Lokal-Regel nur für diesen Knopfdruck auf: der Name des Gerichts geht an Open Food Facts. Selbst gekocht wird aus den Zutaten gerechnet (plus 10 % für Öl).", style = Type.RowHint, color = Ink.Tertiary)
                             if (nutritionOn) {
                                 Header("Nährwerte", "diese Woche")
                                 NutritionOverview(meals, today, table, refs, preferred, onList, motion, facts, records, store.kcalGoal, addFood)
@@ -263,25 +311,6 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
                         KitchenPage.Pantry -> {
                             item {
                                 Header("Vorrat", "${pantry.size}")
-                                TextAction("+ Zutat", BlockColors.Green) { openPantry = "" }
-                                if (openPantry == "") {
-                                    PantryEditor(
-                                        Ingredient(""),
-                                        others = pantry.map { it.name.lowercase() },
-                                        prices = prices,
-                                        facts = null,
-                                        table = table,
-                                        onSave = { item, cents, own ->
-                                            setPantry(pantry + item)
-                                            setFacts(item.name, item.name, own)
-                                            cents?.let { setPrice(item.copy(amount = priceAmount(item.unit)), it) }
-                                            openPantry = null
-                                        },
-                                        onStock = {},
-                                        onRemove = { openPantry = null },
-                                        onClose = { openPantry = null },
-                                    )
-                                }
                                 if (pantry.isEmpty()) Text("Noch leer. Der Vorrat wächst auch mit jedem abgehakten Einkauf.", style = Type.RowHint, color = Ink.Tertiary)
                             }
                             val sorted = sortPantry(pantry).sortedWith(compareBy({ it.category.isEmpty() }, { it.category.lowercase() }))
@@ -332,6 +361,45 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
                     ) { Label("Einkaufsliste (${shopping.size})", color = Ink.Background) }
                 }
             }
+            if (KitchenPage.entries[page] == KitchenPage.Pantry) {
+                // Runde Knöpfe unten: links Zutat anlegen, rechts Kassenbon fotografieren.
+                RoundButton("+", "Zutat hinzufügen", BlockColors.Green, Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 80.dp)) { addingItem = true }
+                Column(Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 80.dp), horizontalAlignment = Alignment.End) {
+                    billScanner.message?.let { Text(it, style = Type.RowHint, color = BlockColors.Red, modifier = Modifier.padding(bottom = 6.dp)) }
+                    RoundButton(if (billScanner.busy) "…" else null, "Kassenbon fotografieren", BlockColors.Coral, Modifier) { if (!billScanner.busy) billScanner.camera() }
+                }
+            }
+            }
+        }
+    }
+    ScanOverlay(billScanner)
+    }
+
+    if (addingItem) FullScreen("Zutat hinzufügen", { addingItem = false }) {
+        item {
+            QuickAdd(
+                onSave = { item, cents ->
+                    setPantry(addToPantry(pantry, listOf(item)))
+                    cents?.let { setPrice(item, it) }
+                    addingItem = false
+                },
+                onClose = { addingItem = false },
+            )
+        }
+    }
+
+    if (showBon) FullScreen("Kassenbon", { showBon = false }) {
+        item {
+            ReceiptEntry(receipt) { line ->
+                bought(line.item)
+                line.cents?.let { setPrice(line.item, it) }
+            }
+        }
+    }
+
+    editingRow?.let { row ->
+        FullScreen("Eintrag ändern", { editingRow = null }) {
+            item { HistoryEditor(row, mealStore, onDone = { editingRow = null; reload(); onChange() }, onCancel = { editingRow = null }) }
         }
     }
 
@@ -417,6 +485,58 @@ private fun KcalBar(today: List<MealRecord>, snackKcal: Int, goal: Int) {
     if (unknown > 0) Text("$unknown Mahlzeiten ohne Kalorienangabe", style = Type.RowHint, color = Ink.Tertiary)
 }
 
+/** Runder Knopf (Linie in [color]); [text] null = Kamera-Symbol. */
+@Composable
+private fun RoundButton(text: String?, description: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.size(60.dp).background(Ink.Background, CircleShape).border(1.5.dp, color, CircleShape).clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (text != null) Text(text, style = Type.NextTitle, color = color)
+        else androidx.compose.foundation.Canvas(Modifier.size(26.dp)) {
+            val s = size.minDimension
+            val w = 2.dp.toPx()
+            drawRoundRect(color, androidx.compose.ui.geometry.Offset(0f, s * 0.24f), androidx.compose.ui.geometry.Size(s, s * 0.66f), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+            drawCircle(color, s * 0.2f, androidx.compose.ui.geometry.Offset(s / 2, s * 0.57f), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+            drawRect(color, androidx.compose.ui.geometry.Offset(s * 0.3f, s * 0.1f), androidx.compose.ui.geometry.Size(s * 0.4f, s * 0.14f))
+        }
+    }
+}
+
+/** Neue Zutat: nur Name, darunter nebeneinander Preis (für die ganze Menge) und Menge (z. B. „500 g“ oder „3“). */
+@Composable
+private fun QuickAdd(onSave: (Ingredient, Int?) -> Unit, onClose: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.padding(vertical = 12.dp)) {
+        Field("Name", name, { name = it.take(40) })
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) { Field("Preis (${Currency.symbol})", price, { price = decimal(it) }, KeyboardType.Decimal, mono = true) }
+            Column(Modifier.weight(1f)) { Field("Menge, z. B. 500 g", amount, { amount = it.take(14) }, mono = true) }
+        }
+        error?.let { Text(it, style = Type.RowHint, color = BlockColors.Red) }
+        Spacer(Modifier.height(10.dp))
+        Row {
+            TextAction("Hinzufügen", BlockColors.Green) {
+                val item = ingredientFrom(name.trim(), amount.trim())
+                val cents = price.takeIf { it.isNotBlank() }?.let(::parseCents)
+                error = when {
+                    name.isBlank() -> "Bitte einen Namen eingeben."
+                    item == null -> "Menge nicht lesbar (z. B. 500 g, 3, 1 l)."
+                    price.isNotBlank() && cents == null -> "Preis z. B. als 1,29 eingeben."
+                    else -> null
+                }
+                if (error == null) onSave(item!!, cents)
+            }
+            Spacer(Modifier.width(24.dp))
+            TextAction("Abbrechen", Ink.Secondary, onClose)
+        }
+    }
+}
+
 /** Zeile im Vorrat: Menge, Status, Plus und Minus; Antippen öffnet den Editor. */
 @Composable
 private fun PantryRow(item: Ingredient, onStep: (Int) -> Unit, onOpen: () -> Unit) {
@@ -472,7 +592,7 @@ private fun PantryEditor(
     onClose: () -> Unit,
 ) {
     val before = remember(item) {
-        mealCost(listOf(Ingredient(item.name, priceAmount(item.unit), item.unit)), prices).cents?.let { formatEuro(it).removeSuffix(" €") }.orEmpty()
+        mealCost(listOf(Ingredient(item.name, priceAmount(item.unit), item.unit)), prices).cents?.let { formatCents(it) }.orEmpty()
     }
     var name by remember(item) { mutableStateOf(item.name) }
     var amount by remember(item) { mutableStateOf(item.amount?.let(::formatAmount).orEmpty()) }
@@ -525,7 +645,7 @@ private fun PantryEditor(
             modifier = Modifier.toggleable(staple, role = Role.Switch) { staple = it },
         )
         if (staple) Field("Mindestmenge (gleiche Einheit)", minimum, { minimum = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(8) }, KeyboardType.Decimal, mono = true)
-        Field("${priceLabel(unit)} in € (optional)", price, { price = it.take(8) }, KeyboardType.Decimal, mono = true)
+        Field("${priceLabel(unit)} in ${Currency.symbol} (optional)", price, { price = it.take(8) }, KeyboardType.Decimal, mono = true)
         // Nährwerte: von Hand oder vom Foto der Verpackung; was leer bleibt, schätzt die App aus ihrer Tabelle.
         Spacer(Modifier.height(10.dp))
         Label("Nährwerte (optional)")
@@ -689,13 +809,32 @@ internal fun DishEditor(initial: Dish, onSave: (Dish) -> Unit, onDelete: () -> U
 
 /** Optionen → Küche: Schwelle der Einkaufsliste und tägliche Erinnerung. */
 @Composable
-internal fun KitchenSettings() {
+internal fun KitchenSettings(): Boolean {
     val context = LocalContext.current
     val store = remember { KitchenStore(context) }
+    var kitchenOn by remember { mutableStateOf(store.kitchenOn) }
     var threshold by remember { mutableStateOf(store.threshold) }
     var reminderOn by remember { mutableStateOf(store.reminderOn) }
     var reminderAt by remember { mutableStateOf(store.reminderAt) }
     var editingTime by remember { mutableStateOf(false) }
+    SettingRow(
+        label = "Küche",
+        hint = "Aus: kein Küche-Tab, keine Teller, Schieber und Snack-Knöpfe, keine Erinnerungen, Recap oder Budget-Warnung. Alle Daten bleiben erhalten.",
+        value = if (kitchenOn) "AN" else "AUS",
+        valueColor = if (kitchenOn) BlockColors.Green else Ink.Tertiary,
+        modifier = Modifier.toggleable(kitchenOn, role = Role.Switch) { on ->
+            kitchenOn = on
+            store.kitchenOn = on
+            KitchenReminder.sync(context)
+        },
+    )
+    if (!kitchenOn) return false
+    var currency by remember { mutableStateOf(Currency.symbol) }
+    SortChips(Currency.options, currency, { it }, title = "Währung") {
+        currency = it
+        Currency.symbol = it
+        store.currency = it
+    }
     SettingRow(
         label = "Vorrat für mindestens",
         hint = "Weniger kochbereite Rezepte → die fehlenden Zutaten der nächstbesten Rezepte kommen auf die Einkaufsliste.",
@@ -785,6 +924,7 @@ internal fun KitchenSettings() {
     } else {
         SettingRow("Uhrzeit der Erinnerung", formatClock(reminderAt), Ink.Primary, Modifier.clickable { editingTime = true })
     }
+    return true
 }
 
 /** Füllstand einer Standardsache gegenüber der Mindestmenge. */

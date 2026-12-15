@@ -29,7 +29,7 @@ private fun sortTime(row: HistoryRow): LocalTime = row.time ?: when (row.record?
 /** Alle Einträge, neueste zuerst (Tag, dann Uhrzeit). */
 fun historyRows(records: List<MealRecord>, snacks: List<Snack>): List<HistoryRow> =
     (records.map {
-        HistoryRow(it.day, it.time, it.meal.title, it.dish ?: if (it.away) "auswärts" else "selbst gekocht", it.kcal, it.cents, it.edited, record = it)
+        HistoryRow(it.day, it.time, it.meal.title, (it.dish ?: if (it.away) "auswärts" else "selbst gekocht") + (it.grams?.let { g -> " · $g g" } ?: ""), it.kcal, it.cents, it.edited, record = it)
     } + snacks.map {
         HistoryRow(it.day, it.time, "Snack", "", it.kcal, it.cents, it.edited, snack = it)
     }).sortedWith(compareByDescending<HistoryRow> { it.day }.thenByDescending { sortTime(it) })

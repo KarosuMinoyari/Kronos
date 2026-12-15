@@ -1,5 +1,7 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.logic.Currency
+import de.oscar.tagesplan.logic.formatCents
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -154,12 +156,12 @@ private fun ReceiptCard(line: ReceiptLine, onAccept: (ReceiptLine) -> Unit, onDi
         var name by remember { mutableStateOf(line.item.name) }
         var amount by remember { mutableStateOf(line.item.amount?.let(::formatAmount).orEmpty()) }
         var unit by remember { mutableStateOf(line.item.unit) }
-        var price by remember { mutableStateOf(line.cents?.let { formatEuro(it).removeSuffix(" €") }.orEmpty()) }
+        var price by remember { mutableStateOf(line.cents?.let { formatCents(it) }.orEmpty()) }
         Column(frame.border(1.dp, Ink.Hairline, RoundedCornerShape(8.dp)).padding(18.dp)) {
             Field("Zutat", name, { name = it })
             Field("Menge", amount, { amount = it }, KeyboardType.Decimal, mono = true)
             Field("Einheit (g, kg, ml, l, Stk …)", unit, { unit = it })
-            Field("Preis in €", price, { price = it }, KeyboardType.Decimal, mono = true)
+            Field("Preis in ${Currency.symbol}", price, { price = it }, KeyboardType.Decimal, mono = true)
             Row {
                 TextAction("Übernehmen", BlockColors.Green) {
                     if (name.isNotBlank()) {

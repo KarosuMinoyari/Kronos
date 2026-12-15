@@ -111,6 +111,9 @@ fun KronosApp(
     val now = rememberNow(active)
     var tab by rememberSaveable { mutableStateOf(Tab.Heute) }
     var settings by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    var kitchenOn by remember { mutableStateOf(KitchenStore(context).kitchenOn) }
+    LaunchedEffect(settings) { kitchenOn = KitchenStore(context).kitchenOn }
+    LaunchedEffect(kitchenOn) { if (!kitchenOn && tab == Tab.Kueche) tab = Tab.Heute }
     // Recap-Benachrichtigung angetippt: zur Küche, sie öffnet das Recap.
     LaunchedEffect(RecapRequest.pending) {
         if (RecapRequest.pending) {
@@ -329,7 +332,7 @@ fun KronosApp(
                         }
                     }
                 }
-                TabBar(tab.takeIf { settings == null }, accent) {
+                TabBar(Tab.entries.filter { kitchenOn || it != Tab.Kueche }, tab.takeIf { settings == null }, accent) {
                     settings = null
                     tab = it
                 }
@@ -475,10 +478,10 @@ fun rememberNow(active: Boolean): LocalDateTime {
 
 /** Leiste unten: Linien-Icon über kurzer Beschriftung; [selected] null = gerade Optionen offen (nichts markiert). */
 @Composable
-private fun TabBar(selected: Tab?, accent: Color, onSelect: (Tab) -> Unit) {
+private fun TabBar(tabs: List<Tab>, selected: Tab?, accent: Color, onSelect: (Tab) -> Unit) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
     Row(Modifier.fillMaxWidth().height(64.dp)) {
-        Tab.entries.forEach { t ->
+        tabs.forEach { t ->
             val isSelected = t == selected
             val color = if (isSelected) Ink.Primary else Ink.Tertiary
             Column(

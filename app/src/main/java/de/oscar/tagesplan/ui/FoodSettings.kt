@@ -1,5 +1,7 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.logic.Currency
+import de.oscar.tagesplan.logic.formatCents
 import de.oscar.tagesplan.alarm.RecapReminder
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.Row
@@ -133,9 +135,9 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
 
     Spacer(Modifier.height(32.dp))
     Label("Monatsbudget")
-    var budgetText by remember { mutableStateOf(formatEuro(store.budgetCents).removeSuffix(" €")) }
+    var budgetText by remember { mutableStateOf(formatCents(store.budgetCents)) }
     var alertOn by remember { mutableStateOf(store.budgetAlertOn) }
-    Field("Essensbudget pro Monat (€)", budgetText, { t ->
+    Field("Essensbudget pro Monat (${Currency.symbol})", budgetText, { t ->
         budgetText = t.filter { it.isDigit() || it == ',' || it == '.' }.take(7)
         parseCents(budgetText)?.let { store.budgetCents = it }
     }, KeyboardType.Decimal, mono = true)

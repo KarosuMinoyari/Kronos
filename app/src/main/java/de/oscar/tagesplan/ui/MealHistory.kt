@@ -1,5 +1,7 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.logic.Currency
+import de.oscar.tagesplan.logic.formatCents
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,7 +48,7 @@ import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.formatDay
 import de.oscar.tagesplan.logic.formatEuro
 import de.oscar.tagesplan.logic.historyRows
-import de.oscar.tagesplan.logic.kcalOf
+import de.oscar.tagesplan.logic.cookedKcal
 import de.oscar.tagesplan.logic.mealCost
 import de.oscar.tagesplan.logic.parseCents
 import de.oscar.tagesplan.logic.parseClock
@@ -100,24 +102,29 @@ internal fun MealHistoryScreen(onClose: () -> Unit, onChanged: () -> Unit) {
                 Label(day.format(DAY_TITLE))
             }
             items(list.size) { i ->
-                val r = list[i]
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClickLabel = "Bearbeiten") { editing = r }.padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(r.time?.let(::formatClock) ?: "–:–", style = Type.Clock, color = Ink.Tertiary)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(r.kind, style = Type.RowTitle, color = Ink.Primary)
-                        val line = listOf(r.detail, if (r.edited) "bearbeitet" else "").filter { it.isNotEmpty() }.joinToString(" · ")
-                        if (line.isNotEmpty()) Text(line, style = Type.RowHint, color = if (r.edited) BlockColors.Yellow else Ink.Tertiary)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(r.kcal?.let { "$it kcal" } ?: "– kcal", style = Type.Clock, color = Ink.Secondary, maxLines = 1)
-                        Text(r.cents?.let(::formatEuro) ?: "–", style = Type.Clock, color = Ink.Secondary, maxLines = 1)
-                    }
-                }
+                HistoryLine(list[i]) { editing = list[i] }
             }
+        }
+    }
+}
+
+/** Eine Zeile des Verlaufs (auch in der Küchen-Übersicht für heute). */
+@Composable
+internal fun HistoryLine(r: HistoryRow, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClickLabel = "Bearbeiten", onClick = onClick).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(r.time?.let(::formatClock) ?: "–:–", style = Type.Clock, color = Ink.Tertiary)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(r.kind, style = Type.RowTitle, color = Ink.Primary)
+            val line = listOf(r.detail, if (r.edited) "bearbeitet" else "").filter { it.isNotEmpty() }.joinToString(" · ")
+            if (line.isNotEmpty()) Text(line, style = Type.RowHint, color = if (r.edited) BlockColors.Yellow else Ink.Tertiary)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(r.kcal?.let { "$it kcal" } ?: "– kcal", style = Type.Clock, color = Ink.Secondary, maxLines = 1)
+            Text(r.cents?.let(::formatEuro) ?: "–", style = Type.Clock, color = Ink.Secondary, maxLines = 1)
         }
     }
 }
@@ -130,7 +137,7 @@ private fun decimalText(s: String) = s.filter { it.isDigit() || it == ',' || it 
 
 /** Ein Eintrag zum Ändern (oder, mit [row] null, zum Nachtragen). Das Speichern rechnet Vorrat, Preis und Kalorien neu. */
 @Composable
-private fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Unit, onCancel: () -> Unit) {
+internal fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Unit, onCancel: () -> Unit) {
     val context = LocalContext.current
     val kitchen = remember { KitchenStore(context) }
     val table = remember { loadNutritionTable(context) }
@@ -142,10 +149,12 @@ private fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Unit
     var away by remember(row) { mutableStateOf(old?.away ?: false) }
     var dayText by remember(row) { mutableStateOf(formatDay(row?.day ?: LocalDate.now())) }
     var timeText by remember(row) { mutableStateOf(row?.time?.let(::formatClock).orEmpty()) }
-    var dishName by remember(row) { mutableStateOf(old?.dish) }
+    var dishName by remember(row) { mutableStateOf(old?.dish.takeIf { old?.away != true }) }
+    var awayName by remember(row) { mutableStateOf(old?.dish.takeIf { old?.away == true }.orEmpty()) }
+    var gramsText by remember(row) { mutableStateOf(old?.grams?.toString().orEmpty()) }
     var amounts by remember(row) { mutableStateOf(old?.takeIf { !it.away }?.used.orEmpty()) }
     var kcalText by remember(row) { mutableStateOf((old?.kcal ?: oldSnack?.kcal)?.toString().orEmpty()) }
-    var priceText by remember(row) { mutableStateOf((old?.cents ?: oldSnack?.cents)?.let { formatEuro(it).removeSuffix(" €") }.orEmpty()) }
+    var priceText by remember(row) { mutableStateOf((old?.cents ?: oldSnack?.cents)?.let { formatCents(it) }.orEmpty()) }
     var protein by remember(row) { mutableStateOf(old?.facts?.nutrients?.get(Nutrient.Protein)?.let(::formatAmount).orEmpty()) }
     var fat by remember(row) { mutableStateOf(old?.facts?.fat?.let(::formatAmount).orEmpty()) }
     var carbs by remember(row) { mutableStateOf(old?.facts?.carbs?.let(::formatAmount).orEmpty()) }
@@ -156,8 +165,8 @@ private fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Unit
     /** Selbst gekocht: Kalorien und Preis folgen den Mengen (danach von Hand änderbar). */
     fun recalc(list: List<Ingredient>) {
         amounts = list
-        kcalText = kcalOf(list, table, facts)?.toString().orEmpty()
-        priceText = mealCost(list, store.prices).cents?.let { formatEuro(it).removeSuffix(" €") }.orEmpty()
+        kcalText = cookedKcal(list, table, facts)?.toString().orEmpty()
+        priceText = mealCost(list, store.prices).cents?.let { formatCents(it) }.orEmpty()
     }
 
     Column(Modifier.fillMaxWidth().background(Ink.Surface, RoundedCornerShape(4.dp)).border(1.dp, Ink.Hairline, RoundedCornerShape(4.dp)).padding(18.dp)) {
@@ -193,13 +202,16 @@ private fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Unit
             }
             Text("Beim Speichern geht die alte Menge zurück in den Vorrat, die neue wird abgezogen.", style = Type.RowHint, color = Ink.Tertiary)
         }
-        Field("Kalorien (kcal)", kcalText, { kcalText = it.filter(Char::isDigit).take(5) }, KeyboardType.Number, mono = true)
-        Field("Preis in €", priceText, { priceText = decimalText(it) }, KeyboardType.Decimal, mono = true)
+        if (kind == EntryKind.Snack || !away) Field("Kalorien (kcal)", kcalText, { kcalText = it.filter(Char::isDigit).take(5) }, KeyboardType.Number, mono = true)
+        Field("Preis in ${Currency.symbol}", priceText, { priceText = decimalText(it) }, KeyboardType.Decimal, mono = true)
         if (kind != EntryKind.Snack && away) {
-            Field("Eiweiß (g)", protein, { protein = decimalText(it) }, KeyboardType.Decimal, mono = true)
-            Field("Fett (g)", fat, { fat = decimalText(it) }, KeyboardType.Decimal, mono = true)
-            Field("Kohlenhydrate (g)", carbs, { carbs = decimalText(it) }, KeyboardType.Decimal, mono = true)
-            Field("Ballaststoffe (g)", fiber, { fiber = decimalText(it) }, KeyboardType.Decimal, mono = true)
+            Field("Name des Gerichts", awayName, { awayName = it.take(60) })
+            Field("Gewicht (g, optional)", gramsText, { gramsText = it.filter(Char::isDigit).take(4) }, KeyboardType.Number, mono = true)
+            Text(
+                old?.facts?.let { f -> "Nährwerte: " + listOfNotNull(f.kcal?.let { "${Math.round(it)} kcal" }, f.nutrients.size.takeIf { it > 0 }?.let { "$it weitere" }).joinToString(", ") + " (Foto oder Online-Schätzung)." }
+                    ?: "Keine Nährwerte. Sie kommen nur vom Foto oder per Online-Schätzung in der Küche.",
+                style = Type.RowHint, color = Ink.Tertiary,
+            )
         }
         error?.let { Text(it, style = Type.RowHint, color = BlockColors.Red, modifier = Modifier.padding(top = 8.dp)) }
         Spacer(Modifier.height(10.dp))
@@ -222,16 +234,16 @@ private fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Unit
                         if (oldSnack != null) store.replaceSnack(oldSnack, oldSnack.copy(day = day, time = time, kcal = kcal ?: 0, cents = cents ?: 0))
                         else store.addSnack(kcal ?: 0, cents ?: 0, day, time)
                     } else {
-                        val typed = mapOf("Kcal" to kcalText, "Fat" to fat, "Carbs" to carbs, "Protein" to protein, "Fiber" to fiber)
                         val cost = mealCost(amounts, store.prices)
                         store.saveRecord(
                             old,
                             MealRecord(
                                 day, kind.meal!!, away, cents,
                                 unknown = if (!away && cents == cost.cents) cost.unknown.size else 0,
-                                dish = if (away) null else dishName,
-                                kcal = kcal,
-                                facts = if (away) awayFacts(typed, old?.facts?.nutrients.orEmpty() - Nutrient.Protein - Nutrient.Fiber) else null,
+                                dish = if (away) awayName.trim().ifEmpty { null } else dishName,
+                                kcal = if (away) old?.kcal else kcal,
+                                facts = if (away) old?.facts else null,
+                                grams = if (away) gramsText.toIntOrNull() else null,
                                 time = time,
                             ),
                             amounts.takeIf { !away && it.isNotEmpty() },

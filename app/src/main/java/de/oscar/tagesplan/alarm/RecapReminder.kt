@@ -39,7 +39,7 @@ object RecapReminder {
         val nm = context.getSystemService(NotificationManager::class.java)
         val records = MealStore(context).records
         val monday = weekStart(LocalDate.now())
-        if (records.none { !it.day.isBefore(monday) } || !nm.areNotificationsEnabled()) return
+        if (!KitchenStore(context).kitchenOn || records.none { !it.day.isBefore(monday) } || !nm.areNotificationsEnabled()) return
         val meals = MealStore(context)
         val recap = weekRecap(records, monday, KitchenStore(context).averageDays, meals.snacks)
         nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Wochen-Recap", NotificationManager.IMPORTANCE_DEFAULT))

@@ -86,10 +86,10 @@ class NutritionScanTest {
     @Test fun awayMealsFeedTheRadarWithReadValuesAndEstimates() {
         val day = LocalDate.of(2026, 12, 15)
         val read = MealRecord(day, Meal.Lunch, true, 450, kcal = 700, facts = Facts(kcal = 700.0, nutrients = mapOf(Nutrient.Protein to 30.0)))
-        val n = awayNutrients(read, refs, 2200)!!
+        val n = awayNutrients(read)!!
         assertEquals(30.0, n.getValue(Nutrient.Protein), 1e-9) // gelesen
-        assertEquals(Nutrient.Iron.dailyDefault * 700 / 2200, n.getValue(Nutrient.Iron), 1e-9) // geschätzt
-        assertNull(awayNutrients(MealRecord(day, Meal.Lunch, true, 450), refs, 2200))
+        assertNull(n[Nutrient.Iron]) // nichts erraten (seit 1.43.0)
+        assertNull(awayNutrients(MealRecord(day, Meal.Lunch, true, 450, kcal = 700)))
         val shares = weekShares(emptyList(), day, table, refs, away = listOf(read))
         assertEquals(30.0 / (Nutrient.Protein.dailyDefault * NUTRITION_DAYS * NUTRITION_MEAL_SHARE), shares.getValue(Nutrient.Protein), 1e-9)
         assertEquals(0.0, weekShares(emptyList(), day, table, refs, away = listOf(read.copy(away = false))).getValue(Nutrient.Protein), 0.0)

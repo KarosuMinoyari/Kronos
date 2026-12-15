@@ -1,5 +1,7 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.logic.Currency
+import de.oscar.tagesplan.logic.formatCents
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,7 +51,7 @@ internal fun IngredientTable() {
         // Der Text liegt hier, nicht im Vorrat: halbfertige Eingaben („1,“) dürfen stehen bleiben.
         var minimum by remember(item.name) { mutableStateOf(item.minimum?.let(::formatAmount).orEmpty()) }
         var price by remember(item.name) {
-            mutableStateOf(mealCost(listOf(Ingredient(item.name, priceAmount(item.unit), item.unit)), prices).cents?.let { formatEuro(it).removeSuffix(" €") }.orEmpty())
+            mutableStateOf(mealCost(listOf(Ingredient(item.name, priceAmount(item.unit), item.unit)), prices).cents?.let { formatCents(it) }.orEmpty())
         }
         Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
             Text(item.name + if (item.unit.isNotEmpty()) " (${item.unit})" else "", style = Type.RowTitle, color = Ink.Primary)
@@ -66,7 +68,7 @@ internal fun IngredientTable() {
                     }, KeyboardType.Decimal, mono = true)
                 }
                 Column(Modifier.weight(1f)) {
-                    Field(priceLabel(item.unit) + " (€)", price, { t ->
+                    Field(priceLabel(item.unit) + " (${Currency.symbol})", price, { t ->
                         price = decimal(t)
                         parseCents(price)?.let { meals.setPrice(Ingredient(item.name, priceAmount(item.unit), item.unit), it) }
                     }, KeyboardType.Decimal, mono = true)

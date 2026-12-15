@@ -46,6 +46,16 @@ class KitchenStore(context: Context) {
         get() = prefs.getString("dishes", null)?.let(::decodeDishes).orEmpty()
         set(v) = prefs.edit().putString("dishes", encodeDishes(v)).apply()
 
+    /** Ganze Küchenfunktion an/aus (erster Schalter in Optionen → Küche, Standard an). */
+    var kitchenOn: Boolean
+        get() = prefs.getBoolean("kitchenOn", true)
+        set(v) = prefs.edit().putBoolean("kitchenOn", v).apply()
+
+    /** Währungszeichen für alle Preise der Küche. */
+    var currency: String
+        get() = prefs.getString("currency", null) ?: "€"
+        set(v) = prefs.edit().putString("currency", v).apply()
+
     var threshold: Int
         get() = prefs.getInt("threshold", DEFAULT_READY_THRESHOLD)
         set(v) = prefs.edit().putInt("threshold", v).apply()

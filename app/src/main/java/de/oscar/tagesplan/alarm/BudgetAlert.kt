@@ -26,7 +26,7 @@ object BudgetAlert {
         val month = YearMonth.from(today).toString()
         val meals = MealStore(context)
         val spent = monthSpent(meals.records, meals.snacks, today)
-        if (!kitchen.budgetAlertOn || kitchen.budgetAlerted == month || !budgetReached(spent, kitchen.budgetCents)) return
+        if (!kitchen.kitchenOn || !kitchen.budgetAlertOn || kitchen.budgetAlerted == month || !budgetReached(spent, kitchen.budgetCents)) return
         val nm = context.getSystemService(NotificationManager::class.java)
         if (!nm.areNotificationsEnabled()) return
         kitchen.budgetAlerted = month
