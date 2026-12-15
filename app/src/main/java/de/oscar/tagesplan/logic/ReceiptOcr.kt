@@ -36,6 +36,6 @@ fun parseReceiptOcr(text: String): List<ReceiptLine> = text.lines().map(String::
     }
     name = name.replace(Regex("[^\\p{L} \\-]"), " ").replace(Regex("\\s+"), " ").trim()
     if (name.count { it.isLetter() } < 2) return@mapNotNull null
-    val pretty = name.lowercase(Locale.GERMAN).replaceFirstChar { it.titlecase(Locale.GERMAN) }
+    val pretty = cleanProductName(name).lowercase(Locale.GERMAN).replaceFirstChar { it.titlecase(Locale.GERMAN) }
     ReceiptLine(Ingredient(pretty, amount?.takeIf { it > 0 }, if (amount != null) unit else ""), cents)
 }

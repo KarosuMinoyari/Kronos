@@ -42,6 +42,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.logic.CARD_OUT_MS
+import de.oscar.tagesplan.logic.applyNames
+import de.oscar.tagesplan.logic.nameKey
 import de.oscar.tagesplan.logic.Ingredient
 import de.oscar.tagesplan.logic.ReceiptLine
 import de.oscar.tagesplan.logic.ReceiptReview
@@ -63,6 +65,15 @@ class ReceiptState {
     var open by mutableStateOf(false)
     var text by mutableStateOf("")
     var review by mutableStateOf<ReceiptReview?>(null)
+    /** Bereinigte Bon-Namen je Karte (vor dem Ersetzen durch gemerkte Namen); leer bei Handeingabe. */
+    var origin: List<String> = emptyList()
+
+    /** Erkannte Posten als Karten zeigen; bekannte Namen werden ersetzt. */
+    fun load(lines: List<ReceiptLine>, learned: Map<String, String>) {
+        origin = lines.map { it.item.name }
+        review = ReceiptReview(applyNames(lines, learned))
+        open = true
+    }
 }
 
 /**
@@ -72,11 +83,11 @@ class ReceiptState {
  */
 @Composable
 internal fun ReceiptEntry(state: ReceiptState, onAccept: (ReceiptLine) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val kitchen = remember { de.oscar.tagesplan.data.KitchenStore(ctx) }
+    val learnedNames = remember { mutableStateOf(kitchen.receiptNames) }
     // Foto vom Bon: lokale Texterkennung, Posten nur als Vorschlag (Karteikarten zum Bestätigen); das Foto wird nicht gespeichert.
-    val scanner = rememberTextScanner(false, "Keine Posten erkannt. Bon flach, gerade und gut beleuchtet?", { parseReceiptOcr(it).takeIf { l -> l.isNotEmpty() } }) { lines ->
-        state.open = true
-        state.review = ReceiptReview(lines)
-    }
+    val scanner = rememberTextScanner(false, "Keine Posten erkannt. Bon flach, gerade und gut beleuchtet?", { parseReceiptOcr(it).takeIf { l -> l.isNotEmpty() } }, receipt = true) { lines -> state.load(lines, learnedNames.value) }
     if (!state.open) {
         TextAction("Kassenbon eintragen", Ink.Secondary) { state.open = true }
         ScanActions(scanner, "Kassenbon")
@@ -105,7 +116,7 @@ internal fun ReceiptEntry(state: ReceiptState, onAccept: (ReceiptLine) -> Unit) 
                 val lines = parseReceipt(state.text)
                 Row {
                     TextAction(if (lines.isEmpty()) "Karten prüfen" else "${lines.size} Karten prüfen", if (lines.isEmpty()) Ink.Tertiary else BlockColors.Green) {
-                        if (lines.isNotEmpty()) state.review = ReceiptReview(lines)
+                        if (lines.isNotEmpty()) { state.origin = emptyList(); state.review = ReceiptReview(lines) }
                     }
                     Spacer(Modifier.width(24.dp))
                     TextAction("Abbrechen", Ink.Secondary, close)
@@ -117,7 +128,16 @@ internal fun ReceiptEntry(state: ReceiptState, onAccept: (ReceiptLine) -> Unit) 
                 key(review.index) {
                     ReceiptCard(
                         card,
-                        onAccept = { onAccept(it); state.review = review.accept(it) },
+                        onAccept = {
+                            // Geänderten Namen merken: beim nächsten Bon steht gleich der gewünschte.
+                            val raw = state.origin.getOrNull(review.index) ?: card.item.name
+                            if (it.item.name != card.item.name && nameKey(raw).isNotEmpty()) {
+                                learnedNames.value = learnedNames.value + (nameKey(raw) to it.item.name)
+                                kitchen.receiptNames = learnedNames.value
+                            }
+                            onAccept(it)
+                            state.review = review.accept(it)
+                        },
                         onDiscard = { state.review = review.discard() },
                     )
                 }

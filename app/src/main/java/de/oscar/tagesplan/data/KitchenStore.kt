@@ -1,6 +1,8 @@
 package de.oscar.tagesplan.data
 
 import de.oscar.tagesplan.logic.Facts
+import de.oscar.tagesplan.logic.decodeNames
+import de.oscar.tagesplan.logic.encodeNames
 import de.oscar.tagesplan.logic.decodeFacts
 import de.oscar.tagesplan.logic.encodeFacts
 import de.oscar.tagesplan.R
@@ -131,6 +133,11 @@ class KitchenStore(context: Context) {
     var budgetAlerted: String?
         get() = prefs.getString("budgetAlerted", null)
         set(v) = prefs.edit().putString("budgetAlerted", v).apply()
+
+    /** Gemerkte Korrekturen von Bon-Namen („denner poulet“ → „Hühnerbrust“), Schlüssel [nameKey]. */
+    var receiptNames: Map<String, String>
+        get() = prefs.getString("receiptNames", null)?.let(::decodeNames).orEmpty()
+        set(v) = prefs.edit().putString("receiptNames", encodeNames(v)).apply()
 
     /** Von Hand auf die Einkaufsliste gelegt (Nährwert-Vorschläge); fällt beim Abhaken weg. */
     var extraShopping: List<Ingredient>

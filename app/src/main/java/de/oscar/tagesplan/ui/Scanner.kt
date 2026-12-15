@@ -55,7 +55,7 @@ fun hasCameraPermission(context: Context) = ContextCompat.checkSelfPermission(co
  * Entsperren); sonst oder ohne Erlaubnis die System-Kamera. [parse] macht aus dem erkannten Text das Ergebnis (null = nichts).
  */
 @Composable
-fun <T> rememberTextScanner(inApp: Boolean, nothing: String, parse: (String) -> T?, requirePermission: Boolean = false, onResult: (T) -> Unit): Scanner {
+fun <T> rememberTextScanner(inApp: Boolean, nothing: String, parse: (String) -> T?, requirePermission: Boolean = false, receipt: Boolean = false, onResult: (T) -> Unit): Scanner {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -81,7 +81,7 @@ fun <T> rememberTextScanner(inApp: Boolean, nothing: String, parse: (String) -> 
         busy = true
         message = null
         scope.launch {
-            val text = withContext(Dispatchers.Default) { TextReader.read(context, uri) }
+            val text = withContext(Dispatchers.Default) { TextReader.read(context, uri, receipt) }
             file.delete()
             handle(text)
         }
@@ -91,7 +91,7 @@ fun <T> rememberTextScanner(inApp: Boolean, nothing: String, parse: (String) -> 
         capturing = false
         busy = true
         message = null
-        scope.launch { handle(withContext(Dispatchers.Default) { TextReader.read(context, bitmap) }) }
+        scope.launch { handle(withContext(Dispatchers.Default) { TextReader.read(context, bitmap, receipt) }) }
     }
     val shoot = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) read(photo) else file.delete() }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(::read) }
