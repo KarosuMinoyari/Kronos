@@ -26,13 +26,16 @@ data class RatedDay(val day: LocalDate, val rating: DayRating)
 class RatingStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("rating", Context.MODE_PRIVATE)
 
-    /** Vom Wecker beim ersten „Aufstehen“: Verspätung und Bildschirmzeit der letzten Schlafzeit, gehören zu [day]. */
-    fun recordMorning(day: LocalDate, minutesLate: Long, screenMinutes: Long) {
-        prefs.edit().putString("m:$day", "$minutesLate,$screenMinutes").apply()
+    /**
+     * Vom Wecker beim ersten „Aufstehen“: Verspätung und Bildschirmzeit der letzten Schlafzeit, gehören zu [day].
+     * [screenMinutes] null = in der Nacht kein Block „Schlafen“: dann zählt im Rhythmus nur das Aufstehen.
+     */
+    fun recordMorning(day: LocalDate, minutesLate: Long, screenMinutes: Long?) {
+        prefs.edit().putString("m:$day", "$minutesLate,${screenMinutes ?: ""}").apply()
     }
 
-    private fun morning(day: LocalDate): Pair<Long, Long>? =
-        prefs.getString("m:$day", null)?.split(',')?.let { p -> p.getOrNull(0)?.toLongOrNull()?.let { it to (p.getOrNull(1)?.toLongOrNull() ?: 0L) } }
+    private fun morning(day: LocalDate): Pair<Long, Long?>? =
+        prefs.getString("m:$day", null)?.split(',')?.let { p -> p.getOrNull(0)?.toLongOrNull()?.let { it to p.getOrNull(1)?.toLongOrNull() } }
 
     val streak: Streak
         get() = Streak(

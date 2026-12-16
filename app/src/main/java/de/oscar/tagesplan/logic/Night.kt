@@ -18,15 +18,18 @@ data class Night(val day: LocalDate, val since: LocalTime)
 
 /**
  * Nacht bei [now], sonst null: von der Schlafenszeit bis kurz vor dem Ende des Schlafblocks (dort beginnt schon das
- * Frühstücks-Fenster). Beginnt der Schlafblock erst nach Mitternacht, gehört er zum Vortag.
+ * Frühstücks-Fenster). Jede Nacht nach dem Plan ihres Datums ([plans]: Wochentag, Datum, Vorlage, Abend-Wahl);
+ * ein Tag ohne Block „Schlafen“ nimmt [NIGHT_DEFAULT_START] bis [NIGHT_DEFAULT_END]. Beginnt der Schlafblock erst nach
+ * Mitternacht, gehört er zum Vortag.
  */
-fun nightAt(plan: List<PlanBlock>, now: LocalDateTime): Night? {
-    val (start, end) = lastSleepWindow(plan, now) ?: run {
-        var from = now.toLocalDate().atTime(NIGHT_DEFAULT_START)
-        if (from.isAfter(now)) from = from.minusDays(1)
-        from to from.toLocalDate().plusDays(1).atTime(NIGHT_DEFAULT_END)
-    }
-    if (!now.isBefore(end.minusMinutes(Meal.Breakfast.padMinutes.toLong()))) return null
-    val day = start.toLocalDate()
-    return Night(if (start.hour < 12) day.minusDays(1) else day, start.toLocalTime())
+fun nightAt(plans: DayPlans, now: LocalDateTime): Night? {
+    val span = lastSleepSpan(plans, now) { date ->
+        SleepSpan(date.atTime(NIGHT_DEFAULT_START), date.plusDays(1).atTime(NIGHT_DEFAULT_END), null)
+    } ?: return null
+    if (!now.isBefore(span.to.minusMinutes(Meal.Breakfast.padMinutes.toLong()))) return null
+    val day = span.from.toLocalDate()
+    return Night(if (span.from.hour < 12) day.minusDays(1) else day, span.from.toLocalTime())
 }
+
+/** Nacht bei jeden Tag gleichem [plan]. */
+fun nightAt(plan: List<PlanBlock>, now: LocalDateTime): Night? = nightAt({ plan }, now)

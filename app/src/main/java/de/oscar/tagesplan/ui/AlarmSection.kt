@@ -61,7 +61,9 @@ import de.oscar.tagesplan.lock.LockCardService
 import de.oscar.tagesplan.logic.WAKE_FULL_MINUTES
 import de.oscar.tagesplan.logic.WAKE_HALF_MINUTES
 import de.oscar.tagesplan.logic.formatClock
-import de.oscar.tagesplan.logic.wakeBlock
+import de.oscar.tagesplan.logic.WAKE_TITLE
+import de.oscar.tagesplan.logic.nextWakeTime
+import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
 import java.time.LocalDateTime
@@ -80,15 +82,17 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { recheck++ }
     val status = remember(active, recheck, enabled, plan) { AlarmStatus.of(context) }
     val next = remember(active, recheck, enabled, plan) { Alarm.next(context) }
-    val wake = wakeBlock(plan)
+    // Nächste Weckzeit nach dem Plan des jeweiligen Tages (Wochentag, Datum, Vorlage); gilt auch bei ausgeschaltetem Wecker.
+    val nextWake = remember(active, recheck, plan) { nextWakeTime(PlanStore(context).templates(), LocalDateTime.now()) }
+    val wake = nextWake?.let { "„$WAKE_TITLE“ des Tages (Wochenplan und Daten zählen), als Nächstes ${DAY.format(it)} ${formatClock(it.toLocalTime())}" }
 
     SettingRow(
         label = "Wecker",
         hint = when {
-            wake == null -> "Kein Block „Aufstehen“ im Plan: es gibt keine Weckzeit."
-            !Alarm.repeats(context) -> "Klingelt zu Beginn von „${wake.title}“ (${formatClock(wake.start)}). Ohne Küche (Optionen → Funktionen) keine Wiederholung: „Aufstehen“ beendet ihn. " +
+            wake == null -> "Kein Block „Aufstehen“ im Plan (auch nicht im Wochenplan): es gibt keine Weckzeit."
+            !Alarm.repeats(context) -> "Klingelt zu Beginn von $wake. Ohne Küche (Optionen → Funktionen) keine Wiederholung: „Aufstehen“ beendet ihn. " +
                 "Aus = sofort Ruhe."
-            else -> "Klingelt zu Beginn von „${wake.title}“ (${formatClock(wake.start)}) und alle $SNOOZE_MINUTES Minuten wieder, bis Frühstück abgehakt ist. " +
+            else -> "Klingelt zu Beginn von $wake und alle $SNOOZE_MINUTES Minuten wieder, bis Frühstück abgehakt ist. " +
                 "Aus = sofort Ruhe."
         },
         value = if (enabled) "AN" else "AUS",

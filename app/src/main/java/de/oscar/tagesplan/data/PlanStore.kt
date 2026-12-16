@@ -1,7 +1,9 @@
 package de.oscar.tagesplan.data
 
 import android.content.Context
+import de.oscar.tagesplan.logic.DayPlans
 import de.oscar.tagesplan.logic.decodePlan
+import de.oscar.tagesplan.logic.templateOn
 import de.oscar.tagesplan.logic.encodePlan
 import de.oscar.tagesplan.logic.isAutoScored
 import de.oscar.tagesplan.logic.WeekImport
@@ -74,6 +76,22 @@ class PlanStore(context: Context) {
 
     /** Plan für [date]: Eintrag des Datums oder Vorlage des Wochentags (sonst Tagesplan, Abend nach der Wahl des Tages) plus Termine. */
     fun forDay(date: LocalDate = LocalDate.now()): List<PlanBlock> = week().planFor(load(), date, eveningChoice(date))
+
+    /** Plan je Datum mit Terminen, wie Heute ihn zeigt (Schlafzeit, Nacht-Rating). Liest Plan und Wochenplan nur einmal. */
+    fun days(): DayPlans {
+        val base = load()
+        val week = week()
+        val choices = eveningChoices()
+        return { date -> week.planFor(base, date, choices.optString(date.toString()).ifEmpty { null }) }
+    }
+
+    /** Vorlage je Datum ohne Termine (Weckzeit, Aufsteh-Punkte), wie bei den Block-Weckern. */
+    fun templates(): DayPlans {
+        val base = load()
+        val week = week()
+        val choices = eveningChoices()
+        return { date -> week.templateOn(base, date, choices.optString(date.toString()).ifEmpty { null }) }
+    }
 
     /** Abend-Wahl je Datum (nur dieser Tag; 35 Tage aufbewahrt, damit das Rating vergangene Tage richtig bewertet). */
     fun eveningChoice(date: LocalDate): String? = eveningChoices().optString(date.toString()).ifEmpty { null }

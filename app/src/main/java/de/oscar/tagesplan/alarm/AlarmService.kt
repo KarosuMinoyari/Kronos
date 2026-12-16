@@ -76,9 +76,11 @@ class AlarmService : Service() {
             AlarmKind.Test -> { store.testAt = null; !store.featureOn }
             AlarmKind.Repeat -> !store.wakeActive || !Alarm.repeats(this) || store.morning?.let { breakfastDone(QuestStore(this).load(), it.toLocalDate()) } ?: true
             AlarmKind.Wake -> {
-                val block = wakeBlock(PlanStore(this).load())
+                // Aufsteh-Block aus der Vorlage des Tages, für den der Wecker gesetzt war (Wochentag, Datum).
+                val date = (store.pendingAt ?: LocalDateTime.now()).toLocalDate()
+                val block = wakeBlock(PlanStore(this).templates()(date))
                 if (store.wakeActive && block != null) {
-                    store.morning = (store.pendingAt ?: LocalDateTime.now()).toLocalDate().atTime(block.start)
+                    store.morning = date.atTime(block.start)
                     store.repeatAt = null
                 }
                 !store.wakeActive || block == null

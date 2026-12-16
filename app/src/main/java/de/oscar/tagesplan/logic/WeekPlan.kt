@@ -443,6 +443,10 @@ fun WeekPlan?.planFor(base: List<PlanBlock>, date: LocalDate, choice: String? = 
     return planForDay(d.templateFor(base, choice), d.entries)
 }
 
+/** Vorlage für ein Datum ohne Termine (Datum vor Wochentag, sonst [base], Abend nach [choice]); danach richtet sich der Wecker. */
+fun WeekPlan?.templateOn(base: List<PlanBlock>, date: LocalDate, choice: String? = null): List<PlanBlock> =
+    this?.dayOn(date)?.templateFor(base, choice) ?: base
+
 /** Vorlage des Tages (sonst [base]); mit Abend-Wahl ersetzen ab „ab“ die Blöcke der gewählten Variante alle Blöcke von dort an. */
 fun WeekDay.templateFor(base: List<PlanBlock>, choice: String?): List<PlanBlock> {
     val t = template ?: base

@@ -66,10 +66,11 @@ object Alarm {
             if (repeat != null && repeat.isAfter(now) && morning != null && repeats(context) && !breakfastDone(QuestStore(context).load(), morning.toLocalDate())) {
                 candidates += repeat to AlarmKind.Repeat
             }
+            // Weckzeit je Tag aus dessen Vorlage (Wochentag, Datum, Abend-Wahl); ohne „Aufstehen“ an dem Tag kein Wecker.
             // Frühstück schon abgehakt: der Morgenwecker dieses Tages ist aus, erst der nächste zählt.
-            val plan = PlanStore(context).load()
-            nextWakeTime(plan, now)?.let { at ->
-                val next = if (breakfastDone(QuestStore(context).load(), at.toLocalDate())) nextWakeTime(plan, at) else at
+            val templates = PlanStore(context).templates()
+            nextWakeTime(templates, now)?.let { at ->
+                val next = if (breakfastDone(QuestStore(context).load(), at.toLocalDate())) nextWakeTime(templates, at) else at
                 next?.let { candidates += it to AlarmKind.Wake }
             }
         }
@@ -100,8 +101,8 @@ object Alarm {
         val now = LocalDateTime.now()
         val today = now.toLocalDate()
         if (store.scoredOn == today) return store.summary
-        val plan = PlanStore(context).load()
-        val score = scoreMorning(plan, ScreenLog.sessions(context), morning, now)
+        val plans = PlanStore(context)
+        val score = scoreMorning(plans.templates(), plans.days(), ScreenLog.sessions(context), morning, now)
         val quests = QuestStore(context)
         quests.save(
             quests.load()
@@ -110,7 +111,7 @@ object Alarm {
         )
         val late = if (score.minutesLate == 0L) "pünktlich" else "${score.minutesLate} Min nach dem Wecker"
         val summary = "Aufgestanden ${formatClock(now.toLocalTime())}, $late: +${score.wakePoints} P\n" +
-            "Schlafzeit: ${score.screenMinutes} Min Bildschirm: +${score.sleepPoints} P"
+            (score.screenMinutes?.let { "Schlafzeit: $it Min Bildschirm: +${score.sleepPoints} P" } ?: "Schlafzeit: kein Block „Schlafen“ in dieser Nacht")
         store.scoredOn = today
         store.summary = summary
         RatingStore(context).recordMorning(today, score.minutesLate, score.screenMinutes)

@@ -162,7 +162,8 @@ class LockCardActivity : ComponentActivity() {
                 // Nachts: vorläufiges Rating des Tages, neu gerechnet je Minute und nach jedem Öffnen.
                 val night = remember(now, meals.version, plan) {
                     val ratings = RatingStore(this@LockCardActivity)
-                    nightAt(plan, now)?.takeIf { ratings.nightOn }?.let { NightRating(it.day, it.since, ratings.rate(it.day), ratings.streak.count) }
+                    // Jede Nacht nach dem Plan ihres Datums (nach Mitternacht gilt noch die Schlafzeit des Vortags).
+                    nightAt(PlanStore(this@LockCardActivity).days(), now)?.takeIf { ratings.nightOn }?.let { NightRating(it.day, it.since, ratings.rate(it.day), ratings.streak.count) }
                 }
                 // Ohne Küche keine Teller, kein Schieber, kein Snack-Knopf und kein leerer Platz dafür.
                 val kitchenOn = remember(now) { KitchenStore(this@LockCardActivity).kitchenOn }
