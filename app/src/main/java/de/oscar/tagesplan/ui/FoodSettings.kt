@@ -89,19 +89,7 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
         hint = "Klingelt, bis das Frühstück abgehakt ist. Ein und aus, Ton und Lautstärke unter Optionen → Wecker.",
     )
 
-    var ask by remember { mutableStateOf(PlanStore(context).eveningAsk) }
-    SettingRow(
-        label = "Frage zur Abend-Wahl",
-        hint = "Benachrichtigung „Wo isst du heute?“ 30 Minuten vor „ab“ mit einem Knopf je Variante, nur an Tagen mit „abend“ im Wochenplan und nur ohne Wahl. " +
-            "Gewählt wird sonst auf Heute oder der Karte; ohne Wahl gilt „standard“.",
-        value = if (ask) "AN" else "AUS",
-        valueColor = if (ask) BlockColors.Green else Ink.Tertiary,
-        modifier = Modifier.toggleable(ask, role = Role.Switch) { on ->
-            ask = on
-            PlanStore(context).eveningAsk = on
-            EveningReminder.sync(context)
-        },
-    )
+    EveningAskRow()
 
     Spacer(Modifier.height(32.dp))
     Label("Übersicht und Recap")
@@ -176,4 +164,23 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
     Spacer(Modifier.height(32.dp))
     Label("Essenskosten pro Monat")
     CostOverview(remember { MealStore(context).let { monthCosts(it.records, it.snacks) } })
+}
+
+/** Schalter „Frage zur Abend-Wahl“; steht unter Optionen → Küche, bei ausgeschalteter Küche unter Tagesplan → Wochenplan. */
+@Composable
+internal fun EveningAskRow() {
+    val context = LocalContext.current
+    var ask by remember { mutableStateOf(PlanStore(context).eveningAsk) }
+    SettingRow(
+        label = "Frage zur Abend-Wahl",
+        hint = "Benachrichtigung „Wo isst du heute?“ 30 Minuten vor „ab“ mit einem Knopf je Variante, nur an Tagen mit „abend“ im Wochenplan und nur ohne Wahl. " +
+            "Gewählt wird sonst auf Heute oder der Karte; ohne Wahl gilt „standard“.",
+        value = if (ask) "AN" else "AUS",
+        valueColor = if (ask) BlockColors.Green else Ink.Tertiary,
+        modifier = Modifier.toggleable(ask, role = Role.Switch) { on ->
+            ask = on
+            PlanStore(context).eveningAsk = on
+            EveningReminder.sync(context)
+        },
+    )
 }

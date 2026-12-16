@@ -38,6 +38,10 @@ internal enum class LineIcon(val path: String) {
     Lock("M5 10.5 H19 V20.5 H5 Z M8 10.5 V7.5 A4 4 0 0 1 16 7.5 V10.5 M12 14 V17"),
     Graphics("M6 3.5 H20.5 V18 L18 20.5 H3.5 V6 Z M8 8 H16 V16 H8 Z"),
     Info("M4 4 H20 V20 H4 Z M12 10.5 V16.5 M12 7 V8"),
+    Toggles(
+        "M7 3.5 H17 A3.5 3.5 0 0 1 17 10.5 H7 A3.5 3.5 0 0 1 7 3.5 Z M15.25 7 A1.75 1.75 0 1 0 18.75 7 A1.75 1.75 0 1 0 15.25 7 Z " +
+            "M7 13.5 H17 A3.5 3.5 0 0 1 17 20.5 H7 A3.5 3.5 0 0 1 7 13.5 Z M5.25 17 A1.75 1.75 0 1 0 8.75 17 A1.75 1.75 0 1 0 5.25 17 Z",
+    ),
 }
 
 private val parsed = mutableMapOf<LineIcon, Path>()

@@ -806,28 +806,16 @@ internal fun DishEditor(initial: Dish, onSave: (Dish) -> Unit, onDelete: () -> U
     }
 }
 
-/** Optionen → Küche: Schwelle der Einkaufsliste und tägliche Erinnerung. */
+/** Optionen → Küche: Schwelle der Einkaufsliste und tägliche Erinnerung. Ein und aus seit 1.45.0 unter Optionen → Funktionen. */
 @Composable
-internal fun KitchenSettings(): Boolean {
+internal fun KitchenSettings() {
     val context = LocalContext.current
     val store = remember { KitchenStore(context) }
-    var kitchenOn by remember { mutableStateOf(store.kitchenOn) }
     var threshold by remember { mutableStateOf(store.threshold) }
     var reminderOn by remember { mutableStateOf(store.reminderOn) }
     var reminderAt by remember { mutableStateOf(store.reminderAt) }
     var editingTime by remember { mutableStateOf(false) }
-    SettingRow(
-        label = "Küche",
-        hint = "Aus: kein Küche-Tab, keine Teller, Schieber und Snack-Knöpfe, keine Erinnerungen, Recap oder Budget-Warnung. Alle Daten bleiben erhalten.",
-        value = if (kitchenOn) "AN" else "AUS",
-        valueColor = if (kitchenOn) BlockColors.Green else Ink.Tertiary,
-        modifier = Modifier.toggleable(kitchenOn, role = Role.Switch) { on ->
-            kitchenOn = on
-            store.kitchenOn = on
-            KitchenReminder.sync(context)
-        },
-    )
-    if (!kitchenOn) return false
+    Text("Küche und Snacks ein- und ausschalten: Optionen → Funktionen.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
     var currency by remember { mutableStateOf(Currency.symbol) }
     SortChips(Currency.options, currency, { it }, title = "Währung") {
         currency = it
@@ -923,7 +911,6 @@ internal fun KitchenSettings(): Boolean {
     } else {
         SettingRow("Uhrzeit der Erinnerung", formatClock(reminderAt), Ink.Primary, Modifier.clickable { editingTime = true })
     }
-    return true
 }
 
 /** Füllstand einer Standardsache gegenüber der Mindestmenge. */

@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
 import de.oscar.tagesplan.data.DefaultPlan
+import de.oscar.tagesplan.data.KitchenStore
 import de.oscar.tagesplan.alarm.EveningReminder
 import de.oscar.tagesplan.logic.Evening
 import de.oscar.tagesplan.ui.EveningChips
@@ -163,6 +164,8 @@ class LockCardActivity : ComponentActivity() {
                     val ratings = RatingStore(this@LockCardActivity)
                     nightAt(plan, now)?.takeIf { ratings.nightOn }?.let { NightRating(it.day, it.since, ratings.rate(it.day), ratings.streak.count) }
                 }
+                // Ohne Küche keine Teller, kein Schieber, kein Snack-Knopf und kein leerer Platz dafür.
+                val kitchenOn = remember(now) { KitchenStore(this@LockCardActivity).kitchenOn }
                 LockCard(
                     now, plan, shop.frameItem.id, cardPaint(shop.colorItem.id), motion = shown && shop.motion, fps = shop.fps,
                     backgroundId = shop.backgroundItem.id.takeIf { shop.backgroundOn }, backgroundLevel = backgroundLevel, frameLevel = shop.frameLevelOf(shop.frameItem.id), onDismiss = ::finish,
@@ -172,7 +175,7 @@ class LockCardActivity : ComponentActivity() {
                         EveningReminder.choose(this@LockCardActivity, LocalDate.now(), name)
                         loadPlan()
                     },
-                    meals = meals,
+                    meals = meals.takeIf { kitchenOn },
                     night = night,
                 )
                 MealSheet(meals)

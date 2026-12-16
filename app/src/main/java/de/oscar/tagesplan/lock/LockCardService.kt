@@ -140,8 +140,8 @@ class LockCardService : Service() {
             sync(context)
         }
 
-        /** Dienst läuft, solange Karte oder Wecker an ist. */
-        fun shouldRun(context: Context) = isEnabled(context) || AlarmStore(context).enabled
+        /** Dienst läuft, solange Karte oder Wecker an ist (Wecker nur mit eingeschalteter Funktion). */
+        fun shouldRun(context: Context) = isEnabled(context) || AlarmStore(context).wakeActive
 
         fun sync(context: Context) {
             val intent = Intent(context, LockCardService::class.java)

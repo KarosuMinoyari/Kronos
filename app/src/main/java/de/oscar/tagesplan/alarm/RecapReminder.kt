@@ -31,6 +31,8 @@ object RecapReminder {
 
     fun sync(context: Context) {
         val am = context.getSystemService(AlarmManager::class.java)
+        am.cancel(intent(context))
+        if (!KitchenStore(context).kitchenOn) return // Küche aus: kein Recap, beim Einschalten neu geplant
         val at = nextRecap(LocalDateTime.now(), KitchenStore(context).recapAt)
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), intent(context))
     }

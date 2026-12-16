@@ -59,6 +59,8 @@ import de.oscar.tagesplan.data.Backgrounds
 import de.oscar.tagesplan.data.CardColors
 import de.oscar.tagesplan.data.Frames
 import de.oscar.tagesplan.data.PlanBlock
+import de.oscar.tagesplan.logic.Feature
+import de.oscar.tagesplan.logic.Features
 import de.oscar.tagesplan.logic.FpsChoices
 import de.oscar.tagesplan.logic.SwapStyle
 import de.oscar.tagesplan.data.ViewStore
@@ -101,14 +103,18 @@ import de.oscar.tagesplan.ui.theme.Ink
 import de.oscar.tagesplan.ui.theme.Type
 import java.time.LocalTime
 
-/** Seiten der Optionen: Startseite mit Kacheln, jede Kachel öffnet eine eigene Seite. */
-enum class SettingsPage(val title: String, val hint: String, internal val icon: LineIcon) {
+/**
+ * Seiten der Optionen: Startseite mit Kacheln, jede Kachel öffnet eine eigene Seite.
+ * [feature]: Kachel nur, solange diese Funktion an ist (Optionen → Funktionen).
+ */
+enum class SettingsPage(val title: String, val hint: String, internal val icon: LineIcon, val feature: Feature? = null) {
     Home("Optionen", "", LineIcon.Gear),
+    Features("Funktionen", "Tabs und Bereiche ein- und ausschalten", LineIcon.Toggles),
     Graphics("Grafik", "Rahmen, Farbe, Hintergrund, Bewegung, Übergänge", LineIcon.Graphics),
-    Alarm("Wecker", "Weckton, Probe-Wecker, Erlaubnisse", LineIcon.Alarm),
+    Alarm("Wecker", "Weckton, Probe-Wecker, Erlaubnisse", LineIcon.Alarm, Feature.Alarm),
     Lock("Sperrbildschirm", "Karte, Erlaubnisse, Xiaomi", LineIcon.Lock),
     Plan("Tagesplan", "Blöcke, Punkte, Standard", LineIcon.Calendar),
-    Kitchen("Küche", "Essenszeiten, Einkauf, Kosten", LineIcon.Kitchen),
+    Kitchen("Küche", "Essenszeiten, Einkauf, Kosten", LineIcon.Kitchen, Feature.Kitchen),
     App("App", "Quests, Punkte, Update, Version", LineIcon.Info),
 }
 
@@ -139,6 +145,8 @@ fun SettingsScreen(
     onTodosChange: (List<TodoItem>) -> Unit,
     questsDown: Boolean = true,
     onQuestsDown: (Boolean) -> Unit = {},
+    features: Features = Features(),
+    onFeature: (Feature, Boolean) -> Unit = { _, _ -> },
 ) {
     Column(
         Modifier
@@ -151,12 +159,14 @@ fun SettingsScreen(
             Spacer(Modifier.height(4.dp))
         }
         when (page) {
-            SettingsPage.Home -> SettingsTiles(onOpen)
+            SettingsPage.Home -> SettingsTiles(onOpen, features)
+            SettingsPage.Features -> FeatureSettings(features, onFeature)
             SettingsPage.Graphics -> {
-                CardDesignSection(shop, active, streak, onShopChange, onPreview, points, onUpgradeFrame)
+                val shopOn = features.isOn(Feature.Shop)
+                CardDesignSection(shop, active, streak, onShopChange, onPreview, points, onUpgradeFrame, shopOn)
                 Spacer(Modifier.height(44.dp))
                 Section("Sperrbildschirm-Effekt")
-                EffectSettings(shop, points, onShopChange, onUpgradeEffect)
+                EffectSettings(shop, points, onShopChange, onUpgradeEffect, shopOn)
                 Spacer(Modifier.height(44.dp))
                 Section("Übergang beim Blockwechsel")
                 SwapSettings(plan)
@@ -164,13 +174,14 @@ fun SettingsScreen(
             SettingsPage.Alarm -> AlarmSection(active, plan)
             SettingsPage.Lock -> LockCardSection(active)
             SettingsPage.Plan -> {
-                PlanEditor(plan, onPlanChange)
+                PlanEditor(plan, onPlanChange, calendarOn = features.isOn(Feature.Calendar))
                 Spacer(Modifier.height(44.dp))
                 Section("Wochenplan")
-                WeekImportSection(week, onImportWeek, onClearWeek, onRemoveDate)
+                WeekImportSection(week, onImportWeek, onClearWeek, onRemoveDate, kitchenOn = features.isOn(Feature.Kitchen))
             }
             SettingsPage.Kitchen -> {
-                if (KitchenSettings()) FoodSettings(todos, onTodosChange)
+                KitchenSettings()
+                FoodSettings(todos, onTodosChange)
             }
             SettingsPage.App -> {
                 SettingRow(
@@ -201,8 +212,8 @@ fun SettingsScreen(
 
 /** Große Kacheln, zwei pro Reihe: Icon oben, Name und kurzer Inhalt unten. */
 @Composable
-private fun SettingsTiles(onOpen: (SettingsPage) -> Unit) {
-    SettingsPage.entries.drop(1).chunked(2).forEach { pair ->
+private fun SettingsTiles(onOpen: (SettingsPage) -> Unit, features: Features) {
+    SettingsPage.entries.drop(1).filter { p -> p.feature?.let(features::isOn) ?: true }.chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             pair.forEach { p ->
                 Column(
@@ -326,7 +337,7 @@ private fun LockCardSection(active: Boolean) {
 
 /** Live-Vorschau, gekaufte Rahmen, gekaufte Rahmenfarben und Schalter für die Bewegung. */
 @Composable
-private fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onShopChange: (ShopState) -> Unit, onPreview: (ShopItem) -> Unit, points: Int, onUpgradeFrame: (ShopItem) -> Unit) {
+private fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onShopChange: (ShopState) -> Unit, onPreview: (ShopItem) -> Unit, points: Int, onUpgradeFrame: (ShopItem) -> Unit, shopOn: Boolean) {
     val frame = shop.frameItem
     val color = shop.colorItem
     val paint = cardPaint(color.id)
@@ -362,7 +373,8 @@ private fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onS
                 }
                 if (isSelected) Label("Aktiv", color = paint.accent)
             }
-            upgradePrice(shop.frameLevelOf(item.id))?.let { price ->
+            // Upgrades kosten Punkte: nur mit eingeschaltetem Shop.
+            upgradePrice(shop.frameLevelOf(item.id))?.takeIf { shopOn }?.let { price ->
                 TextAction("Stärker machen: ${frameLevelLabel(shop.frameLevelOf(item.id) + 1)} für $price P", if (points >= price) Ink.Primary else Ink.Tertiary) {
                     if (points >= price) onUpgradeFrame(item)
                 }
@@ -436,7 +448,7 @@ private fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onS
             }
         }
     }
-    if ((Frames + CardColors + Backgrounds).any { !shop.owns(it) }) {
+    if (shopOn && (Frames + CardColors + Backgrounds).any { !shop.owns(it) }) {
         Spacer(Modifier.height(12.dp))
         Text("Weitere Rahmen, Farben und Hintergründe gibt es im Shop.", style = Type.RowHint, color = Ink.Tertiary)
     }
@@ -484,11 +496,12 @@ private fun FpsPicker(fps: Int, enabled: Boolean, accent: Color, onChange: (Int)
  * Upgrade auf eine stärkere Stufe gegen Punkte. Seit 1.31.0 gibt es Effekte nur im Shop (keine Streak-Freischaltung).
  */
 @Composable
-private fun EffectSettings(shop: ShopState, points: Int, onShopChange: (ShopState) -> Unit, onUpgrade: (LockEffect) -> Unit) {
+private fun EffectSettings(shop: ShopState, points: Int, onShopChange: (ShopState) -> Unit, onUpgrade: (LockEffect) -> Unit, shopOn: Boolean) {
     val today = LocalDate.now()
     val active = shop.activeEffect(today)
     Text(
-        "Effekte gibt es im Shop: $EFFECT_RENT_PRICE P für $EFFECT_RENT_DAYS Tage. Stärkere Stufen bleiben dauerhaft.",
+        if (shopOn) "Effekte gibt es im Shop: $EFFECT_RENT_PRICE P für $EFFECT_RENT_DAYS Tage. Stärkere Stufen bleiben dauerhaft."
+        else "Der Shop ist ausgeschaltet (Optionen → Funktionen). Gekaufte Effekte laufen bis zum Ablauf weiter.",
         style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp),
     )
     SettingRow(
@@ -512,7 +525,7 @@ private fun EffectSettings(shop: ShopState, points: Int, onShopChange: (ShopStat
         val level = shop.effectLevelOf(effect)
         val chosen = shop.effectChoice == effect.id
         val source = listOfNotNull(
-            if (days > 0) "gekauft: noch $days ${if (days == 1L) "Tag" else "Tage"}" else "im Shop kaufbar",
+            if (days > 0) "gekauft: noch $days ${if (days == 1L) "Tag" else "Tage"}" else if (shopOn) "im Shop kaufbar" else "nicht gekauft",
             effectLevelLabel(effect, level),
         ).joinToString(" · ")
         SettingRow(
@@ -533,7 +546,7 @@ private fun EffectSettings(shop: ShopState, points: Int, onShopChange: (ShopStat
             modifier = Modifier.selectable(chosen, enabled = available, role = Role.RadioButton) { onShopChange(shop.copy(effectChoice = effect.id)) },
         )
         val price = upgradePrice(level)
-        if (available && price != null) {
+        if (available && price != null && shopOn) {
             TextAction("Stärker machen: ${effectLevelLabel(effect, level + 1)} für $price P", if (points >= price) Ink.Primary else Ink.Tertiary) {
                 if (points >= price) onUpgrade(effect)
             }
@@ -544,12 +557,16 @@ private fun EffectSettings(shop: ShopState, points: Int, onShopChange: (ShopStat
 // --- Tagesplan ---
 
 @Composable
-private fun PlanEditor(plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>?) -> Unit) {
+private fun PlanEditor(plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>?) -> Unit, calendarOn: Boolean) {
     val blocks = plan.sortedBy { it.start }
     // Index des geöffneten Blocks; blocks.size = neuer Block.
     var editing by remember { mutableStateOf<Int?>(null) }
 
-    Text("Verschieben per Ziehen: Kalender → Bearbeiten, Griff ≡ rechts am Block.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
+    Text(
+        if (calendarOn) "Verschieben per Ziehen: Kalender → Bearbeiten, Griff ≡ rechts am Block."
+        else "Der Baukasten zum Ziehen liegt im Kalender; der ist ausgeschaltet (Optionen → Funktionen). Hier geht alles über Startzeiten.",
+        style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp),
+    )
     blocks.forEachIndexed { i, block ->
         if (editing == i) {
             BlockEditor(
@@ -584,7 +601,7 @@ private fun PlanEditor(plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>?) -
 
 /** Wochenplan als JSON-Datei laden (Format: docs/wochenplan-format.md), Übersicht je Tag, entfernen. */
 @Composable
-private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport, onClear: () -> Unit, onRemoveDate: (String?) -> Unit) {
+private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport, onClear: () -> Unit, onRemoveDate: (String?) -> Unit, kitchenOn: Boolean) {
     val context = LocalContext.current
     var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) } // Text, Fehler?
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -666,7 +683,9 @@ private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport,
     message?.let { (text, error) ->
         Text(text, style = Type.RowHint, color = if (error) BlockColors.Red else BlockColors.Green, modifier = Modifier.padding(vertical = 8.dp))
     }
-    Text("Die Frage zur Abend-Wahl steht unter Optionen → Küche.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
+    // Ohne Küche gibt es deren Seite nicht: der Schalter steht dann hier.
+    if (kitchenOn) Text("Die Frage zur Abend-Wahl steht unter Optionen → Küche.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
+    else EveningAskRow()
     if (week != null) {
         ConfirmRow(
             label = "Wochenplan entfernen",

@@ -16,6 +16,7 @@ enum class AlarmKind { Wake, Repeat, Test, BlockEnd }
 /** Zustand des Weckers (SharedPreferences „alarm“). Zeiten als Text, nur lokal. */
 class AlarmStore(context: Context) {
     private val prefs = context.getSharedPreferences("alarm", Context.MODE_PRIVATE)
+    private val features = de.oscar.tagesplan.data.FeatureStore(context)
 
     private fun time(key: String) = prefs.getString(key, null)?.let(LocalDateTime::parse)
     private fun put(key: String, value: Any?) = prefs.edit().putString(key, value?.toString()).apply()
@@ -29,6 +30,12 @@ class AlarmStore(context: Context) {
     var napEnabled: Boolean
         get() = prefs.getBoolean("napEnabled", true)
         set(v) = prefs.edit().putBoolean("napEnabled", v).apply()
+
+    /** Funktion „Wecker“ (Optionen → Funktionen, seit 1.45.0): aus = gar kein Wecker, auch kein Nap- und Probe-Wecker. */
+    val featureOn: Boolean get() = features.isOn(de.oscar.tagesplan.logic.Feature.Alarm)
+    /** Was wirklich gilt: Schalter hier und Funktion an. Die Schalter selbst bleiben gespeichert. */
+    val wakeActive: Boolean get() = enabled && featureOn
+    val napActive: Boolean get() = napEnabled && featureOn
 
     /** Gewählter Weckton als URI (null = Standard-Weckton des Handys) und sein Name für die Anzeige. */
     var tone: String? get() = prefs.getString("tone", null); set(v) = put("tone", v)
@@ -68,7 +75,7 @@ object ScreenLog {
 
     fun on(context: Context) {
         val p = prefs(context)
-        if (!AlarmStore(context).enabled || p.getLong("onSince", 0) > 0) return
+        if (!AlarmStore(context).wakeActive || p.getLong("onSince", 0) > 0) return
         p.edit().putLong("onSince", System.currentTimeMillis()).apply()
     }
 

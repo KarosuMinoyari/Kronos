@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import de.oscar.tagesplan.MainActivity
+import de.oscar.tagesplan.data.FeatureStore
 import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.data.Quest
 import de.oscar.tagesplan.data.QuestStore
@@ -56,12 +57,13 @@ object Alarm {
     fun next(context: Context): Pair<LocalDateTime, AlarmKind>? {
         val store = AlarmStore(context)
         val now = LocalDateTime.now()
+        if (!store.featureOn) return null
         val candidates = mutableListOf<Pair<LocalDateTime, AlarmKind>>()
         store.testAt?.takeIf { it.isAfter(now) }?.let { candidates += it to AlarmKind.Test }
-        if (store.enabled) {
+        if (store.wakeActive) {
             val repeat = store.repeatAt
             val morning = store.morning
-            if (repeat != null && repeat.isAfter(now) && morning != null && !breakfastDone(QuestStore(context).load(), morning.toLocalDate())) {
+            if (repeat != null && repeat.isAfter(now) && morning != null && repeats(context) && !breakfastDone(QuestStore(context).load(), morning.toLocalDate())) {
                 candidates += repeat to AlarmKind.Repeat
             }
             // Frühstück schon abgehakt: der Morgenwecker dieses Tages ist aus, erst der nächste zählt.
@@ -71,9 +73,12 @@ object Alarm {
                 next?.let { candidates += it to AlarmKind.Wake }
             }
         }
-        if (store.napEnabled) PlanStore(context).let { p -> nextBlockAlarm(p.week(), now, p.load(), p::eveningChoice) }?.let { candidates += it to AlarmKind.BlockEnd }
+        if (store.napActive) PlanStore(context).let { p -> nextBlockAlarm(p.week(), now, p.load(), p::eveningChoice) }?.let { candidates += it to AlarmKind.BlockEnd }
         return candidates.minByOrNull { it.first }
     }
+
+    /** Wiederholen bis zum Frühstück nur mit Küche: ohne Teller und Schieber ließe es sich nicht abhaken. */
+    fun repeats(context: Context) = FeatureStore(context).load().breakfastRepeats
 
     /** Nach dem Klingeln: in [SNOOZE_MINUTES] wieder, solange Frühstück offen ist und die Sicherheitsgrenze nicht erreicht. */
     fun planRepeat(context: Context) {
@@ -81,7 +86,7 @@ object Alarm {
         val morning = store.morning
         val now = LocalDateTime.now()
         val open = morning != null && !breakfastDone(QuestStore(context).load(), morning.toLocalDate())
-        store.repeatAt = if (store.enabled && open && now.isBefore(morning!!.plusMinutes(REPEAT_LIMIT_MINUTES))) now.plusMinutes(SNOOZE_MINUTES) else null
+        store.repeatAt = if (store.wakeActive && open && repeats(context) && now.isBefore(morning!!.plusMinutes(REPEAT_LIMIT_MINUTES))) now.plusMinutes(SNOOZE_MINUTES) else null
         sync(context)
     }
 

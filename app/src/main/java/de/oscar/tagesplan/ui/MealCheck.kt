@@ -47,7 +47,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import de.oscar.tagesplan.alarm.AlarmStore
+import de.oscar.tagesplan.data.FeatureStore
 import de.oscar.tagesplan.data.KitchenStore
+import de.oscar.tagesplan.logic.Feature
 import de.oscar.tagesplan.data.MealStore
 import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.data.TodoStore
@@ -142,6 +144,9 @@ internal tailrec fun android.content.Context.componentActivity(): ComponentActiv
 fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boolean, plates: Boolean = true, snackOnly: Boolean = false, snackList: Boolean = false) {
     val context = LocalContext.current
     if (!remember(now) { KitchenStore(context).kitchenOn }) return
+    // Funktion „Snacks“ aus (Optionen → Funktionen): kein Knopf, keine Liste; eingetragene Snacks zählen weiter.
+    val snacks = remember(now) { FeatureStore(context).isOn(Feature.Snacks) }
+    if (snackOnly && !snacks) return
     val store = remember { MealStore(context) }
     val kitchen = remember { KitchenStore(context) }
     val day = now.toLocalDate()
@@ -151,7 +156,7 @@ fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boo
         val todos = TodoStore(context).load()
         val alarm = AlarmStore(context)
         // Solange der Wecker wiederholt, bleibt der Frühstücks-Knopf auch nach dem Fenster aktiv.
-        val ringing = alarm.enabled && alarm.morning?.let { it.toLocalDate() == day && now.isBefore(it.plusMinutes(REPEAT_LIMIT_MINUTES)) } == true
+        val ringing = alarm.wakeActive && alarm.morning?.let { it.toLocalDate() == day && now.isBefore(it.plusMinutes(REPEAT_LIMIT_MINUTES)) } == true
         Meal.entries.filter { m ->
             mealOpen(plan, m, todos.firstOrNull { it.id == m.todoId }?.time, now.toLocalTime()) || (m == Meal.Breakfast && ringing && m !in done)
         }
@@ -169,7 +174,8 @@ fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boo
                 }
             }
         }
-        // Snack: immer da, auch außerhalb des Essensfensters.
+        // Snack: immer da (wenn eingeschaltet), auch außerhalb des Essensfensters.
+        if (!snacks) return@Column
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Box(

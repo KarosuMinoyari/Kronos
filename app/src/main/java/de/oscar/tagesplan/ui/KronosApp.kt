@@ -52,7 +52,12 @@ import de.oscar.tagesplan.alarm.Alarm
 import de.oscar.tagesplan.alarm.AlarmStore
 import de.oscar.tagesplan.logic.openEvening
 import de.oscar.tagesplan.data.BreakfastId
+import de.oscar.tagesplan.data.FeatureStore
 import de.oscar.tagesplan.data.KitchenStore
+import de.oscar.tagesplan.logic.AppTab
+import de.oscar.tagesplan.logic.Feature
+import de.oscar.tagesplan.logic.keepTab
+import de.oscar.tagesplan.logic.visibleTabs
 import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.data.QuestStore
@@ -84,13 +89,21 @@ import de.oscar.tagesplan.ui.theme.Type
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 
-/** Untere Leiste, links nach rechts. Optionen ist seit 1.15.0 kein Tab mehr (Zahnrad oben links). */
-private enum class Tab(val label: String, val icon: LineIcon) {
-    Heute("Heute", LineIcon.Home),
-    Kalender("Kalender", LineIcon.Calendar),
-    Quests("Quests", LineIcon.Scroll),
-    Kueche("Küche", LineIcon.Kitchen),
-    Shop("Shop", LineIcon.Shop),
+/** Untere Leiste ([AppTab], seit 1.45.0 einzeln abschaltbar). Optionen ist seit 1.15.0 kein Tab mehr (Zahnrad oben links). */
+private val AppTab.label get() = when (this) {
+    AppTab.Heute -> "Heute"
+    AppTab.Kalender -> "Kalender"
+    AppTab.Quests -> "Quests"
+    AppTab.Kueche -> "Küche"
+    AppTab.Shop -> "Shop"
+}
+
+private val AppTab.icon get() = when (this) {
+    AppTab.Heute -> LineIcon.Home
+    AppTab.Kalender -> LineIcon.Calendar
+    AppTab.Quests -> LineIcon.Scroll
+    AppTab.Kueche -> LineIcon.Kitchen
+    AppTab.Shop -> LineIcon.Shop
 }
 
 /**
@@ -109,16 +122,22 @@ fun KronosApp(
 ) {
     val context = LocalContext.current
     val now = rememberNow(active)
-    var tab by rememberSaveable { mutableStateOf(Tab.Heute) }
+    var tab by rememberSaveable { mutableStateOf(AppTab.Heute) }
     var settings by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
-    var kitchenOn by remember { mutableStateOf(KitchenStore(context).kitchenOn) }
-    LaunchedEffect(settings) { kitchenOn = KitchenStore(context).kitchenOn }
-    LaunchedEffect(kitchenOn) { if (!kitchenOn && tab == Tab.Kueche) tab = Tab.Heute }
-    // Recap-Benachrichtigung angetippt: zur Küche, sie öffnet das Recap.
+    // Funktionen (Optionen → Funktionen). Die Karte lässt sich auch unter Optionen → Sperrbildschirm schalten: beim Seitenwechsel neu lesen.
+    val featureStore = remember { FeatureStore(context) }
+    var features by remember { mutableStateOf(featureStore.load()) }
+    LaunchedEffect(settings, active) { features = featureStore.load() }
+    // Abgeschalteter Tab → Heute; Seite einer abgeschalteten Funktion → Kacheln.
+    LaunchedEffect(features) { tab = keepTab(tab, features) }
+    LaunchedEffect(settings, features) { if (settings?.feature?.let(features::isOn) == false) settings = SettingsPage.Home }
+    // Recap-Benachrichtigung angetippt: zur Küche, sie öffnet das Recap (ohne Küche verworfen).
     LaunchedEffect(RecapRequest.pending) {
         if (RecapRequest.pending) {
-            tab = Tab.Kueche
-            settings = null
+            if (features.isOn(Feature.Kitchen)) {
+                tab = AppTab.Kueche
+                settings = null
+            } else RecapRequest.pending = false
         }
     }
     // Beim Start entfernte Shop-Artikel erstatten (idempotent, danach gespeichert).
@@ -277,9 +296,14 @@ fun KronosApp(
                                 quests = QuestState()
                                 questStore.save(quests)
                             },
+                            features = features,
+                            onFeature = { f, on ->
+                                featureStore.set(f, on)
+                                features = featureStore.load()
+                            },
                         )
                     } else when (tab) {
-                        Tab.Heute -> StartScreen(
+                        AppTab.Heute -> StartScreen(
                             now = now.toLocalTime(),
                             plan = dayPlan,
                             doneToday = doneToday,
@@ -288,8 +312,8 @@ fun KronosApp(
                             backgroundLevel = backgroundLevel(streak.count),
                             animate = active && shop.motion,
                             fps = shop.fps,
-                            cookHint = cookHint,
-                            meals = meals,
+                            cookHint = cookHint.takeIf { features.isOn(Feature.Kitchen) },
+                            meals = meals.takeIf { features.isOn(Feature.Kitchen) }, // ohne Küche kein leerer Platz
                             today = now,
                             evening = week.openEvening(now.toLocalDate(), now.toLocalTime()),
                             eveningChoice = eveningChoice,
@@ -298,8 +322,8 @@ fun KronosApp(
                                 eveningPicked++
                             },
                         )
-                        Tab.Kalender -> CalendarScreen(now, plan, dayPlan, onPlanChange = changePlan, cookHint = cookHint, dayNote = week?.dateEntry(now.toLocalDate())?.note)
-                        Tab.Quests -> QuestsScreen(
+                        AppTab.Kalender -> CalendarScreen(now, plan, dayPlan, onPlanChange = changePlan, cookHint = cookHint.takeIf { features.isOn(Feature.Kitchen) }, dayNote = week?.dateEntry(now.toLocalDate())?.note)
+                        AppTab.Quests -> QuestsScreen(
                             doneToday = doneToday,
                             settledDone = settledDone,
                             onToggle = toggleQuest,
@@ -328,8 +352,8 @@ fun KronosApp(
                                 onSort = { todoUi.sort = it; view.todoSort = it },
                             )
                         }
-                        Tab.Kueche -> KitchenScreen(now.toLocalDate(), active = active, motion = active && shop.motion, onChange = { kitchenVersion++ })
-                        Tab.Shop -> ShopScreen(quests.points, shop, streak.count, onPreview = { preview = it }) { item ->
+                        AppTab.Kueche -> KitchenScreen(now.toLocalDate(), active = active, motion = active && shop.motion, onChange = { kitchenVersion++ })
+                        AppTab.Shop -> ShopScreen(quests.points, shop, streak.count, onPreview = { preview = it }) { item ->
                             shop.buy(item, quests)?.let { (s, q) ->
                                 shop = s
                                 quests = q
@@ -339,7 +363,7 @@ fun KronosApp(
                         }
                     }
                 }
-                TabBar(Tab.entries.filter { kitchenOn || it != Tab.Kueche }, tab.takeIf { settings == null }, accent) {
+                TabBar(visibleTabs(features), tab.takeIf { settings == null }, accent) {
                     settings = null
                     tab = it
                 }
@@ -485,7 +509,7 @@ fun rememberNow(active: Boolean): LocalDateTime {
 
 /** Leiste unten: Linien-Icon über kurzer Beschriftung; [selected] null = gerade Optionen offen (nichts markiert). */
 @Composable
-private fun TabBar(tabs: List<Tab>, selected: Tab?, accent: Color, onSelect: (Tab) -> Unit) {
+private fun TabBar(tabs: List<AppTab>, selected: AppTab?, accent: Color, onSelect: (AppTab) -> Unit) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
     Row(Modifier.fillMaxWidth().height(64.dp)) {
         tabs.forEach { t ->
