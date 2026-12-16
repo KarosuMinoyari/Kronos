@@ -361,7 +361,14 @@ fun KronosApp(
                                 eveningPicked++
                             },
                         )
-                        AppTab.Kalender -> CalendarScreen(now, plan, dayPlan, onPlanChange = changePlan, cookHint = cookHint.takeIf { features.isOn(Feature.Kitchen) }, dayNote = week?.dateEntry(now.toLocalDate())?.note)
+                        AppTab.Kalender -> CalendarScreen(
+                            now, plan, dayPlan, onPlanChange = changePlan,
+                            cookHint = cookHint.takeIf { features.isOn(Feature.Kitchen) },
+                            dayNote = week?.dateEntry(now.toLocalDate())?.note,
+                            // Andere Tage: Plan des Datums mit seiner Abend-Wahl (ohne Wahl der Standard), Notiz aus „daten“.
+                            planOn = remember(plan, week, eveningPicked) { { d: LocalDate -> week.planFor(plan, d, planStore.eveningChoice(d)) } },
+                            noteOn = remember(week) { { d: LocalDate -> week?.dateEntry(d)?.note } },
+                        )
                         AppTab.Quests -> QuestsScreen(
                             quests = quests,
                             daily = daily,
