@@ -2,7 +2,7 @@ package de.oscar.tagesplan.data
 
 import android.content.Context
 import de.oscar.tagesplan.alarm.AlarmStore
-import de.oscar.tagesplan.logic.DAILY_NO_REPEAT_DAYS
+import de.oscar.tagesplan.logic.DAILY_HISTORY_DAYS
 import de.oscar.tagesplan.logic.DailyNeed
 import de.oscar.tagesplan.logic.DailyQuest
 import de.oscar.tagesplan.logic.DayFacts
@@ -29,7 +29,7 @@ data class DailyDay(val date: LocalDate, val quests: List<DailyQuest>, val rerol
 
 /**
  * Tagesquests (SharedPreferences „daily“): beim ersten Öffnen des Tages gezogen und gespeichert, danach fest.
- * Merkt sich die Ziehungen der letzten Tage gegen Wiederholungen.
+ * Merkt sich die Ziehungen der letzten [DAILY_HISTORY_DAYS] Tage gegen Wiederholungen und für die Sperrzeiten seltener Quests.
  */
 class DailyStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("daily", Context.MODE_PRIVATE)
@@ -40,17 +40,21 @@ class DailyStore(private val context: Context) {
     }.toMap()
 
     private fun saveDrawn(map: Map<LocalDate, List<String>>, today: LocalDate) {
-        val keep = map.filterKeys { !it.isBefore(today.minusDays(DAILY_NO_REPEAT_DAYS.toLong())) }
+        val keep = map.filterKeys { !it.isBefore(today.minusDays(DAILY_HISTORY_DAYS.toLong())) }
         prefs.edit().putString("drawn", keep.entries.joinToString("\n") { (d, ids) -> (listOf(d.toString()) + ids).joinToString("\t") }).apply()
     }
 
-    private fun recent(today: LocalDate) = drawn().filterKeys { it.isBefore(today) && !it.isBefore(today.minusDays(DAILY_NO_REPEAT_DAYS.toLong())) }.values.flatten().toSet()
+    /** Wann jede Quest zuletzt gezogen wurde (nur Tage vor [today]). */
+    private fun last(today: LocalDate): Map<String, LocalDate> = buildMap {
+        drawn().filterKeys { it.isBefore(today) }.toSortedMap().forEach { (d, ids) -> ids.forEach { put(it, d) } }
+    }
 
     /** Tagesquests von [today]; beim ersten Aufruf des Tages gezogen. */
     fun day(today: LocalDate, plan: List<PlanBlock>): DailyDay {
-        val stored = drawn()[today]?.mapNotNull(::dailyQuest)
+        val available = available(context, today, plan)
+        val stored = drawn()[today]?.mapNotNull(::dailyQuest)?.map { it.on(available) }
         if (stored != null && stored.isNotEmpty()) return DailyDay(today, stored, prefs.getString("rerolled", null) == today.toString())
-        val quests = drawDaily(today, available(context, today, plan), recent(today))
+        val quests = drawDaily(today, available, last(today))
         saveDrawn(drawn() + (today to quests.map { it.id }), today)
         return DailyDay(today, quests, false)
     }
@@ -59,7 +63,7 @@ class DailyStore(private val context: Context) {
     fun reroll(today: LocalDate, plan: List<PlanBlock>, index: Int): DailyDay? {
         val current = day(today, plan)
         if (current.rerolled) return null
-        val next = rerollDaily(current.quests, index, today, available(context, today, plan), recent(today)) ?: return null
+        val next = rerollDaily(current.quests, index, today, available(context, today, plan), last(today)) ?: return null
         saveDrawn(drawn() + (today to next.map { it.id }), today)
         prefs.edit().putString("rerolled", today.toString()).apply()
         return DailyDay(today, next, true)

@@ -31,10 +31,10 @@ class DailyQuestsTest {
 
     @Test fun avoidsRecentQuestsWhenPossible() {
         val first = drawDaily(today, everything)
-        val next = drawDaily(today.plusDays(1), everything, recent = first.map { it.id }.toSet())
-        assertTrue(next.none { it in first })
-        // Zu wenige ohne Voraussetzung: dann dürfen kürzlich gezogene wiederkommen, aber nie doppelt am Tag.
-        val tight = drawDaily(today, emptySet(), recent = DailyPool.map { it.id }.toSet())
+        val next = drawDaily(today.plusDays(1), everything, last = first.associate { it.id to today })
+        assertTrue(next.none { q -> first.any { it.id == q.id } })
+        // Alles kürzlich gezogen: dann dürfen sie wiederkommen, aber nie doppelt am Tag.
+        val tight = drawDaily(today, emptySet(), last = DailyPool.associate { it.id to today.minusDays(1) })
         assertEquals(6, tight.map { it.id }.toSet().size)
     }
 
@@ -81,6 +81,64 @@ class DailyQuestsTest {
 
     @Test fun poolKeysAreUnique() {
         assertEquals(DailyPool.size, DailyPool.map { it.key }.toSet().size)
-        DailyTier.entries.forEach { t -> assertTrue(DailyPool.count { it.tier == t && it.needs.isEmpty() } >= DAILY_PER_TIER * 2) }
+        DailyTier.entries.forEach { t -> assertTrue(DailyPool.count { it.tier == t && it.needs.isEmpty() && !it.retired } >= DAILY_PER_TIER * 4) }
+        // Die früheren Extra-Quests bleiben im Pool (gespeicherte IDs).
+        listOf("gym", "pushups", "walk", "read", "tidy", "cold").forEach { assertTrue(dailyQuest("daily:$it") != null) }
+        assertTrue(DAILY_HISTORY_DAYS >= DailyPool.maxOf { it.cooldown })
+    }
+
+    @Test fun retiredQuestsAreNeverDrawnButStillFound() {
+        val retired = DailyPool.filter { it.retired }.map { it.id }.toSet()
+        assertTrue("laundry und gym ausgemustert", retired.containsAll(setOf("daily:laundry", "daily:gym")))
+        repeat(200) { d ->
+            val q = drawDaily(today.plusDays(d.toLong()), everything)
+            assertTrue(q.none { it.id in retired })
+            DailyTier.entries.forEach { t -> rerollDaily(q, DailyTier.entries.indexOf(t) * 2, today.plusDays(d.toLong()), everything)?.let { r -> assertTrue(r.none { it.id in retired }) } }
+        }
+        assertEquals("Ins Gym gehen", dailyQuest("daily:gym")?.title)
+    }
+
+    @Test fun cooldownKeepsRareQuestsAway() {
+        // „message“ (7 Tage) wurde vor 6 Tagen gezogen: bleibt weg, obwohl genug andere da sind; nach 7 Tagen wieder möglich.
+        repeat(100) { d ->
+            val day = today.plusDays(d.toLong())
+            val q = drawDaily(day, everything, last = mapOf("daily:message" to day.minusDays(6), "daily:call" to day.minusDays(1)))
+            assertTrue(q.none { it.key == "message" || it.key == "call" })
+        }
+        assertTrue((0 until 200).any { d ->
+            val day = today.plusDays(d.toLong())
+            drawDaily(day, everything, last = mapOf("daily:message" to day.minusDays(7))).any { it.key == "message" }
+        })
+    }
+
+    @Test fun atMostOnePerGroupADay() {
+        repeat(300) { d ->
+            val day = today.plusDays(d.toLong())
+            val q = drawDaily(day, everything)
+            val groups = q.mapNotNull { it.group }
+            assertEquals("Tag $day: $q", groups.size, groups.toSet().size)
+            (0 until q.size).forEach { i ->
+                val r = rerollDaily(q, i, day, everything) ?: return@forEach
+                val g = r.mapNotNull { it.group }
+                assertEquals(g.size, g.toSet().size)
+            }
+        }
+    }
+
+    @Test fun cookCountsByItselfOnlyWithKitchen() {
+        val cook = DailyPool.first { it.key == "cook" }
+        assertTrue(cook.needs.isEmpty())
+        assertTrue(cook.on(setOf(DailyNeed.Kitchen)).auto)
+        assertFalse(cook.on(emptySet()).auto)
+        assertEquals(cook.id, cook.on(emptySet()).id)
+        // Ohne Küche kann „Selbst kochen“ kommen, dann von Hand; „Alle drei Mahlzeiten“ nie.
+        val noKitchen = (0 until 200).flatMap { drawDaily(today.plusDays(it.toLong()), emptySet()) }
+        assertTrue(noKitchen.any { it.key == "cook" })
+        assertTrue(noKitchen.filter { it.key == "cook" }.none { it.auto })
+        assertTrue(noKitchen.none { it.key == "meals" || it.key == "breakfast" })
+        // Von Hand abgehakt bleibt es, auch wenn die App kein Kochen kennt.
+        var s = QuestState().toggle(cook.on(emptySet()).quest, today)
+        s = syncDaily(s, today, listOf(cook.on(emptySet())), DayFacts())
+        assertTrue(cook.id in s.doneOn(today))
     }
 }
