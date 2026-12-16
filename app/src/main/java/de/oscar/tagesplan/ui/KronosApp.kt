@@ -60,6 +60,15 @@ import de.oscar.tagesplan.logic.keepTab
 import de.oscar.tagesplan.logic.visibleTabs
 import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.data.PlanStore
+import de.oscar.tagesplan.data.DailyDay
+import de.oscar.tagesplan.data.DailyStore
+import de.oscar.tagesplan.data.TodoItem
+import de.oscar.tagesplan.data.syncDailyQuests
+import de.oscar.tagesplan.logic.TaskPlan
+import de.oscar.tagesplan.logic.longQuest
+import de.oscar.tagesplan.logic.periodOn
+import de.oscar.tagesplan.logic.progressKey
+import java.time.LocalDate
 import de.oscar.tagesplan.data.QuestStore
 import de.oscar.tagesplan.data.ShopCategory
 import de.oscar.tagesplan.data.ShopItem
@@ -208,6 +217,35 @@ fun KronosApp(
         quests = quests.toggle(q, LocalDateTime.now().toLocalDate())
         questStore.save(quests)
     }
+    // Tagesquests (seit 1.46.0): beim Öffnen gezogen; automatische Quests und Bonus folgen jeder Änderung.
+    val dailyStore = remember { DailyStore(context) }
+    var daily by remember { mutableStateOf<DailyDay?>(null) }
+    var progress by remember { mutableStateOf(todoStore.progress) }
+    var seasonSeen by remember { mutableIntStateOf(questStore.seasonSeen) }
+    val questsOn = features.isOn(Feature.Quests)
+    LaunchedEffect(active, now.toLocalDate(), questsOn, dayPlan) {
+        daily = if (active && questsOn) dailyStore.day(now.toLocalDate(), dayPlan) else null
+    }
+    LaunchedEffect(quests, daily, progress, active) {
+        if (active && daily != null) quests = syncDailyQuests(context, LocalDate.now(), dayPlan, quests)
+    }
+    // Ein Schritt einer längeren Aufgabe; beim letzten gibt es die XP, Zurücknehmen davon zieht sie wieder ab.
+    fun stepLong(item: TodoItem, delta: Int) {
+        val today = LocalDate.now()
+        val period = item.periodOn(today) ?: return
+        val span = item.plan as? TaskPlan.Span ?: return
+        val key = progressKey(item, period)
+        val all = todoStore.progress
+        val before = all[key]?.first ?: 0
+        val after = (before + delta).coerceIn(0, span.target)
+        if (after == before) return
+        todoStore.progress = if (after == 0) all - key else all + (key to (after to today))
+        progress = todoStore.progress
+        val quest = longQuest(item, period)
+        if (before < span.target && after == span.target) quests = quests.pay(quest, today)
+        if (before == span.target && after < span.target) quests = quests.unpay(quest, today)
+        questStore.save(quests)
+    }
 
     BackHandler(enabled = settings != null) { settings = if (settings == SettingsPage.Home) null else SettingsPage.Home }
 
@@ -293,7 +331,8 @@ fun KronosApp(
                                 }
                             },
                             onResetPoints = {
-                                quests = QuestState()
+                                // Nur die Punkte (Währung); XP, Rang und Saison bleiben.
+                                quests = quests.copy(points = 0)
                                 questStore.save(quests)
                             },
                             features = features,
@@ -324,9 +363,11 @@ fun KronosApp(
                         )
                         AppTab.Kalender -> CalendarScreen(now, plan, dayPlan, onPlanChange = changePlan, cookHint = cookHint.takeIf { features.isOn(Feature.Kitchen) }, dayNote = week?.dateEntry(now.toLocalDate())?.note)
                         AppTab.Quests -> QuestsScreen(
-                            doneToday = doneToday,
+                            quests = quests,
+                            daily = daily,
                             settledDone = settledDone,
                             onToggle = toggleQuest,
+                            onReroll = { i -> dailyStore.reroll(LocalDate.now(), dayPlan, i)?.let { daily = it } },
                             sort = questSort,
                             onSort = { questSort = it; view.questSort = it },
                             morningSummary = AlarmStore(context).let { s -> s.summary.takeIf { s.scoredOn == now.toLocalDate() } },
@@ -334,12 +375,18 @@ fun KronosApp(
                             streak = streak.count,
                             ratings = ratingHistory,
                             today = now.toLocalDate(),
+                            seasons = questStore.seasons(),
+                            seasonSeen = seasonSeen,
+                            onSeasonSeen = { questStore.seasonSeen = it; seasonSeen = it },
                         ) {
                             todoSection(
                                 ui = todoUi,
                                 todos = todos,
-                                doneToday = doneToday,
+                                quests = quests,
+                                today = now.toLocalDate(),
                                 settledDone = settledDone,
+                                progress = progress,
+                                onLongStep = ::stepLong,
                                 onToggleTodo = { item ->
                                     quests = completeTodo(quests, item, LocalDateTime.now().toLocalDate())
                                     questStore.save(quests)
@@ -348,6 +395,7 @@ fun KronosApp(
                                 onTodosChange = {
                                     todos = it
                                     todoStore.save(it)
+                                    progress = todoStore.progress
                                 },
                                 onSort = { todoUi.sort = it; view.todoSort = it },
                             )

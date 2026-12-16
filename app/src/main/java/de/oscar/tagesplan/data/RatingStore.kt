@@ -7,6 +7,7 @@ import de.oscar.tagesplan.logic.Streak
 import de.oscar.tagesplan.logic.WeekPlan
 import de.oscar.tagesplan.logic.after
 import de.oscar.tagesplan.logic.blockQuest
+import de.oscar.tagesplan.logic.countsAsQuest
 import de.oscar.tagesplan.logic.daysToRate
 import de.oscar.tagesplan.logic.isAutoScored
 import de.oscar.tagesplan.logic.planFor
@@ -34,7 +35,8 @@ class RatingStore(private val context: Context) {
         prefs.edit().putString("m:$day", "$minutesLate,${screenMinutes ?: ""}").apply()
     }
 
-    private fun morning(day: LocalDate): Pair<Long, Long?>? =
+    /** Morgen-Werte von [day]: Verspätung und Bildschirmzeit der Nacht (null = keine Schlafzeit), null = nicht erfasst. */
+    fun morning(day: LocalDate): Pair<Long, Long?>? =
         prefs.getString("m:$day", null)?.split(',')?.let { p -> p.getOrNull(0)?.toLongOrNull()?.let { it to p.getOrNull(1)?.toLongOrNull() } }
 
     val streak: Streak
@@ -85,7 +87,7 @@ class RatingStore(private val context: Context) {
                 sleepScreenMinutes = morning?.second,
                 blocksTotal = checkable.size,
                 blocksDone = checkable.count { blockQuest(it).id in done },
-                questsDone = ExtraQuests.count { it.id in done },
+                questsDone = done.count(::countsAsQuest),
             ),
         )
     }

@@ -1,14 +1,12 @@
 package de.oscar.tagesplan.data
 
-/** Freiwillige Extra-Quest: einmal pro Tag erledigbar, bringt [points]. Die [id] nie ändern (gespeichert). */
-data class Quest(val id: String, val title: String, val points: Int, val hint: String? = null)
+import de.oscar.tagesplan.logic.XpKind
 
-/** Extra-Quests auf der Quest-Seite. Anpassen: Zeile ändern, hinzufügen oder löschen. */
-val ExtraQuests: List<Quest> = listOf(
-    Quest("gym", "Ins Gym gehen", 30),
-    Quest("pushups", "20 Liegestütze", 10),
-    Quest("walk", "Spaziergang", 10, hint = "mindestens 30 Minuten"),
-    Quest("read", "Ein Kapitel lesen", 10),
-    Quest("tidy", "Zimmer aufräumen", 15),
-    Quest("cold", "Kalt duschen", 5),
-)
+/**
+ * Etwas, das XP bringt: [points] = volle XP (gezahlt wird höchstens das freie Budget von [kind]). Die [id] nie ändern (gespeichert).
+ * Seit 1.46.0 sind die früheren festen Extra-Quests Teil der zufälligen Tagesquests (`logic/DailyQuests.kt`).
+ */
+data class Quest(val id: String, val title: String, val points: Int, val hint: String? = null, val kind: XpKind = XpKind.Auto)
+
+/** IDs der früheren Extra-Quests (bis 1.45): zählen im Tages-Rating vergangener Tage weiter als erledigte Quest. */
+val LegacyExtraQuestIds = setOf("gym", "pushups", "walk", "read", "tidy", "cold")

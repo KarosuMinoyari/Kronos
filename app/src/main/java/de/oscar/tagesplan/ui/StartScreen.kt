@@ -157,7 +157,7 @@ fun StartScreen(
     }
 }
 
-/** „Erledigt“ für einen begonnenen Block: Kästchen in Blockfarbe, Startzeit, Punkte. Nochmal tippen nimmt zurück. */
+/** „Erledigt“ für einen begonnenen Block: Kästchen in Blockfarbe, Startzeit, XP nach Stufe (Tagesbudget). Nochmal tippen nimmt zurück. */
 @Composable
 private fun DoneRow(block: PlanBlock, done: Boolean, onToggle: () -> Unit) {
     Row(
@@ -181,7 +181,7 @@ private fun DoneRow(block: PlanBlock, done: Boolean, onToggle: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text("+${block.points} P", style = Type.Clock, color = if (done) block.color else Ink.Secondary)
+        Text("+${blockQuest(block).points} XP", style = Type.Clock, color = if (done) block.color else Ink.Secondary)
     }
 }
 

@@ -8,8 +8,13 @@ import de.oscar.tagesplan.data.TodoProof
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** Ein To-do als Quest: gleiche Punkte- und Tageslogik (einmal pro Tag, Rücknahme, am neuen Tag wieder offen). */
-fun todoQuest(item: TodoItem) = Quest("todo:${item.id}", item.name, item.points)
+/**
+ * Ein To-do als Quest (einmal pro Tag, Rücknahme, am neuen Tag wieder offen): Mahlzeiten mit festen Punkten ohne Budget,
+ * eigene Aufgaben mit XP ihrer Stufe im Tagesbudget.
+ */
+fun todoQuest(item: TodoItem) =
+    if (item.isMeal) Quest("todo:${item.id}", item.name, item.points, kind = XpKind.Auto)
+    else Quest("todo:${item.id}", item.name, item.level.xp, kind = XpKind.Own)
 
 fun breakfastDone(quests: QuestState, day: LocalDate) = "todo:$BreakfastId" in quests.doneOn(day)
 
@@ -35,16 +40,22 @@ fun moveTodo(items: List<TodoItem>, from: Int, to: Int): List<TodoItem> {
 /** Listen von vor 1.14.0 wurden nach Uhrzeit angezeigt: einmalig so übernehmen, Einträge ohne Uhrzeit ans Ende. */
 fun legacyTodoOrder(items: List<TodoItem>): List<TodoItem> = items.sortedBy { it.time ?: LocalTime.MAX }
 
-/** Eine Zeile pro Eintrag: ID, Uhrzeit (leer = keine), Punkte, Name. */
+/** Eine Zeile pro Eintrag: ID, Uhrzeit (leer = keine), Punkte, Name, Stufe, Plan (seit 1.46.0; ältere Zeilen ohne die beiden). */
 fun encodeTodos(items: List<TodoItem>): String = items.joinToString("\n") {
-    listOf(it.id, it.time?.let(::formatClock).orEmpty(), it.points.toString(), it.name.replace('\t', ' ').replace('\n', ' ')).joinToString("\t")
+    listOf(
+        it.id, it.time?.let(::formatClock).orEmpty(), it.points.toString(), it.name.replace('\t', ' ').replace('\n', ' '),
+        it.level.code.toString(), encodeTaskPlan(it.plan),
+    ).joinToString("\t")
 }
 
-/** null bei kaputtem Text (dann gilt die Standardliste). */
+/** null bei kaputtem Text (dann gilt die Standardliste). Alte eigene Einträge werden „Leicht“ und täglich. */
 fun decodeTodos(text: String): List<TodoItem>? = runCatching {
     if (text.isBlank()) return emptyList()
     text.lines().map { line ->
         val f = line.split('\t')
-        TodoItem(f[0], f[3], f[1].takeIf { it.isNotBlank() }?.let { parseClock(it)!! }, f[2].toInt().coerceIn(0, MAX_TODO_POINTS))
+        TodoItem(
+            f[0], f[3], f[1].takeIf { it.isNotBlank() }?.let { parseClock(it)!! }, f[2].toInt().coerceIn(0, MAX_TODO_POINTS),
+            TaskLevel.of(f.getOrNull(4)?.firstOrNull()), decodeTaskPlan(f.getOrNull(5)),
+        )
     }
 }.getOrNull()

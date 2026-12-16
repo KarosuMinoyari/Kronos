@@ -1,16 +1,31 @@
 package de.oscar.tagesplan.data
 
 import android.content.Context
+import de.oscar.tagesplan.logic.Meal
+import de.oscar.tagesplan.logic.TaskLevel
+import de.oscar.tagesplan.logic.TaskPlan
 import de.oscar.tagesplan.logic.decodeTodos
 import de.oscar.tagesplan.logic.encodeTodos
 import de.oscar.tagesplan.logic.legacyTodoOrder
+import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * Täglich wiederkehrender Eintrag der To-do-Liste. [id] nie ändern (gespeichert, verknüpft Abhaken und Wecker).
- * [time] ordnet den Eintrag einer Uhrzeit zu (nur Anzeige und Sortierung), [points] 0 bis [MAX_TODO_POINTS].
+ * Eintrag der To-do-Liste. [id] nie ändern (gespeichert, verknüpft Abhaken und Wecker). [time] ordnet einer Uhrzeit zu
+ * (nur Anzeige und Sortierung). Mahlzeiten bringen feste [points] (0 bis [MAX_TODO_POINTS]); eigene Aufgaben XP nach
+ * [level] und sind nach [plan] dran (seit 1.46.0, vorher immer täglich mit Punkten).
  */
-data class TodoItem(val id: String, val name: String, val time: LocalTime? = null, val points: Int = 0)
+data class TodoItem(
+    val id: String,
+    val name: String,
+    val time: LocalTime? = null,
+    val points: Int = 0,
+    val level: TaskLevel = TaskLevel.Easy,
+    val plan: TaskPlan = TaskPlan.Daily,
+) {
+    /** Mahlzeit (Frühstück, Mittag, Abend): Teller auf Heute, feste Punkte, kein Budget. */
+    val isMeal: Boolean get() = Meal.entries.any { it.todoId == id }
+}
 
 /** Frühstück abhaken beendet die Wiederholungen des Weckers (Beweis: wirklich aus dem Bett). */
 const val BreakfastId = "breakfast"
@@ -40,5 +55,23 @@ class TodoStore(context: Context) {
 
     fun save(items: List<TodoItem>) {
         prefs.edit().putString("items", encodeTodos(items)).putBoolean("ordered", true).apply()
+        // Fortschritt gelöschter Aufgaben aufräumen.
+        val ids = items.map { it.id }.toSet()
+        progress = progress.filterKeys { it.substringBefore('@') in ids }
     }
+
+    /**
+     * Fortschritt längerer Aufgaben: Schlüssel „ID@Beginn des Zeitraums“ → Schritte und Tag des letzten Schritts.
+     * Vergangene Zeiträume fallen nach 40 Tagen weg.
+     */
+    var progress: Map<String, Pair<Int, LocalDate>>
+        get() = prefs.getString("progress", null).orEmpty().lines().mapNotNull { line ->
+            val f = line.split('\t')
+            runCatching { f[0] to (f[1].toInt() to LocalDate.parse(f[2])) }.getOrNull()
+        }.toMap()
+        set(v) {
+            val keep = LocalDate.now().minusDays(40)
+            val text = v.filter { (_, p) -> !p.second.isBefore(keep) }.entries.joinToString("\n") { (k, p) -> "$k\t${p.first}\t${p.second}" }
+            prefs.edit().putString("progress", text).apply()
+        }
 }

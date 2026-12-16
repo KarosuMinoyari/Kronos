@@ -1,5 +1,8 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.logic.TaskLevel
+import de.oscar.tagesplan.logic.OWN_DAILY_BUDGET
+import de.oscar.tagesplan.logic.isAutoScored
 import de.oscar.tagesplan.data.TodoItem
 import de.oscar.tagesplan.data.RatingStore
 import de.oscar.tagesplan.R
@@ -186,7 +189,7 @@ fun SettingsScreen(
             SettingsPage.App -> {
                 SettingRow(
                     label = "Erledigte Quests nach unten",
-                    hint = "Abgehakte Extra-Quests gleiten unter die offenen und bleiben dort sichtbar; abgewählt kehren sie an ihren Platz zurück. Aus: sie bleiben an ihrem Platz. Gleiche Wahl wie die Sortierung im Quests-Tab.",
+                    hint = "Abgehakte Tagesquests gleiten unter die offenen und bleiben dort sichtbar; abgewählt kehren sie an ihren Platz zurück. Aus: sie bleiben an ihrem Platz. Gleiche Wahl wie die Sortierung im Quests-Tab.",
                     value = if (questsDown) "AN" else "AUS",
                     valueColor = if (questsDown) BlockColors.Green else Ink.Tertiary,
                     modifier = Modifier.toggleable(questsDown, role = Role.Switch) { onQuestsDown(it) },
@@ -195,7 +198,7 @@ fun SettingsScreen(
                 ConfirmRow(
                     label = "Punktestand zurücksetzen",
                     detail = "$points P",
-                    confirmText = "Wirklich auf 0 setzen? Nochmal tippen.",
+                    confirmText = "Punkte wirklich auf 0 setzen? XP, Rang und Saison bleiben. Nochmal tippen.",
                     onConfirm = onResetPoints,
                 )
                 Spacer(Modifier.height(44.dp))
@@ -752,7 +755,7 @@ private fun PlanRow(block: PlanBlock, onClick: () -> Unit) {
             Box(Modifier.size(8.dp).background(block.color, RoundedCornerShape(2.dp)))
             Spacer(Modifier.width(14.dp))
             Text(block.title, style = Type.RowTitle, color = Ink.Primary, modifier = Modifier.weight(1f))
-            if (block.points > 0) Text("+${block.points} P  ", style = Type.Clock, color = Ink.Tertiary)
+            if (block.points > 0) Text(if (isAutoScored(block)) "+${block.points} P  " else "${TaskLevel.forPoints(block.points)?.label.orEmpty()}  ", style = Type.Clock, color = Ink.Tertiary)
             Text("›", style = Type.RowTitle, color = Ink.Tertiary)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
@@ -787,7 +790,17 @@ internal fun BlockEditor(
         Field("Start", time, { time = it }, KeyboardType.Number, mono = true)
         Field("Name", title, { title = it })
         Field("Hinweis (optional)", hint, { hint = it })
-        Field("Punkte für „Erledigt“ (0 = kein Knopf)", points, { points = it.filter(Char::isDigit).take(3) }, KeyboardType.Number, mono = true)
+        // Aufstehen und Schlafen zählt der Wecker mit ihren Punkten; alle anderen Blöcke bringen XP nach Stufe (seit 1.46.0).
+        if (isAutoScored(PlanBlock(title.trim(), initial.start))) {
+            Field("Punkte (Wecker bzw. Schlaf-Wertung)", points, { points = it.filter(Char::isDigit).take(3) }, KeyboardType.Number, mono = true)
+        } else {
+            val level = TaskLevel.forPoints(points.toIntOrNull() ?: 0)
+            SortChips(listOf<TaskLevel?>(null) + TaskLevel.entries, level, { it?.let { l -> "${l.label} ${l.xp}" } ?: "Keine" }, title = "„Erledigt“") {
+                points = (it?.xp ?: 0).toString()
+            }
+            Text("XP fürs Abhaken unter Heute; zählt zum Tagesbudget von $OWN_DAILY_BUDGET XP.", style = Type.RowHint, color = Ink.Tertiary)
+            Spacer(Modifier.height(18.dp))
+        }
         Label("Farbe")
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
