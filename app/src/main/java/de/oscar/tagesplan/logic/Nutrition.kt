@@ -94,6 +94,13 @@ fun nutrientsOf(ingredients: List<Ingredient>, table: List<Food>, facts: Map<Str
 }
 
 /** Kalorien einer Zutatenliste; null, wenn keine Zutat mit Menge in der Tabelle steht. */
+/** Kochöl und Co. kommen in keiner Zutatenliste vor: gekochte Gerichte rechnen immer etwas mehr Kalorien. */
+const val COOK_EXTRA = 1.10
+
+/** Kalorien einer selbst gekochten Mahlzeit: [kcalOf] plus [COOK_EXTRA]. */
+fun cookedKcal(ingredients: List<Ingredient>, table: List<Food>, facts: Map<String, Facts> = emptyMap()): Int? =
+    kcalOf(ingredients, table, facts)?.let { Math.round(it * COOK_EXTRA).toInt() }
+
 fun kcalOf(ingredients: List<Ingredient>, table: List<Food>, facts: Map<String, Facts> = emptyMap()): Int? = ingredients.mapNotNull { i ->
     val food = findFood(table, i.name)
     val per100 = facts[factsKey(i.name)]?.kcal ?: food?.kcal ?: return@mapNotNull null
@@ -121,20 +128,15 @@ fun weekShares(
     val total = Nutrient.entries.associateWith { 0.0 }.toMutableMap()
     recentMeals(meals, today).forEach { m -> nutrientsOf(m.used, table, facts).forEach { (n, v) -> total[n] = total.getValue(n) + v } }
     away.filter { it.away && !it.day.isAfter(today) && it.day.isAfter(today.minusDays(NUTRITION_DAYS.toLong())) }
-        .forEach { r -> awayNutrients(r, daily, kcalGoal)?.forEach { (n, v) -> total[n] = total.getValue(n) + v } }
+        .forEach { r -> awayNutrients(r)?.forEach { (n, v) -> total[n] = total.getValue(n) + v } }
     return Nutrient.entries.associateWith { n -> total.getValue(n) / ((daily[n] ?: n.dailyDefault) * NUTRITION_DAYS * NUTRITION_MEAL_SHARE) }
 }
 
 /**
- * Nährstoffe einer auswärts gegessenen Mahlzeit: gelesene Werte aus [MealRecord.facts], der Rest wird geschätzt, als
- * hätte die Mahlzeit den Richtwert im Verhältnis ihrer Kalorien zum Tagesziel [kcalGoal]. Ohne jede Angabe null.
+ * Nährstoffe einer auswärts gegessenen Mahlzeit: nur gelesene (Foto) oder online geschätzte Werte aus [MealRecord.facts].
+ * Nichts wird aus Kalorien oder Gewicht erraten; ohne Angaben null (seit 1.43.0).
  */
-fun awayNutrients(r: MealRecord, daily: Map<Nutrient, Double>, kcalGoal: Int): Map<Nutrient, Double>? {
-    if (r.kcal == null && r.facts?.nutrients.isNullOrEmpty()) return null
-    return Nutrient.entries.associateWith { n ->
-        r.facts?.nutrients?.get(n) ?: r.kcal?.let { (daily[n] ?: n.dailyDefault) * it / kcalGoal } ?: 0.0
-    }
-}
+fun awayNutrients(r: MealRecord): Map<Nutrient, Double>? = r.facts?.nutrients?.takeIf { it.isNotEmpty() }
 
 /** Die knappsten Nährstoffe (unter [NUTRIENT_LOW_SHARE]), knappster zuerst. */
 fun lowNutrients(shares: Map<Nutrient, Double>): List<Nutrient> =

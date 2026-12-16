@@ -80,10 +80,12 @@ data class WeekRecap(
     val compare: List<MealCompare>,
     val saved: Int?,
     val uncompared: Int,
+    /** Snacks der Woche in Cent: eigene Zeile bei den Ausgaben, nicht in den Mahlzeiten-Durchschnitten. */
+    val snacks: Int = 0,
 )
 
 /** Recap einer Woche. Fehlt eine Seite des Vergleichs in der Woche, gilt der Durchschnitt der letzten [days] Tage. */
-fun weekRecap(records: List<MealRecord>, monday: LocalDate, days: Int): WeekRecap {
+fun weekRecap(records: List<MealRecord>, monday: LocalDate, days: Int, snacks: List<Snack> = emptyList()): WeekRecap {
     val end = monday.plusDays(6)
     val week = lastDays(records, end, 7)
     val past = lastDays(records, end, days)
@@ -105,6 +107,7 @@ fun weekRecap(records: List<MealRecord>, monday: LocalDate, days: Int): WeekReca
         compare,
         savings.takeIf { it.isNotEmpty() }?.sum(),
         home.size - savings.size,
+        snackCents(snacks, monday, end),
     )
 }
 
@@ -116,7 +119,7 @@ fun nextRecap(now: LocalDateTime, time: LocalTime): LocalDateTime {
 
 /** Ältere gekochte Einträge ohne Kalorien aus den abgezogenen Mengen ergänzen. */
 fun fillKcal(records: List<MealRecord>, table: List<Food>, facts: Map<String, Facts> = emptyMap()): List<MealRecord> =
-    records.map { if (it.kcal == null && !it.away && it.used.isNotEmpty()) it.copy(kcal = kcalOf(it.used, table, facts)) else it }
+    records.map { if (it.kcal == null && !it.away && it.used.isNotEmpty()) it.copy(kcal = cookedKcal(it.used, table, facts)) else it }
 
 /** Preisfelder rechnen bei Gramm und Milliliter je 100, sonst je Einheit. */
 fun priceAmount(unit: String): Double = if (unit.trim().lowercase() in setOf("g", "ml")) 100.0 else 1.0

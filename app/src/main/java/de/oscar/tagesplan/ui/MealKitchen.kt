@@ -62,11 +62,11 @@ internal fun CostOverview(months: List<MonthCost>) {
                     Text(formatEuro(m.total), style = Type.Clock, color = Ink.Primary)
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(8.dp).background(Ink.Track), verticalAlignment = Alignment.CenterVertically) {
-                    listOf(m.away to BlockColors.Orange, m.cooked to BlockColors.Green, (max - m.total) to Ink.Track).forEach { (v, c) ->
+                    listOf(m.away to BlockColors.Orange, m.cooked to BlockColors.Green, m.snacks to BlockColors.Yellow, (max - m.total) to Ink.Track).forEach { (v, c) ->
                         if (v > 0) Box(Modifier.weight(v.toFloat()).height(8.dp).background(c))
                     }
                 }
-                Text("auswärts ${formatEuro(m.away)} · gekocht ${formatEuro(m.cooked)}", style = Type.RowHint, color = Ink.Secondary)
+                Text("auswärts ${formatEuro(m.away)} · gekocht ${formatEuro(m.cooked)} · Snacks ${formatEuro(m.snacks)}", style = Type.RowHint, color = Ink.Secondary)
                 if (m.incomplete > 0) Text("${m.incomplete} Mahlzeiten ohne vollständigen Preis", style = Type.RowHint, color = Ink.Tertiary)
             }
         }

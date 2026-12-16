@@ -21,12 +21,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -74,6 +78,7 @@ import de.oscar.tagesplan.logic.Evening
 import de.oscar.tagesplan.ui.EveningChips
 import de.oscar.tagesplan.data.PlanBlock
 import de.oscar.tagesplan.data.PlanStore
+import de.oscar.tagesplan.data.ViewStore
 import de.oscar.tagesplan.data.ShopStore
 import de.oscar.tagesplan.logic.ShopState
 import de.oscar.tagesplan.ui.ActivityTitle
@@ -122,10 +127,14 @@ class LockCardActivity : ComponentActivity() {
     private var backgroundLevel by mutableStateOf(1)
     private var evening by mutableStateOf<Evening?>(null)
     private var eveningChoice by mutableStateOf<String?>(null)
-    private val meals = MealUi()
+    private val meals: MealUi by viewModels()
+    /** Entsperrt während einer offenen Eingabe (Galerie, Kamera): erst nach der Eingabe schließen, nicht mittendrin. */
+    private var unlockedDuringInput = false
 
     private val unlockReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = finish()
+        override fun onReceive(context: Context, intent: Intent) {
+            if (meals.input.active) unlockedDuringInput = true else finish()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -147,6 +156,8 @@ class LockCardActivity : ComponentActivity() {
             TagesplanTheme {
                 Box {
                 val now = rememberNow(shown)
+                // Nach dem Entsperren mitten in der Eingabe: ist sie fertig, schließt sich die Karte.
+                LaunchedEffect(Unit) { snapshotFlow { meals.input.active }.collect { active -> if (!active && unlockedDuringInput) finish() } }
                 // Nachts: vorläufiges Rating des Tages, neu gerechnet je Minute und nach jedem Öffnen.
                 val night = remember(now, meals.version, plan) {
                     val ratings = RatingStore(this@LockCardActivity)
@@ -179,6 +190,7 @@ class LockCardActivity : ComponentActivity() {
         effect = shop.activeEffect(LocalDate.now())
         backgroundLevel = de.oscar.tagesplan.logic.backgroundLevel(ratings.streak.count)
         shown = true
+        meals.dropStale()
         meals.version++ // in der App Abgehaktes neu lesen
     }
 
@@ -234,6 +246,8 @@ internal fun LockCard(
     var offsetX by remember { mutableFloatStateOf(0f) }
     var settle by remember { mutableStateOf<Job?>(null) }
     var leaving by remember { mutableStateOf(false) }
+    // Schließen-Geste (Optionen → Sperrbildschirm): nach oben oder zur Seite; je Komposition gelesen, die Wahl gilt sofort.
+    val swipeUp = ViewStore(LocalContext.current).lockSwipeUp
 
     // Die ganze Fläche ist die Wischfläche; das Fenster dahinter ist durchsichtig, beim Wischen erscheint der Sperrbildschirm.
     BoxWithConstraints(
@@ -244,6 +258,7 @@ internal fun LockCard(
             .semantics { customActions = listOf(CustomAccessibilityAction("Schließen") { onDismiss(); true }) },
     ) {
         val width = with(density) { maxWidth.toPx() }
+        val extent = if (swipeUp) with(density) { maxHeight.toPx() } else width
         // Sanduhr bei aktivem Effekt innerhalb des Effektrahmens (fester Platz je Stufe, weich animiert beim Wechsel).
         val safe = WindowInsets.safeDrawing.asPaddingValues()
         val screenW = maxWidth.value
@@ -260,24 +275,24 @@ internal fun LockCard(
             Modifier
                 .fillMaxSize()
                 .draggable(
-                    orientation = Orientation.Horizontal,
+                    orientation = if (swipeUp) Orientation.Vertical else Orientation.Horizontal,
                     enabled = !leaving,
-                    state = rememberDraggableState { offsetX += it },
+                    state = rememberDraggableState { offsetX = if (swipeUp) (offsetX + it).coerceAtMost(0f) else offsetX + it },
                     onDragStarted = { settle?.cancel() }, // Zurückfedern abbrechen, Karte sofort wieder greifen
                     onDragStopped = { velocity ->
-                        val target = swipeTarget(offsetX, velocity, width, flingVelocity)
+                        val target = swipeTarget(offsetX, velocity, extent, flingVelocity).let { if (swipeUp && it > 0) 0 else it }
                         if (target != 0) leaving = true
                         settle = scope.launch {
                             val spec = if (target == 0) spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMedium)
                             else spring<Float>(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)
-                            animate(offsetX, target * width, velocity, spec) { v, _ -> offsetX = v }
+                            animate(offsetX, target * extent, velocity, spec) { v, _ -> offsetX = v }
                             if (target != 0) onDismiss()
                         }
                     },
                 )
                 .graphicsLayer {
-                    translationX = offsetX
-                    alpha = 1f - (abs(offsetX) / width).coerceIn(0f, 1f) * 0.6f
+                    if (swipeUp) translationY = offsetX else translationX = offsetX
+                    alpha = 1f - (abs(offsetX) / extent).coerceIn(0f, 1f) * 0.6f
                 }
                 .blockTransition(block, block.title, now.toLocalDate().toEpochDay() * DAY_MINUTES + minuteOf(block.start), swapAnimate, fps, paint.accent)
                 .background(Ink.Background)
@@ -316,6 +331,7 @@ internal fun LockCard(
                 if (night != null) {
                     Spacer(Modifier.height(20.dp))
                     NightPanel(night)
+                    meals?.let { MealCheck(it, now, plan, motion, plates = false, snackOnly = true) }
                 } else meals?.let {
                     Spacer(Modifier.height(20.dp))
                     MealCheck(it, now, plan, motion, plates = false)

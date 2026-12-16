@@ -111,6 +111,9 @@ fun KronosApp(
     val now = rememberNow(active)
     var tab by rememberSaveable { mutableStateOf(Tab.Heute) }
     var settings by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    var kitchenOn by remember { mutableStateOf(KitchenStore(context).kitchenOn) }
+    LaunchedEffect(settings) { kitchenOn = KitchenStore(context).kitchenOn }
+    LaunchedEffect(kitchenOn) { if (!kitchenOn && tab == Tab.Kueche) tab = Tab.Heute }
     // Recap-Benachrichtigung angetippt: zur Küche, sie öffnet das Recap.
     LaunchedEffect(RecapRequest.pending) {
         if (RecapRequest.pending) {
@@ -148,7 +151,7 @@ fun KronosApp(
     val cookHint = remember(kitchenVersion, now.toLocalDate()) {
         de.oscar.tagesplan.logic.kitchenHint(dinnerOn(kitchenStore.dinner, kitchenStore.dishes, now.toLocalDate()), de.oscar.tagesplan.logic.restockList(kitchenStore.pantry))
     }
-    val meals = remember { MealUi { quests = questStore.load(); kitchenVersion++ } }
+    val meals = remember { mealUiOf(context.componentActivity()!!).also { it.onChanged = { quests = questStore.load(); kitchenVersion++ } } }
     val scope = rememberCoroutineScope()
     val fx = remember { CoinFx(scope) }
     fx.motion = active && shop.motion
@@ -336,13 +339,16 @@ fun KronosApp(
                         }
                     }
                 }
-                TabBar(tab.takeIf { settings == null }, accent) {
+                TabBar(Tab.entries.filter { kitchenOn || it != Tab.Kueche }, tab.takeIf { settings == null }, accent) {
                     settings = null
                     tab = it
                 }
             }
 
             CoinLayer(fx)
+
+            // Essens- und Snack-Eingabe von Heute (auf der Sperrbildschirm-Karte hängt sie an der Karte).
+            MealSheet(meals)
 
             // Vollbild-Vorschau eines Rahmens (Long-Press im Shop): wie die Sperrbildschirm-Karte, Bewegung immer an, kostenlos.
             preview?.let { item ->
@@ -479,10 +485,10 @@ fun rememberNow(active: Boolean): LocalDateTime {
 
 /** Leiste unten: Linien-Icon über kurzer Beschriftung; [selected] null = gerade Optionen offen (nichts markiert). */
 @Composable
-private fun TabBar(selected: Tab?, accent: Color, onSelect: (Tab) -> Unit) {
+private fun TabBar(tabs: List<Tab>, selected: Tab?, accent: Color, onSelect: (Tab) -> Unit) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
     Row(Modifier.fillMaxWidth().height(64.dp)) {
-        Tab.entries.forEach { t ->
+        tabs.forEach { t ->
             val isSelected = t == selected
             val color = if (isSelected) Ink.Primary else Ink.Tertiary
             Column(

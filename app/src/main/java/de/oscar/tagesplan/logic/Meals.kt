@@ -109,7 +109,16 @@ fun parseCents(text: String): Int? =
         m.groupValues[1].toInt() * 100 + m.groupValues[2].padEnd(2, '0').toInt()
     }
 
-fun formatEuro(cents: Int) = "${cents / 100},${(cents % 100).toString().padStart(2, '0')} €"
+/** Währungszeichen der Küche (Optionen → Küche, Standard €); wird beim Start aus dem Speicher gesetzt. */
+object Currency {
+    @Volatile var symbol: String = "€"
+    val options = listOf("€", "$", "£", "CHF", "¥", "kr", "zł")
+}
+
+/** „3,50“ ohne Währung (für Eingabefelder). */
+fun formatCents(cents: Int) = "${cents / 100},${(cents % 100).toString().padStart(2, '0')}"
+
+fun formatEuro(cents: Int) = formatCents(cents) + " " + Currency.symbol
 
 // ---- Protokoll und Monatsübersicht ----
 
@@ -124,6 +133,11 @@ data class MealRecord(
     val used: List<Ingredient> = emptyList(),
     val kcal: Int? = null,
     val facts: Facts? = null,
+    /** Uhrzeit des Eintrags (ältere haben keine) und ob er nachträglich geändert wurde (seit 1.42.0). */
+    val time: java.time.LocalTime? = null,
+    val edited: Boolean = false,
+    /** Auswärts: Gewicht der Portion in g (optional); der Name des Gerichts steht in [dish]. */
+    val grams: Int? = null,
 )
 
 /** Was [cook] wirklich abgezogen hat (Vorrat vorher minus nachher). */
@@ -132,21 +146,22 @@ fun deducted(before: List<Ingredient>, after: List<Ingredient>): List<Ingredient
     if (d > 0) Ingredient(a.name, d, a.unit) else null
 }
 
-data class MonthCost(val month: YearMonth, val away: Int, val cooked: Int, val incomplete: Int) {
-    val total get() = away + cooked
+data class MonthCost(val month: YearMonth, val away: Int, val cooked: Int, val incomplete: Int, val snacks: Int = 0) {
+    val total get() = away + cooked + snacks
 }
 
 /** Monatssummen, neuester zuerst. [MonthCost.incomplete] zählt Mahlzeiten mit unbekanntem (Teil-)Preis. */
-fun monthCosts(records: List<MealRecord>): List<MonthCost> = records.groupBy { YearMonth.from(it.day) }
-    .map { (month, r) ->
+fun monthCosts(records: List<MealRecord>, snacks: List<Snack> = emptyList()): List<MonthCost> =
+    (records.map { YearMonth.from(it.day) } + snacks.map { YearMonth.from(it.day) }).distinct().map { month ->
+        val r = records.filter { YearMonth.from(it.day) == month }
         MonthCost(
             month,
             r.filter { it.away }.sumOf { it.cents ?: 0 },
             r.filter { !it.away }.sumOf { it.cents ?: 0 },
             r.count { it.cents == null || it.unknown > 0 },
+            snacks.filter { YearMonth.from(it.day) == month }.sumOf { it.cents },
         )
-    }
-    .sortedByDescending { it.month }
+    }.sortedByDescending { it.month }
 
 // ---- Kassenbon von Hand ----
 
@@ -165,7 +180,7 @@ fun parseReceipt(text: String): List<ReceiptLine> = text.lines().map(String::tri
     }
 
 /** Zurück in die Eingabezeile, z. B. „500 g Nudeln 1,29“. */
-fun receiptText(line: ReceiptLine) = formatIngredient(line.item) + (line.cents?.let { " " + formatEuro(it).removeSuffix(" €") } ?: "")
+fun receiptText(line: ReceiptLine) = formatIngredient(line.item) + (line.cents?.let { " " + formatCents(it) } ?: "")
 
 /** So lange fliegt eine bestätigte oder verworfene Karteikarte hinaus. */
 const val CARD_OUT_MS = 220

@@ -1,5 +1,7 @@
 package de.oscar.tagesplan.ui
 
+import de.oscar.tagesplan.logic.Currency
+import de.oscar.tagesplan.logic.formatCents
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -40,6 +42,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.logic.CARD_OUT_MS
+import de.oscar.tagesplan.logic.applyNames
+import de.oscar.tagesplan.logic.nameKey
 import de.oscar.tagesplan.logic.Ingredient
 import de.oscar.tagesplan.logic.ReceiptLine
 import de.oscar.tagesplan.logic.ReceiptReview
@@ -48,6 +52,7 @@ import de.oscar.tagesplan.logic.formatEuro
 import de.oscar.tagesplan.logic.formatIngredient
 import de.oscar.tagesplan.logic.parseCents
 import de.oscar.tagesplan.logic.parseReceipt
+import de.oscar.tagesplan.logic.parseReceiptOcr
 import de.oscar.tagesplan.logic.receiptText
 import de.oscar.tagesplan.logic.swipeTarget
 import de.oscar.tagesplan.ui.theme.BlockColors
@@ -60,17 +65,32 @@ class ReceiptState {
     var open by mutableStateOf(false)
     var text by mutableStateOf("")
     var review by mutableStateOf<ReceiptReview?>(null)
+    /** Bereinigte Bon-Namen je Karte (vor dem Ersetzen durch gemerkte Namen); leer bei Handeingabe. */
+    var origin: List<String> = emptyList()
+
+    /** Erkannte Posten als Karten zeigen; bekannte Namen werden ersetzt. */
+    fun load(lines: List<ReceiptLine>, learned: Map<String, String>) {
+        origin = lines.map { it.item.name }
+        review = ReceiptReview(applyNames(lines, learned))
+        open = true
+    }
 }
 
 /**
  * Kassenbon von Hand: eine Zeile je Posten, dann je Posten eine Karteikarte. Nach rechts wischen = übernehmen, nach links
  * = verwerfen, antippen = bearbeiten. Erst die bestätigte Karte geht in Vorrat und Preisliste ([onAccept]).
- * Keine Texterkennung: ML Kit sendet laut Google Nutzungsdaten ins Netz (gegen die Lokal-Regel).
+ * Foto vom Bon: lokale Texterkennung (Tesseract, ohne Netz); nie ML Kit, das Nutzungsdaten ins Netz sendet.
  */
 @Composable
 internal fun ReceiptEntry(state: ReceiptState, onAccept: (ReceiptLine) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val kitchen = remember { de.oscar.tagesplan.data.KitchenStore(ctx) }
+    val learnedNames = remember { mutableStateOf(kitchen.receiptNames) }
+    // Foto vom Bon: lokale Texterkennung, Posten nur als Vorschlag (Karteikarten zum Bestätigen); das Foto wird nicht gespeichert.
+    val scanner = rememberTextScanner(false, "Keine Posten erkannt. Bon flach, gerade und gut beleuchtet?", { parseReceiptOcr(it).takeIf { l -> l.isNotEmpty() } }, receipt = true) { lines -> state.load(lines, learnedNames.value) }
     if (!state.open) {
         TextAction("Kassenbon eintragen", Ink.Secondary) { state.open = true }
+        ScanActions(scanner, "Kassenbon")
         return
     }
     val review = state.review
@@ -96,18 +116,28 @@ internal fun ReceiptEntry(state: ReceiptState, onAccept: (ReceiptLine) -> Unit) 
                 val lines = parseReceipt(state.text)
                 Row {
                     TextAction(if (lines.isEmpty()) "Karten prüfen" else "${lines.size} Karten prüfen", if (lines.isEmpty()) Ink.Tertiary else BlockColors.Green) {
-                        if (lines.isNotEmpty()) state.review = ReceiptReview(lines)
+                        if (lines.isNotEmpty()) { state.origin = emptyList(); state.review = ReceiptReview(lines) }
                     }
                     Spacer(Modifier.width(24.dp))
                     TextAction("Abbrechen", Ink.Secondary, close)
                 }
+                ScanActions(scanner, "Kassenbon")
             }
             card != null -> {
                 Label("${review.counter} · rechts übernehmen, links verwerfen, antippen bearbeiten")
                 key(review.index) {
                     ReceiptCard(
                         card,
-                        onAccept = { onAccept(it); state.review = review.accept(it) },
+                        onAccept = {
+                            // Geänderten Namen merken: beim nächsten Bon steht gleich der gewünschte.
+                            val raw = state.origin.getOrNull(review.index) ?: card.item.name
+                            if (it.item.name != card.item.name && nameKey(raw).isNotEmpty()) {
+                                learnedNames.value = learnedNames.value + (nameKey(raw) to it.item.name)
+                                kitchen.receiptNames = learnedNames.value
+                            }
+                            onAccept(it)
+                            state.review = review.accept(it)
+                        },
                         onDiscard = { state.review = review.discard() },
                     )
                 }
@@ -146,12 +176,12 @@ private fun ReceiptCard(line: ReceiptLine, onAccept: (ReceiptLine) -> Unit, onDi
         var name by remember { mutableStateOf(line.item.name) }
         var amount by remember { mutableStateOf(line.item.amount?.let(::formatAmount).orEmpty()) }
         var unit by remember { mutableStateOf(line.item.unit) }
-        var price by remember { mutableStateOf(line.cents?.let { formatEuro(it).removeSuffix(" €") }.orEmpty()) }
+        var price by remember { mutableStateOf(line.cents?.let { formatCents(it) }.orEmpty()) }
         Column(frame.border(1.dp, Ink.Hairline, RoundedCornerShape(8.dp)).padding(18.dp)) {
             Field("Zutat", name, { name = it })
             Field("Menge", amount, { amount = it }, KeyboardType.Decimal, mono = true)
             Field("Einheit (g, kg, ml, l, Stk …)", unit, { unit = it })
-            Field("Preis in €", price, { price = it }, KeyboardType.Decimal, mono = true)
+            Field("Preis in ${Currency.symbol}", price, { price = it }, KeyboardType.Decimal, mono = true)
             Row {
                 TextAction("Übernehmen", BlockColors.Green) {
                     if (name.isNotBlank()) {

@@ -1,0 +1,60 @@
+package de.oscar.tagesplan.logic
+
+import java.time.LocalDate
+import java.time.LocalTime
+
+/* Mahlzeiten-Verlauf (seit 1.42.0): alle Einträge nach Tagen, nachträglich änderbar. Reine Logik, Vorrat-Korrektur inklusive. */
+
+/** Eine Zeile des Verlaufs: entweder eine Mahlzeit ([record]) oder ein Snack ([snack]). */
+data class HistoryRow(
+    val day: LocalDate,
+    val time: LocalTime?,
+    val kind: String,
+    val detail: String,
+    val kcal: Int?,
+    val cents: Int?,
+    val edited: Boolean,
+    val record: MealRecord? = null,
+    val snack: Snack? = null,
+)
+
+/** Ohne Uhrzeit sortiert die Mahlzeit nach einer üblichen Zeit. */
+private fun sortTime(row: HistoryRow): LocalTime = row.time ?: when (row.record?.meal) {
+    Meal.Breakfast -> LocalTime.of(7, 0)
+    Meal.Lunch -> LocalTime.of(12, 30)
+    Meal.Dinner -> LocalTime.of(19, 0)
+    null -> LocalTime.of(15, 0)
+}
+
+/** Alle Einträge, neueste zuerst (Tag, dann Uhrzeit). */
+fun historyRows(records: List<MealRecord>, snacks: List<Snack>): List<HistoryRow> =
+    (records.map {
+        HistoryRow(it.day, it.time, it.meal.title, (it.dish ?: if (it.away) "auswärts" else "selbst gekocht") + (it.grams?.let { g -> " · $g g" } ?: ""), it.kcal, it.cents, it.edited, record = it)
+    } + snacks.map {
+        HistoryRow(it.day, it.time, "Snack", "", it.kcal, it.cents, it.edited, snack = it)
+    }).sortedWith(compareByDescending<HistoryRow> { it.day }.thenByDescending { sortTime(it) })
+
+/** Vorrat nach einer Änderung: die alte Menge zurückbuchen, die neue abziehen (nie unter null); [used] ist das wirklich Abgezogene. */
+data class Recook(val pantry: List<Ingredient>, val used: List<Ingredient>)
+
+fun recook(pantry: List<Ingredient>, oldUsed: List<Ingredient>, newAmounts: List<Ingredient>?): Recook {
+    val back = if (oldUsed.isEmpty()) pantry else addToPantry(pantry, oldUsed)
+    if (newAmounts == null) return Recook(back, emptyList())
+    val after = cook(back, newAmounts)
+    return Recook(after, deducted(back, after))
+}
+
+/** Den Nährwert-Eintrag zu einer Mahlzeit entfernen (erster mit gleichem Tag und Namen). */
+fun removeCooked(cooked: List<CookedMeal>, day: LocalDate, name: String?): List<CookedMeal> {
+    val i = cooked.indexOfFirst { it.day == day && it.name == name }
+    return if (i < 0) cooked else cooked.filterIndexed { k, _ -> k != i }
+}
+
+/** „TT.MM.JJJJ“ (Punkt oder Strich, Jahr zwei- oder vierstellig) → Datum; sonst null. */
+fun parseDay(text: String): LocalDate? {
+    val m = Regex("(\\d{1,2})[.\\-/](\\d{1,2})[.\\-/](\\d{2}|\\d{4})").matchEntire(text.trim()) ?: return null
+    val year = m.groupValues[3].toInt().let { if (it < 100) 2000 + it else it }
+    return runCatching { LocalDate.of(year, m.groupValues[2].toInt(), m.groupValues[1].toInt()) }.getOrNull()
+}
+
+fun formatDay(day: LocalDate) = "%02d.%02d.%d".format(day.dayOfMonth, day.monthValue, day.year)
