@@ -69,6 +69,7 @@ internal fun NightSection(active: Boolean) {
             store.clockOn = on
             NightClock.sync(context)
             if (on && !overlayOk) ask = Ask.Overlay
+            if (on) NightClock.showNow(context)
         },
     )
     TimeField("Uhr ab", store.clockFrom) { store.clockFrom = it; NightClock.sync(context) }

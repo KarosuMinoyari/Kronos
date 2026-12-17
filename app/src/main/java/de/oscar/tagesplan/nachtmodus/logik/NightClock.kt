@@ -14,6 +14,7 @@ import de.oscar.tagesplan.global.daten.PlanStore
 import de.oscar.tagesplan.global.logik.WakeRules.wakeBlock
 import de.oscar.tagesplan.nachtmodus.daten.NightStore
 import de.oscar.tagesplan.nachtmodus.logik.NightMode.NIGHT_END_FALLBACK
+import de.oscar.tagesplan.nachtmodus.logik.NightMode.inNight
 import de.oscar.tagesplan.nachtmodus.logik.NightMode.nextStart
 import de.oscar.tagesplan.nachtmodus.ui.NightClockActivity
 import java.time.LocalDateTime
@@ -38,6 +39,18 @@ object NightClock {
      */
     private fun intent(context: Context) =
         PendingIntent.getBroadcast(context, 0, Intent(context, NightClockReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    /**
+     * Öffnet die Uhr sofort, wenn sie an ist und die Nacht schon läuft (Einschalten nach der Startzeit).
+     *
+     * @param context Context der sichtbaren App
+     */
+    fun showNow(context: Context) {
+        val store = NightStore(context)
+        if (store.clockActive && inNight(LocalTime.now(), store.clockFrom, nightEnd(context))) {
+            context.startActivity(Intent(context, NightClockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
 
     /**
      * Plant den nächsten Start der Nachtuhr neu.
