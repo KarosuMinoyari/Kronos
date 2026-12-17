@@ -63,7 +63,17 @@ import de.oscar.tagesplan.shop.ui.FramePreview
 
 private val FpsLabels = mapOf(15 to "Sparsam", 30 to "Flüssig", 60 to "Sehr flüssig")
 
-/** Live-Vorschau, gekaufte Rahmen, gekaufte Rahmenfarben und Schalter für die Bewegung. */
+/**
+ * Live-Vorschau, gekaufte Rahmen, gekaufte Rahmenfarben und Schalter für die Bewegung.
+ *
+ * @param shop Käufe und Auswahl aus dem Shop
+ * @param active true, solange der Bildschirm sichtbar ist
+ * @param streak aktueller Streak in Tagen
+ * @param onShopChange wird mit dem geänderten Shop-Stand aufgerufen
+ * @param onPreview wird für die Vollbild-Vorschau aufgerufen
+ * @param points Punkte
+ * @param onUpgradeFrame wird zum Aufwerten eines Rahmens aufgerufen
+ */
 @Composable
 internal fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onShopChange: (ShopState) -> Unit, onPreview: (ShopItem) -> Unit, points: Int, onUpgradeFrame: (ShopItem) -> Unit) {
     val frame = shop.frameItem
@@ -184,6 +194,8 @@ internal fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, on
 /**
  * Übergang beim Blockwechsel: Zufall (Standard) oder ein fester Stil; darunter pro Phase (Blockname) ein eigener Stil,
  * Antippen wechselt reihum (wie oben → Überblenden → … → wie oben). Gilt für Heute und die Karte, nur mit „Bewegung“.
+ *
+ * @param plan Blöcke des Tagesplans
  */
 @Composable
 internal fun SwapSettings(plan: List<PlanBlock>) {
@@ -228,7 +240,14 @@ internal fun SwapSettings(plan: List<PlanBlock>) {
     }
 }
 
-/** Flüssigkeit der Rahmen-Animation: drei Felder nebeneinander, gewähltes mit Strich in der Rahmenfarbe. */
+/**
+ * Flüssigkeit der Rahmen-Animation: drei Felder nebeneinander, gewähltes mit Strich in der Rahmenfarbe.
+ *
+ * @param fps Bilder pro Sekunde
+ * @param enabled true = eingeschaltet bzw. bedienbar
+ * @param accent Akzentfarbe
+ * @param onChange wird mit dem neuen Wert aufgerufen
+ */
 @Composable
 private fun FpsPicker(fps: Int, enabled: Boolean, accent: Color, onChange: (Int) -> Unit) {
     Column(Modifier.padding(top = 14.dp)) {

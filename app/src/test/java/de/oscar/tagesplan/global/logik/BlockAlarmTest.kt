@@ -1,3 +1,4 @@
+/* Unit-Tests zu BlockAlarm. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.logik.WeekPlanParser.parseWeekPlan
@@ -9,6 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu BlockAlarm; die Testnamen beschreiben den jeweiligen Fall. */
 class BlockAlarmTest {
     private fun ok(json: String) = (parseWeekPlan(json) as WeekImport.Ok).week
     private fun error(json: String) = (parseWeekPlan(json) as WeekImport.Error).message

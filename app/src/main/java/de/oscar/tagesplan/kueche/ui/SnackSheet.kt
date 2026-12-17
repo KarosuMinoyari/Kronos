@@ -31,7 +31,13 @@ import de.oscar.tagesplan.kueche.logik.MealCosts.formatEuro
 import de.oscar.tagesplan.kueche.logik.MealCosts.parseCents
 import de.oscar.tagesplan.kueche.logik.SnackBudget.recentSnacks
 
-/** Snack: Kalorien und Preis (Preis optional, Standard 0), Schnellauswahl der letzten, Foto der Nährwerttabelle. */
+/**
+ * Snack: Kalorien und Preis (Preis optional, Standard 0), Schnellauswahl der letzten, Foto der Nährwerttabelle.
+ *
+ * @param ui Zustand der Eingabe
+ * @param scanner Foto- und Texterkennung
+ * @param store zugehöriger Speicher
+ */
 @Composable
 internal fun SnackBody(ui: MealUi, scanner: Scanner, store: MealStore) {
     val input = ui.input

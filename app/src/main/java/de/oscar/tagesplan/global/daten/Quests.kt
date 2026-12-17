@@ -13,5 +13,12 @@ val ExtraQuests: List<Quest> = listOf(
     Quest("cold", "Kalt duschen", 5),
 )
 
-/** Freiwillige Extra-Quest: einmal pro Tag erledigbar, bringt [points]. Die [id] nie ändern (gespeichert). */
+/**
+ * Freiwillige Extra-Quest: einmal pro Tag erledigbar, bringt [points]. Die [id] nie ändern (gespeichert).
+ *
+ * @property id eindeutige ID
+ * @property title Titel
+ * @property points Punkte
+ * @property hint kurzer Hinweistext
+ */
 data class Quest(val id: String, val title: String, val points: Int, val hint: String? = null)

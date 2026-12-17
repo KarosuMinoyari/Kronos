@@ -27,7 +27,12 @@ object ReceiptOcr {
 
     private val OcrArticle = Regex("^\\d{4,}\\s+")
 
-    /** Posten aus dem erkannten Bontext; Zeilen ohne Preis, Summen- und Zahlzeilen und Zeilen ohne Namen fallen weg. */
+    /**
+     * Posten aus dem erkannten Bontext; Zeilen ohne Preis, Summen- und Zahlzeilen und Zeilen ohne Namen fallen weg.
+     *
+     * @param text Text
+     * @return Posten
+     */
     fun parseReceiptOcr(text: String): List<ReceiptLine> = text.lines().map(String::trim).mapNotNull { line ->
         if (line.isEmpty() || OcrSkip.containsMatchIn(line)) return@mapNotNull null
         val price = OcrPrice.find(line) ?: return@mapNotNull null

@@ -1,3 +1,4 @@
+/* Unit-Tests zu OnlineFacts. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.global.logik.Meal
@@ -13,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+/** Unit-Tests zu OnlineFacts; die Testnamen beschreiben den jeweiligen Fall. */
 class OnlineFactsTest {
     private val json = """{"products":[
         {"nutriments":{"energy-kcal_100g":250,"proteins_100g":10,"fat_100g":8,"carbohydrates_100g":35,"vitamin-b12_100g":0.0000002}},
@@ -45,6 +47,7 @@ class OnlineFactsTest {
     }
 }
 
+/** Unit-Tests zu OffSearch; die Testnamen beschreiben den jeweiligen Fall. */
 class OffSearchTest {
     private val json = """{"hits":[
         {"product_name":"Pizza","brands":["xx:Aldi"],"serving_quantity":350,"nutriments":{"energy-kcal_100g":200,"proteins_100g":10,"fat_100g":8}},
@@ -78,6 +81,7 @@ class OffSearchTest {
     }
 }
 
+/** Unit-Tests zu EstimateMerge; die Testnamen beschreiben den jeweiligen Fall. */
 class EstimateMergeTest {
     @Test fun estimateFillsGapsAndKeepsTypedValues() {
         val typed = MealRecord(java.time.LocalDate.of(2026, 12, 15), Meal.Lunch, true, 900, kcal = 700, facts = Facts(kcal = 700.0))

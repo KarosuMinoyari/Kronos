@@ -47,7 +47,13 @@ import de.oscar.tagesplan.nachtmodus.ui.NightSection
 import de.oscar.tagesplan.tagesplan.ui.PlanEditor
 import de.oscar.tagesplan.tagesplan.ui.WeekImportSection
 
-/** Seiten der Optionen: Startseite mit Kacheln, jede Kachel öffnet eine eigene Seite. */
+/**
+ * Seiten der Optionen: Startseite mit Kacheln, jede Kachel öffnet eine eigene Seite.
+ *
+ * @property title Titel
+ * @property hint kurzer Hinweistext
+ * @property icon Symbol
+ */
 enum class SettingsPage(val title: String, val hint: String, internal val icon: LineIcon) {
     Home("Optionen", "", LineIcon.Gear),
     Graphics("Grafik", "Rahmen, Farbe, Hintergrund, Bewegung, Übergänge", LineIcon.Graphics),
@@ -62,6 +68,27 @@ enum class SettingsPage(val title: String, val hint: String, internal val icon: 
 /**
  * Optionen (über das Zahnrad oben links): [page] Home zeigt die Kacheln, sonst die Einstellungen eines Bereichs.
  * [onPlanChange] bekommt nur gültige Pläne; null heißt „Standard wiederherstellen“.
+ *
+ * @param page offene Optionsseite
+ * @param onOpen wird beim Öffnen aufgerufen
+ * @param active true, solange der Bildschirm sichtbar ist
+ * @param plan Blöcke des Tagesplans
+ * @param onPlanChange wird mit dem geänderten Plan aufgerufen
+ * @param week Wochenplan
+ * @param onImportWeek wird mit dem Text eines Wochenplans aufgerufen
+ * @param onClearWeek wird zum Entfernen des Wochenplans aufgerufen
+ * @param points Punkte
+ * @param streak aktueller Streak in Tagen
+ * @param onUpgradeEffect wird zum Aufwerten eines Effekts aufgerufen
+ * @param shop Käufe und Auswahl aus dem Shop
+ * @param onShopChange wird mit dem geänderten Shop-Stand aufgerufen
+ * @param onResetPoints wird zum Zurücksetzen der Punkte aufgerufen
+ * @param onPreview wird für die Vollbild-Vorschau aufgerufen
+ * @param onUpgradeFrame wird zum Aufwerten eines Rahmens aufgerufen
+ * @param todos Einträge der To-do-Liste
+ * @param onTodosChange wird mit der geänderten To-do-Liste aufgerufen
+ * @param questsDown true = Erledigtes rutscht nach unten
+ * @param onQuestsDown wird beim Umschalten dieser Option aufgerufen
  */
 @Composable
 fun SettingsScreen(
@@ -146,7 +173,11 @@ fun SettingsScreen(
     }
 }
 
-/** Große Kacheln, zwei pro Reihe: Icon oben, Name und kurzer Inhalt unten. */
+/**
+ * Große Kacheln, zwei pro Reihe: Icon oben, Name und kurzer Inhalt unten.
+ *
+ * @param onOpen wird beim Öffnen aufgerufen
+ */
 @Composable
 private fun SettingsTiles(onOpen: (SettingsPage) -> Unit) {
     SettingsPage.entries.drop(1).chunked(2).forEach { pair ->
@@ -174,6 +205,11 @@ private fun SettingsTiles(onOpen: (SettingsPage) -> Unit) {
     }
 }
 
+/**
+ * Zwischenüberschrift mit Trennlinie.
+ *
+ * @param title Titel
+ */
 @Composable
 private fun Section(title: String) {
     Label(title, color = Ink.Secondary)

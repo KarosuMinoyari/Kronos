@@ -1,3 +1,4 @@
+/* Unit-Tests zu NightMode. */
 package de.oscar.tagesplan.nachtmodus.logik
 
 import de.oscar.tagesplan.nachtmodus.logik.NightMode.burnInStep
@@ -10,6 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu NightMode; die Testnamen beschreiben den jeweiligen Fall. */
 class NightModeTest {
     private fun t(h: Int, m: Int = 0) = LocalTime.of(h, m)
 

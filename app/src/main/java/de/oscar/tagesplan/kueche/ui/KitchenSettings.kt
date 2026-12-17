@@ -35,7 +35,11 @@ import de.oscar.tagesplan.kueche.logik.Currency
 import de.oscar.tagesplan.kueche.logik.Ingredients.formatAmount
 import de.oscar.tagesplan.kueche.logik.Nutrient
 
-/** Optionen → Küche: Schwelle der Einkaufsliste und tägliche Erinnerung. */
+/**
+ * Optionen → Küche: Schwelle der Einkaufsliste und tägliche Erinnerung.
+ *
+ * @return true, wenn die Benachrichtigungs-Erlaubnis fehlt
+ */
 @Composable
 internal fun KitchenSettings(): Boolean {
     val context = LocalContext.current

@@ -38,7 +38,11 @@ import de.oscar.tagesplan.nachtmodus.logik.nightEnd
 import de.oscar.tagesplan.night.AppLockService
 import java.time.LocalTime
 
-/** Optionen → Nachtmodus: Nachtuhr und App-Sperre getrennt, Zeiten, Erlaubnisse, Ausnahmen. */
+/**
+ * Optionen → Nachtmodus: Nachtuhr und App-Sperre getrennt, Zeiten, Erlaubnisse, Ausnahmen.
+ *
+ * @param active true, solange der Bildschirm sichtbar ist
+ */
 @Composable
 internal fun NightSection(active: Boolean) {
     val context = LocalContext.current
@@ -147,9 +151,16 @@ internal fun NightSection(active: Boolean) {
     }
 }
 
+/** Erlaubnis, nach der gefragt wird. */
 private enum class Ask { Overlay, Accessibility }
 
-/** Speichert, sobald eine vollständige Uhrzeit (HH:MM) dasteht. */
+/**
+ * Speichert, sobald eine vollständige Uhrzeit (HH:MM) dasteht.
+ *
+ * @param label Beschriftung
+ * @param initial Ausgangswert beim Öffnen
+ * @param onSave wird mit dem Ergebnis beim Speichern aufgerufen
+ */
 @Composable
 private fun TimeField(label: String, initial: LocalTime, onSave: (LocalTime) -> Unit) {
     var text by remember { mutableStateOf(formatClock(initial)) }

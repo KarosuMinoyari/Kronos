@@ -29,7 +29,20 @@ val Palette: List<PaletteBlock> = listOf(
     PaletteBlock(CustomPaletteTitle, 30, BlockColors.Indigo),
 )
 
-/** Baustein in der Palette des Baukastens: Name, Standarddauer in Minuten, Farbe. */
+/**
+ * Baustein in der Palette des Baukastens: Name, Standarddauer in Minuten, Farbe.
+ *
+ * @property title Titel
+ * @property minutes Länge in Minuten
+ * @property color Farbe
+ * @property hint kurzer Hinweistext
+ * @property points Punkte
+ */
 data class PaletteBlock(val title: String, val minutes: Int, val color: Color, val hint: String? = null, val points: Int = 0) {
+    /**
+     * Baustein als neuer Block.
+     *
+     * @return Block
+     */
     fun toBlock() = PlanBlock(title, LocalTime.MIDNIGHT, hint, color, points)
 }

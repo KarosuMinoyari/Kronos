@@ -52,6 +52,11 @@ class AlarmActivity : ComponentActivity() {
     private var summary by mutableStateOf<String?>(null)
     private var done by mutableStateOf(false)
 
+    /**
+     * Zeigt den Wecker über dem Sperrbildschirm und schaltet den Bildschirm ein.
+     *
+     * @param savedInstanceState gesicherter Zustand der Activity
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 27) {
@@ -66,6 +71,7 @@ class AlarmActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         // Zurück beendet das Klingeln nicht; dafür gibt es nur „Aufstehen“.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            /** Zurück beendet nur die fertige Zusammenfassung, nie das Klingeln. */
             override fun handleOnBackPressed() { if (done) finish() }
         })
         val kind = intent.getStringExtra(EXTRA_KIND)?.let { runCatching { AlarmKind.valueOf(it) }.getOrNull() } ?: AlarmKind.Wake
@@ -85,11 +91,21 @@ class AlarmActivity : ComponentActivity() {
         }
     }
 
+    /** Intent-Schlüssel der Activity. */
     companion object {
         const val EXTRA_KIND = "kind"
     }
 }
 
+/**
+ * Oberfläche des Weckers.
+ *
+ * @param kind Art
+ * @param summary Zusammenfassung des Morgens, null = keine
+ * @param done true = bereits erledigt
+ * @param onWake wird beim Knopf „Aufstehen“ aufgerufen
+ * @param onClose wird beim Schließen aufgerufen
+ */
 @Composable
 private fun AlarmScreen(kind: AlarmKind, summary: String?, done: Boolean, onWake: () -> Unit, onClose: () -> Unit) {
     val now = rememberNow(true)

@@ -70,6 +70,11 @@ internal fun HourGrid() {
     }
 }
 
+/**
+ * Strich bei der aktuellen Uhrzeit.
+ *
+ * @param minute Minute seit Mitternacht
+ */
 @Composable
 internal fun NowLine(minute: Int) {
     val y = PerMinute * minute
@@ -77,7 +82,21 @@ internal fun NowLine(minute: Int) {
     Box(Modifier.offset(x = Gutter - 11.dp, y = y - 3.dp).width(7.dp).height(7.dp).background(Ink.Primary))
 }
 
-/** Ein Stück eines Blocks in der Zeitleiste; Lage und Höhe gleiten weich nach jeder Änderung. */
+/**
+ * Ein Stück eines Blocks in der Zeitleiste; Lage und Höhe gleiten weich nach jeder Änderung.
+ *
+ * @param startMin Beginn in Minuten seit Mitternacht
+ * @param endMin Ende in Minuten seit Mitternacht
+ * @param block Block des Tagesplans
+ * @param dimmed true = abgedunkelt
+ * @param onTap wird beim Antippen aufgerufen
+ * @param areas Lage der Ablageflächen
+ * @param onPickUp wird beim Aufnehmen aufgerufen
+ * @param onMove wird bei jeder Bewegung des Fingers aufgerufen
+ * @param onDrop wird beim Loslassen aufgerufen
+ * @param onCancel wird beim Abbrechen aufgerufen
+ * @param gestureKey Schlüssel, bei dessen Wechsel die Geste neu startet
+ */
 @Composable
 internal fun DayTile(
     startMin: Int,
@@ -162,7 +181,17 @@ internal fun DayTile(
     }
 }
 
-/** Griff an einer Grenze (links im Rand): senkrecht ziehen verlegt die Grenze, rastet in 5 Minuten ein. */
+/**
+ * Griff an einer Grenze (links im Rand): senkrecht ziehen verlegt die Grenze, rastet in 5 Minuten ein.
+ *
+ * @param minute Minute seit Mitternacht
+ * @param active true = wird gerade gezogen
+ * @param perMinutePx Höhe einer Minute in px
+ * @param gestureKey Schlüssel, bei dessen Wechsel die Geste neu startet
+ * @param onStart wird beim Beginn des Ziehens aufgerufen
+ * @param onChange wird mit dem neuen Wert aufgerufen
+ * @param onEnd wird beim Loslassen aufgerufen
+ */
 @Composable
 internal fun BoundaryHandle(
     minute: Int,
@@ -217,7 +246,12 @@ internal fun BoundaryHandle(
     }
 }
 
-/** Zeigt, wo der gezogene Baustein landet: Rahmen in seiner Farbe mit Startzeit. */
+/**
+ * Zeigt, wo der gezogene Baustein landet: Rahmen in seiner Farbe mit Startzeit.
+ *
+ * @param minute Minute seit Mitternacht
+ * @param drag was gerade gezogen wird
+ */
 @Composable
 internal fun DropPreview(minute: Int, drag: Drag) {
     val visible = drag.minutes.coerceAtMost(DAY_MINUTES - minute)
@@ -238,7 +272,15 @@ internal fun DropPreview(minute: Int, drag: Drag) {
     )
 }
 
-/** Palette am rechten Rand: Bausteine lange drücken und herausziehen. */
+/**
+ * Palette am rechten Rand: Bausteine lange drücken und herausziehen.
+ *
+ * @param areas Lage der Ablageflächen
+ * @param onPickUp wird beim Aufnehmen aufgerufen
+ * @param onMove wird bei jeder Bewegung des Fingers aufgerufen
+ * @param onDrop wird beim Loslassen aufgerufen
+ * @param onCancel wird beim Abbrechen aufgerufen
+ */
 @Composable
 internal fun PaletteColumn(
     areas: Areas,
@@ -288,7 +330,12 @@ internal fun PaletteColumn(
     }
 }
 
-/** Ablagefläche unten rechts, nur beim Ziehen eines Blocks aus dem Tag. */
+/**
+ * Ablagefläche unten rechts, nur beim Ziehen eines Blocks aus dem Tag.
+ *
+ * @param hot true = Finger ist darüber
+ * @param modifier Compose-Modifier
+ */
 @Composable
 internal fun TrashZone(hot: Boolean, modifier: Modifier) {
     Box(
@@ -304,7 +351,14 @@ internal fun TrashZone(hot: Boolean, modifier: Modifier) {
     }
 }
 
-/** Was am Finger hängt: Name, Dauer und wohin es geht. */
+/**
+ * Was am Finger hängt: Name, Dauer und wohin es geht.
+ *
+ * @param drag was gerade gezogen wird
+ * @param pointer Lage des Fingers
+ * @param target Zielzeit in Minuten, null = ungültig
+ * @param overTrash true = Finger über „Löschen“
+ */
 @Composable
 internal fun Ghost(drag: Drag, pointer: Offset, target: Int?, overTrash: Boolean) {
     val density = LocalDensity.current

@@ -1,3 +1,4 @@
+/* Unit-Tests zu ShareImport. */
 package de.oscar.tagesplan.tagesplan.logik
 
 import de.oscar.tagesplan.global.logik.WeekImport
@@ -11,6 +12,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu ShareImport; die Testnamen beschreiben den jeweiligen Fall. */
 class ShareImportTest {
     private val v1 = """{"version":1,"wochenplan":{"mo":[{"von":"08:00","bis":"09:00","titel":"A","typ":"termin"}]}}"""
     private val v2 = """{"version":2,"wochenplan":{"mo":[{"von":"08:00","bis":"09:00","titel":"A","typ":"uni"}],

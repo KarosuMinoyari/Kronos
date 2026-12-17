@@ -1,3 +1,4 @@
+/* Unit-Tests zu Pantry. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.global.logik.RatingRules.after
@@ -20,6 +21,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu Pantry; die Testnamen beschreiben den jeweiligen Fall. */
 class PantryTest {
     private val rice = Ingredient("Reis", 500.0, "g", staple = true, minimum = 300.0)
     private val dish = Dish("d1", "Reispfanne", listOf(Ingredient("Reis", 250.0, "g"), Ingredient("Salz")), 20)

@@ -1,3 +1,4 @@
+/* Unit-Tests zu Overview. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.global.logik.Meal
@@ -24,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+/** Unit-Tests zu Overview; die Testnamen beschreiben den jeweiligen Fall. */
 class OverviewTest {
     private val table = parseNutritionTable(File("src/main/res/raw/naehrwerte.csv").readText())
     private val monday = LocalDate.of(2026, 12, 14)

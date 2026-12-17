@@ -1,3 +1,4 @@
+/* Unit-Tests zu NutritionScan. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.global.logik.Meal
@@ -23,6 +24,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu NutritionScan; die Testnamen beschreiben den jeweiligen Fall. */
 class NutritionScanTest {
     private val table = parseNutritionTable(File("src/main/res/raw/naehrwerte.csv").readText())
     private val refs = Nutrient.entries.associateWith { it.dailyDefault }

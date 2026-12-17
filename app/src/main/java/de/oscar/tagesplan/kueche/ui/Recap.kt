@@ -50,7 +50,11 @@ object RecapRequest {
     var pending by mutableStateOf(false)
 }
 
-/** Kleines Balken-Symbol oben rechts in der Küchen-Übersicht. */
+/**
+ * Kleines Balken-Symbol oben rechts in der Küchen-Übersicht.
+ *
+ * @param onClick wird beim Antippen aufgerufen
+ */
 @Composable
 internal fun RecapIcon(onClick: () -> Unit) {
     Box(
@@ -66,7 +70,16 @@ internal fun RecapIcon(onClick: () -> Unit) {
     }
 }
 
-/** Eine Woche: Ersparnis groß, Ausgaben, Preisvergleich je Mahlzeit; [radar] zeigt das Netzdiagramm dieser Woche. */
+/**
+ * Eine Woche: Ersparnis groß, Ausgaben, Preisvergleich je Mahlzeit; [radar] zeigt das Netzdiagramm dieser Woche.
+ *
+ * @param records eingetragene Mahlzeiten
+ * @param snacks eingetragene Snacks
+ * @param budgetCents Monatsbudget in Cent
+ * @param today heutiges Datum
+ * @param averageDays Zeitraum der Durchschnitte in Tagen
+ * @param radar Netzdiagramm als Inhalt
+ */
 @Composable
 internal fun RecapContent(records: List<MealRecord>, snacks: List<Snack>, budgetCents: Int, today: LocalDate, averageDays: Int, radar: @Composable (LocalDate) -> Unit) {
     val current = weekStart(today)
@@ -114,7 +127,14 @@ internal fun RecapContent(records: List<MealRecord>, snacks: List<Snack>, budget
     }
 }
 
-/** Monatsbudget: wie viel ist bis [day] ausgegeben (gekocht, auswärts, Snacks), wie viel bleibt, Hochrechnung bis Monatsende. */
+/**
+ * Monatsbudget: wie viel ist bis [day] ausgegeben (gekocht, auswärts, Snacks), wie viel bleibt, Hochrechnung bis Monatsende.
+ *
+ * @param records eingetragene Mahlzeiten
+ * @param snacks eingetragene Snacks
+ * @param budget Monatsbudget in Cent
+ * @param day betroffener Tag
+ */
 @Composable
 private fun BudgetPanel(records: List<MealRecord>, snacks: List<Snack>, budget: Int, day: LocalDate) {
     if (budget <= 0) return

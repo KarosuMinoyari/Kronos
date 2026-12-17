@@ -11,7 +11,12 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 
-/** [day] = der Tag, der gerade zu Ende geht, [since] = Beginn der Schlafenszeit. */
+/**
+ * [day] = der Tag, der gerade zu Ende geht, [since] = Beginn der Schlafenszeit.
+ *
+ * @property day betroffener Tag
+ * @property since Beginn
+ */
 data class Night(val day: LocalDate, val since: LocalTime)
 
 /** Wann das Nacht-Rating gezeigt wird. */
@@ -27,6 +32,10 @@ object NightRatingRules {
     /**
      * Nacht bei [now], sonst null: von der Schlafenszeit bis kurz vor dem Ende des Schlafblocks (dort beginnt schon das
      * Frühstücks-Fenster). Beginnt der Schlafblock erst nach Mitternacht, gehört er zum Vortag.
+     *
+     * @param plan Blöcke des Tagesplans
+     * @param now aktueller Zeitpunkt
+     * @return Nacht oder null
      */
     fun nightAt(plan: List<PlanBlock>, now: LocalDateTime): Night? {
         val (start, end) = lastSleepWindow(plan, now) ?: run {

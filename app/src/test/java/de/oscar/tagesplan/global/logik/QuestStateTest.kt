@@ -1,3 +1,4 @@
+/* Unit-Tests zu QuestState. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.daten.Quest
@@ -5,6 +6,7 @@ import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/** Unit-Tests zu QuestState; die Testnamen beschreiben den jeweiligen Fall. */
 class QuestStateTest {
     private val gym = Quest("gym", "Gym", 30)
     private val push = Quest("pushups", "Liegestütze", 10)

@@ -49,7 +49,15 @@ private const val TAU = 2 * PI.toFloat()
  * Bewegt sich nur, solange [animate] (sichtbar und Bewegung erlaubt), mit höchstens 30 Bildern pro Sekunde; sonst Standbild.
  * Seit 1.31.0 deutlich sichtbarer (vorher 5–25 % Deckkraft und 1–2 dp kleine Teilchen: auf dem fast schwarzen Grund
  * kaum zu sehen) und mit Stufe [level] aus der Streak: mehr und größere Teilchen, mehr Deckkraft, eine Schicht mehr
- * je Stufe (Werte in logic/Backdrops.kt, Deckkraft gedeckelt, damit Text lesbar bleibt).
+ * je Stufe (Werte in global/logik/Backdrops.kt, Deckkraft gedeckelt, damit Text lesbar bleibt).
+ *
+ * @param styleId Shop-ID des Hintergrunds
+ * @param color Farbe
+ * @param animate true = bewegt zeichnen
+ * @param fps Bilder pro Sekunde
+ * @param scale Vergrößerungsfaktor der Linien
+ * @param level Stufe (1 bis 3)
+ * @return Modifier mit Hintergrund
  */
 @Composable
 fun Modifier.backdrop(styleId: String?, color: Color, animate: Boolean, fps: Int, scale: Float = 1f, level: Int = 1): Modifier {
@@ -89,9 +97,31 @@ fun Modifier.backdrop(styleId: String?, color: Color, animate: Boolean, fps: Int
     }
 }
 
-/** Regen: kräftige Tropfen (heller Kopf) mit Schliere (breiter, zarter Streifen dahinter). */
+/**
+ * Regen: kräftige Tropfen (heller Kopf) mit Schliere (breiter, zarter Streifen dahinter).
+ *
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @param u Größe eines dp in px
+ * @param color Farbe
+ * @param level Stufe (1 bis 3)
+ * @param l Schicht
+ * @param count Anzahl
+ * @param sz Größenfaktor
+ * @return Zeichenfunktion je Bildzeit
+ */
 private fun rain(w: Float, h: Float, u: Float, color: Color, level: Int, l: BackdropLayer, count: Int, sz: Float): DrawScope.(Float) -> Unit {
     val rnd = Random(l.seed)
+    /**
+     * Ein Regentropfen.
+     *
+     * @property x Stelle im Muster bzw. x-Koordinate
+     * @property y0 y-Startwert
+     * @property len Länge
+     * @property speed Tempo
+     * @property alpha Deckkraft (0 bis 1)
+     * @property width Breite
+     */
     class Drop(val x: Float, val y0: Float, val len: Float, val speed: Float, val alpha: Float, val width: Float)
     val base = backdropAlpha(BG_RAIN_ALPHA, level, l)
     val drops = List(count) {
@@ -115,9 +145,31 @@ private fun rain(w: Float, h: Float, u: Float, color: Color, level: Int, l: Back
     }
 }
 
-/** Partikel: sinken, schwanken, funkeln; mit weichem Hof, damit sie auf dem dunklen Grund sichtbar sind. */
+/**
+ * Partikel: sinken, schwanken, funkeln; mit weichem Hof, damit sie auf dem dunklen Grund sichtbar sind.
+ *
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @param u Größe eines dp in px
+ * @param color Farbe
+ * @param level Stufe (1 bis 3)
+ * @param l Schicht
+ * @param count Anzahl
+ * @param sz Größenfaktor
+ * @return Zeichenfunktion je Bildzeit
+ */
 private fun particles(w: Float, h: Float, u: Float, color: Color, level: Int, l: BackdropLayer, count: Int, sz: Float): DrawScope.(Float) -> Unit {
     val rnd = Random(l.seed)
+    /**
+     * Ein Partikel.
+     *
+     * @property x Stelle im Muster bzw. x-Koordinate
+     * @property y0 y-Startwert
+     * @property speed Tempo
+     * @property r Radius
+     * @property phase Phasenversatz der Animation
+     * @property alpha Deckkraft (0 bis 1)
+     */
     class Mote(val x: Float, val y0: Float, val speed: Float, val r: Float, val phase: Float, val alpha: Float)
     val base = backdropAlpha(BG_PARTICLE_ALPHA, level, l)
     val motes = List(count) {
@@ -137,7 +189,19 @@ private fun particles(w: Float, h: Float, u: Float, color: Color, level: Int, l:
     }
 }
 
-/** Raster: Punkte, ein heller Streifen wandert durch; weitere Schichten feiner und versetzt mit eigenem Tempo. */
+/**
+ * Raster: Punkte, ein heller Streifen wandert durch; weitere Schichten feiner und versetzt mit eigenem Tempo.
+ *
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @param u Größe eines dp in px
+ * @param color Farbe
+ * @param level Stufe (1 bis 3)
+ * @param l Schicht
+ * @param index laufende Nummer (ab 0)
+ * @param sz Größenfaktor
+ * @return Zeichenfunktion je Bildzeit
+ */
 private fun grid(w: Float, h: Float, u: Float, color: Color, level: Int, l: BackdropLayer, index: Int, sz: Float): DrawScope.(Float) -> Unit {
     val step = 26 * u / (1 + index * 0.5f) // weitere Schichten feiner
     val shift = step * 0.5f * index
@@ -159,7 +223,17 @@ private fun grid(w: Float, h: Float, u: Float, color: Color, level: Int, l: Back
     }
 }
 
-/** Aurora: weiche Lichtbänder; jede Schicht bringt weitere Bänder mit eigenem Tempo. */
+/**
+ * Aurora: weiche Lichtbänder; jede Schicht bringt weitere Bänder mit eigenem Tempo.
+ *
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @param color Farbe
+ * @param level Stufe (1 bis 3)
+ * @param l Schicht
+ * @param index laufende Nummer (ab 0)
+ * @return Zeichenfunktion je Bildzeit
+ */
 private fun aurora(w: Float, h: Float, color: Color, level: Int, l: BackdropLayer, index: Int): DrawScope.(Float) -> Unit {
     val tints = listOf(color, lerp(color, BlockColors.Violet, 0.5f), lerp(color, Color.White, 0.3f))
     val a = backdropAlpha(BG_AURORA_ALPHA, level, l)
@@ -175,7 +249,17 @@ private fun aurora(w: Float, h: Float, color: Color, level: Int, l: BackdropLaye
     }
 }
 
-/** Schlicht: ruhiger Verlauf (in [backdrop]); weitere Schichten bringen einen Verlauf von unten bzw. von der Seite. */
+/**
+ * Schlicht: ruhiger Verlauf (in [backdrop]); weitere Schichten bringen einen Verlauf von unten bzw. von der Seite.
+ *
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @param color Farbe
+ * @param level Stufe (1 bis 3)
+ * @param l Schicht
+ * @param index laufende Nummer (ab 0)
+ * @return Zeichenfunktion je Bildzeit
+ */
 private fun plain(w: Float, h: Float, color: Color, level: Int, l: BackdropLayer, index: Int): DrawScope.(Float) -> Unit {
     if (index == 0) return {}
     val a = backdropAlpha(BG_GLOW_ALPHA, level, l)

@@ -51,6 +51,14 @@ import java.time.LocalDateTime
 /**
  * Teller (abschaltbar mit [plates]), darunter der Schieber der gerade offenen Mahlzeit (nur im Essensfenster) und der
  * Snack-Knopf (immer). [snackOnly] zeigt nur den Knopf (nachts); [snackList] listet die Snacks von heute (Heute-Tab).
+ *
+ * @param ui Zustand der Eingabe
+ * @param now aktueller Zeitpunkt
+ * @param plan Blöcke des Tagesplans
+ * @param motion true, wenn Bewegung erlaubt ist
+ * @param plates true = Teller anzeigen
+ * @param snackOnly true = nur Snack-Knopf
+ * @param snackList true = heutige Snacks auflisten
  */
 @Composable
 fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boolean, plates: Boolean = true, snackOnly: Boolean = false, snackList: Boolean = false) {
@@ -106,7 +114,13 @@ fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boo
     }
 }
 
-/** Die drei Teller ohne Beschriftung (Früh, Mittag, Abend von links), leuchtend wenn abgehakt. */
+/**
+ * Die drei Teller ohne Beschriftung (Früh, Mittag, Abend von links), leuchtend wenn abgehakt.
+ *
+ * @param ui Zustand der Eingabe
+ * @param now aktueller Zeitpunkt
+ * @param size Kantenlänge
+ */
 @Composable
 fun MealPlates(ui: MealUi, now: LocalDateTime, size: Dp = 30.dp) {
     val context = LocalContext.current
@@ -120,6 +134,13 @@ fun MealPlates(ui: MealUi, now: LocalDateTime, size: Dp = 30.dp) {
     }
 }
 
+/**
+ * Zeichnet einen Teller.
+ *
+ * @param lit true = leuchtet
+ * @param diameter Durchmesser
+ * @param modifier Compose-Modifier
+ */
 @Composable
 private fun Plate(lit: Boolean, diameter: Dp, modifier: Modifier) {
     Canvas(modifier.size(diameter)) {

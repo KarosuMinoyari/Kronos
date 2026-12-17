@@ -53,6 +53,8 @@ internal val LocalCoinFx = staticCompositionLocalOf<CoinFx?> { null }
 /**
  * Münzen auf dem Weg zum Guthaben oben rechts. Gutgeschrieben ist sofort; das Guthaben zeigt fliegende Punkte erst bei
  * der Ankunft (Aufleuchten, Wackeln, Hochzählen). Bewegung und Bildrate kommen aus den Optionen.
+ *
+ * @property scope Coroutine-Bereich für die Animationen
  */
 internal class CoinFx(private val scope: CoroutineScope) {
     var motion by mutableStateOf(true)
@@ -73,6 +75,12 @@ internal class CoinFx(private val scope: CoroutineScope) {
             if (falling && motion) countDown(before, shownBalance(v, inFlight))
         }
 
+    /**
+     * Lässt das Guthaben auf den neuen Wert zählen.
+     *
+     * @param from Anfang bzw. Ausgangswert
+     * @param to Ende bzw. Zielwert
+     */
     private fun countDown(from: Int, to: Int) {
         countJob?.cancel()
         val target = Triple(from, to, 0f)
@@ -99,18 +107,37 @@ internal class CoinFx(private val scope: CoroutineScope) {
     var wobble by mutableFloatStateOf(0f); private set
     val flights = mutableStateListOf<Flight>()
 
+    /**
+     * Eine fliegende Münze.
+     *
+     * @property start Beginn
+     */
     class Flight(start: Offset) { var pos by mutableStateOf(start) }
 
     /** Wert im Kopf: während des Zählens der Zwischenstand, sonst Guthaben ohne fliegende Münzen. */
     val display: Int get() = counting?.let { (a, b, f) -> countValue(a, b, f) } ?: shownBalance(actual, inFlight)
 
-    /** Punkte zurückhalten, bis ihre Münze ankommt. */
+    /**
+     * Punkte zurückhalten, bis ihre Münze ankommt.
+     *
+     * @param points Punkte
+     */
     fun reserve(points: Int) { inFlight += points }
 
-    /** Münze kommt nicht (Zeile verschwunden): Punkte sofort zeigen. */
+    /**
+     * Münze kommt nicht (Zeile verschwunden): Punkte sofort zeigen.
+     *
+     * @param points Punkte
+     */
     fun release(points: Int) { inFlight = (inFlight - points).coerceAtLeast(0) }
 
-    /** Münze startet an [local] in [from] und fliegt zum Guthaben. */
+    /**
+     * Münze startet an [local] in [from] und fliegt zum Guthaben.
+     *
+     * @param points Punkte
+     * @param from Anfang bzw. Ausgangswert
+     * @param local Punkt im lokalen Koordinatensystem
+     */
     fun fly(points: Int, from: LayoutCoordinates?, local: Offset) {
         val r = root
         val t = target
@@ -136,6 +163,11 @@ internal class CoinFx(private val scope: CoroutineScope) {
         }
     }
 
+    /**
+     * Zählt das Guthaben hoch, wenn die Münze ankommt.
+     *
+     * @param points Punkte
+     */
     private suspend fun arrive(points: Int) {
         val from = display
         inFlight = (inFlight - points).coerceAtLeast(0)
@@ -159,7 +191,11 @@ internal class CoinFx(private val scope: CoroutineScope) {
     }
 }
 
-/** Guthaben oben rechts: Zahl in Mono, kleine türkise Münze (Ziel der Flüge). */
+/**
+ * Guthaben oben rechts: Zahl in Mono, kleine türkise Münze (Ziel der Flüge).
+ *
+ * @param fx Zustand der Münz-Animation
+ */
 @Composable
 internal fun BalanceBadge(fx: CoinFx) {
     Row(
@@ -175,7 +211,11 @@ internal fun BalanceBadge(fx: CoinFx) {
     }
 }
 
-/** Ebene über allem: fliegende Münzen. Fängt keine Berührungen ab. */
+/**
+ * Ebene über allem: fliegende Münzen. Fängt keine Berührungen ab.
+ *
+ * @param fx Zustand der Münz-Animation
+ */
 @Composable
 internal fun CoinLayer(fx: CoinFx) {
     if (fx.flights.isEmpty()) return

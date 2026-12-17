@@ -1,3 +1,4 @@
+/* Unit-Tests zu Todo. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.daten.BreakfastId
@@ -16,6 +17,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu Todo; die Testnamen beschreiben den jeweiligen Fall. */
 class TodoTest {
     private val today = LocalDate.of(2026, 12, 14)
     private val breakfast = DefaultTodos.first { it.id == BreakfastId }

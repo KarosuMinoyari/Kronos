@@ -1,9 +1,11 @@
+/* Unit-Tests zu AutoUpdate. */
 package de.oscar.tagesplan.einstellungen.logik
 
 import de.oscar.tagesplan.einstellungen.logik.Versions.isNewer
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/** Unit-Tests zu AutoUpdate; die Testnamen beschreiben den jeweiligen Fall. */
 class AutoUpdateTest {
     @Test fun offWithoutQuery() {
         val gate = AutoCheckGate()

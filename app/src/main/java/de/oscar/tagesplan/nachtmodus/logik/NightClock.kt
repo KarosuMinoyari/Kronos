@@ -20,14 +20,30 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** Die Nacht endet zur Aufstehzeit des Tagesplans (wie der Wecker). */
+/**
+ * Die Nacht endet zur Aufstehzeit des Tagesplans (wie der Wecker).
+ *
+ * @param context Android-Context
+ * @return Uhrzeit
+ */
 fun nightEnd(context: Context): LocalTime = wakeBlock(PlanStore(context).load())?.start ?: NIGHT_END_FALLBACK
 
 /** Startet die Nachtuhr zur eingestellten Zeit (eigener Alarm, unabhängig vom Wecker). */
 object NightClock {
+    /**
+     * Baut den PendingIntent der Nachtuhr.
+     *
+     * @param context Android-Context
+     * @return PendingIntent an [NightClockReceiver]
+     */
     private fun intent(context: Context) =
         PendingIntent.getBroadcast(context, 0, Intent(context, NightClockReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+    /**
+     * Plant den nächsten Start der Nachtuhr neu.
+     *
+     * @param context Android-Context
+     */
     fun sync(context: Context) {
         val am = context.getSystemService(AlarmManager::class.java)
         val store = NightStore(context)
@@ -39,7 +55,14 @@ object NightClock {
     }
 }
 
+/** Empfängt den Start-Alarm. */
 class NightClockReceiver : BroadcastReceiver() {
+    /**
+     * Öffnet die Uhr und plant die nächste Nacht.
+     *
+     * @param context Android-Context
+     * @param intent auslösender Intent
+     */
     override fun onReceive(context: Context, intent: Intent) {
         // Ohne „Über anderen Apps anzeigen“ blockiert Android den Start aus dem Hintergrund.
         if (NightStore(context).clockOn && Settings.canDrawOverlays(context)) {

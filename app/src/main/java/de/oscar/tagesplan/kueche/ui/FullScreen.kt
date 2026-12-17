@@ -25,7 +25,13 @@ import de.oscar.tagesplan.global.ui.TextAction
 import de.oscar.tagesplan.global.ui.theme.Ink
 import de.oscar.tagesplan.global.ui.theme.Type
 
-/** Vollbild über der App (Einkaufsliste, Recap): Titel, „Schließen“ und scrollbarer Inhalt; Zurück schließt. */
+/**
+ * Vollbild über der App (Einkaufsliste, Recap): Titel, „Schließen“ und scrollbarer Inhalt; Zurück schließt.
+ *
+ * @param title Titel
+ * @param onClose wird beim Schließen aufgerufen
+ * @param content Inhalt
+ */
 @Composable
 internal fun FullScreen(title: String, onClose: () -> Unit, content: LazyListScope.() -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {

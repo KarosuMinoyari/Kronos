@@ -29,10 +29,20 @@ object FrameLevels {
 
     private val FRAME_WORDS = listOf("ein", "zwei", "drei")
 
-    /** Wie weit die Rahmen auf Stufe [level] nach innen reichen (dp). */
+    /**
+     * Wie weit die Rahmen auf Stufe [level] nach innen reichen (dp).
+     *
+     * @param level Stufe (1 bis 3)
+     * @return Tiefe in dp
+     */
     fun frameDepthDp(level: Int) = FRAME_EDGE_DP + (level.coerceIn(1, FRAME_MAX_LEVEL) - 1) * FRAME_RING_GAP_DP + FRAME_INNER_DP
 
-    /** „Stufe 3: drei Rahmen“. */
+    /**
+     * „Stufe 3: drei Rahmen“.
+     *
+     * @param level Stufe (1 bis 3)
+     * @return Beschriftung
+     */
     fun frameLevelLabel(level: Int): String {
         val l = level.coerceIn(1, FRAME_MAX_LEVEL)
         return "Stufe $l: ${FRAME_WORDS[l - 1]} Rahmen"

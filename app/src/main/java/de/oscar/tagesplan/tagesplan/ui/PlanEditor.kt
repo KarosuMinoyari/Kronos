@@ -35,6 +35,12 @@ import de.oscar.tagesplan.global.ui.theme.Ink
 import de.oscar.tagesplan.global.ui.theme.Type
 import java.time.LocalTime
 
+/**
+ * Liste aller Blöcke mit aufklappbarem Editor.
+ *
+ * @param plan Blöcke des Tagesplans
+ * @param onPlanChange wird mit dem geänderten Plan aufgerufen
+ */
 @Composable
 internal fun PlanEditor(plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>?) -> Unit) {
     val blocks = plan.sortedBy { it.start }
@@ -74,19 +80,36 @@ internal fun PlanEditor(plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>?) 
     )
 }
 
-/** Ruft [ok] nur mit gültigem Plan auf; sonst Fehlertext. Rückgabe: Fehler oder null. */
+/**
+ * Ruft [ok] nur mit gültigem Plan auf; sonst Fehlertext. Rückgabe: Fehler oder null.
+ *
+ * @param plan Blöcke des Tagesplans
+ * @param ok true = erfüllt
+ * @return Fehlertext oder null
+ */
 private fun validated(plan: List<PlanBlock>, ok: (List<PlanBlock>) -> Unit): String? {
     val error = validatePlan(plan)
     if (error == null) ok(plan)
     return error
 }
 
-/** Erste volle halbe Stunde ab 12:00, die noch frei ist. */
+/**
+ * Erste volle halbe Stunde ab 12:00, die noch frei ist.
+ *
+ * @param blocks Blöcke mit Punkten
+ * @return Uhrzeit
+ */
 private fun freeTime(blocks: List<PlanBlock>): LocalTime {
     val taken = blocks.map { it.start }.toSet()
     return (0 until 48).map { LocalTime.NOON.plusMinutes(30L * it) }.first { it !in taken }
 }
 
+/**
+ * Zeile eines Blocks.
+ *
+ * @param block Block des Tagesplans
+ * @param onClick wird beim Antippen aufgerufen
+ */
 @Composable
 private fun PlanRow(block: PlanBlock, onClick: () -> Unit) {
     Column(Modifier.clickable(onClick = onClick)) {

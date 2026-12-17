@@ -29,6 +29,18 @@ private const val FIRE_FRAMES = 5
  * Pack, CC0) auf, drehen sich, wachsen erst und schrumpfen dann, färben sich vom hellen Kern über die Akzentfarbe zu dunkel
  * und blenden aus; additiv. Seit 1.27.0 vier Partikel je Emitter in deutlich verschiedenen Größen und kleine Funken.
  * Zufall nur je Partikel-Generation (ohne Zustand, nur aus der Zeit). Stufe: Höhe und Dichte.
+ *
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @param u Größe eines dp in px
+ * @param height Höhe
+ * @param spacing Abstand in px
+ * @param s Stärke der Stufe
+ * @param level Stufe (1 bis 3)
+ * @param accent Akzentfarbe
+ * @param sheet Bild mit mehreren Einzelbildern
+ * @param dot Bild eines Lichtpunkts
+ * @return Zeichenfunktion je Bildzeit
  */
 internal fun fire(w: Float, h: Float, u: Float, height: Float, spacing: Float, s: EffectStrength, level: Int, accent: Color, sheet: ImageBitmap, dot: ImageBitmap): DrawScope.(Float) -> Unit {
     val hot = lerp(accent, Color.White, 0.8f)
@@ -39,6 +51,14 @@ internal fun fire(w: Float, h: Float, u: Float, height: Float, spacing: Float, s
     }
     val sparkTint = ColorFilter.tint(hot, BlendMode.Modulate)
     val perParticle = 4
+    /**
+     * Quelle von Flammen-Partikeln.
+     *
+     * @property edge Kante (0 oben, 1 rechts, 2 unten, 3 links)
+     * @property along Stelle entlang der Kante in px
+     * @property seed Startwert, damit der Zufall wiederholbar ist
+     * @property life Lebensdauer eines Teilchens
+     */
     class Emitter(val edge: Int, val along: Float, val seed: Int, val life: Float)
     val rnd = Random(41)
     val emitters = (0..3).flatMap { e ->
@@ -46,6 +66,15 @@ internal fun fire(w: Float, h: Float, u: Float, height: Float, spacing: Float, s
         val n = flameTongues(len + spacing, spacing, level)
         List(n) { i -> Emitter(e, (i + 0.5f) / n * (len + spacing) - spacing / 2, rnd.nextInt(100_000), 0.85f + rnd.nextFloat() * 0.5f) }
     }
+    /**
+     * Ein Funke.
+     *
+     * @property edge Kante (0 oben, 1 rechts, 2 unten, 3 links)
+     * @property along Stelle entlang der Kante in px
+     * @property life Lebensdauer eines Teilchens
+     * @property phase Phasenversatz der Animation
+     * @property size Größe
+     */
     class Spark(val edge: Int, val along: Float, val life: Float, val phase: Float, val size: Float)
     val sparks = List(effectCount(28, level)) { val e = rnd.nextInt(4); Spark(e, rnd.nextFloat() * edgeLength(e, w, h), 0.7f + rnd.nextFloat() * 1.1f, rnd.nextFloat(), (1.5f + rnd.nextFloat() * 2f) * u) }
     return { t ->

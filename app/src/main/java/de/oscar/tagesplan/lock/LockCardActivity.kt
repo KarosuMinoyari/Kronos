@@ -55,11 +55,22 @@ class LockCardActivity : ComponentActivity() {
     private var unlockedDuringInput = false
 
     private val unlockReceiver = object : BroadcastReceiver() {
+        /**
+         * Entsperren schließt die Karte, außer eine Eingabe läuft.
+         *
+         * @param context Android-Context
+         * @param intent auslösender Intent
+         */
         override fun onReceive(context: Context, intent: Intent) {
             if (meals.input.active) unlockedDuringInput = true else finish()
         }
     }
 
+    /**
+     * Richtet das Fenster über dem Sperrbildschirm ein.
+     *
+     * @param savedInstanceState gesicherter Zustand der Activity
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 27) {
@@ -104,6 +115,7 @@ class LockCardActivity : ComponentActivity() {
         }
     }
 
+    /** Lädt Plan und Aussehen neu. */
     override fun onStart() {
         super.onStart()
         loadPlan()
@@ -117,6 +129,7 @@ class LockCardActivity : ComponentActivity() {
         meals.version++ // in der App Abgehaktes neu lesen
     }
 
+    /** Liest den Plan des Tages. */
     private fun loadPlan() {
         val plans = PlanStore(this)
         val today = LocalDate.now()
@@ -125,11 +138,13 @@ class LockCardActivity : ComponentActivity() {
         eveningChoice = plans.eveningChoice(today)
     }
 
+    /** Merkt, dass die Karte nicht sichtbar ist. */
     override fun onStop() {
         shown = false
         super.onStop()
     }
 
+    /** Meldet den Empfänger ab. */
     override fun onDestroy() {
         unregisterReceiver(unlockReceiver)
         super.onDestroy()

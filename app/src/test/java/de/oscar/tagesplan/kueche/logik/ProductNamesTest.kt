@@ -1,3 +1,4 @@
+/* Unit-Tests zu ProductNames. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.kueche.logik.ProductNames.applyNames
@@ -10,6 +11,7 @@ import de.oscar.tagesplan.kueche.logik.ReceiptOcr.parseReceiptOcr
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/** Unit-Tests zu ProductNames; die Testnamen beschreiben den jeweiligen Fall. */
 class ProductNamesTest {
     @Test fun stripsBrandsAndPackSizeWords() {
         val l = parseReceiptOcr("DENNER POULET FAMILYPACK 8,90")

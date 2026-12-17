@@ -48,6 +48,11 @@ import de.oscar.tagesplan.global.ui.theme.BlockColors
 import de.oscar.tagesplan.global.ui.theme.Ink
 import de.oscar.tagesplan.global.ui.theme.Type
 
+/**
+ * Sucht den Lebenszyklus-Besitzer eines Context.
+ *
+ * @return Besitzer oder null
+ */
 internal tailrec fun Context.lifecycleOwner(): LifecycleOwner? = when (this) {
     is LifecycleOwner -> this
     is ContextWrapper -> baseContext.lifecycleOwner()
@@ -57,6 +62,9 @@ internal tailrec fun Context.lifecycleOwner(): LifecycleOwner? = when (this) {
 /**
  * Eigene Aufnahme-Ansicht (CameraX) über dem Sperrbildschirm: Vorschau, Auslöser. Die Aufnahme wird nur im Speicher
  * gelesen ([onShot]), nichts wird gespeichert. Braucht die Kamera-Erlaubnis (Optionen → Küche).
+ *
+ * @param onShot wird mit der Aufnahme aufgerufen
+ * @param onCancel wird beim Abbrechen aufgerufen
  */
 @Composable
 internal fun CameraCapture(onShot: (Bitmap) -> Unit, onCancel: () -> Unit) {
@@ -96,13 +104,24 @@ internal fun CameraCapture(onShot: (Bitmap) -> Unit, onCancel: () -> Unit) {
                             shooting = true
                             capture.takePicture(
                                 ContextCompat.getMainExecutor(context),
+                                /** Empfängt das Ergebnis der Aufnahme. */
                                 object : ImageCapture.OnImageCapturedCallback() {
+                                    /**
+                                     * Übergibt das gedrehte Bild.
+                                     *
+                                     * @param image aufgenommenes Bild
+                                     */
                                     override fun onCaptureSuccess(image: ImageProxy) {
                                         val bitmap = runCatching { image.toBitmap().rotated(image.imageInfo.rotationDegrees) }.getOrNull()
                                         image.close()
                                         if (bitmap != null) onShot(bitmap) else { error = "Aufnahme nicht lesbar."; shooting = false }
                                     }
 
+                                    /**
+                                     * Zeigt eine Meldung, wenn die Aufnahme scheitert.
+                                     *
+                                     * @param exception aufgetretener Fehler
+                                     */
                                     override fun onError(exception: ImageCaptureException) {
                                         error = "Aufnahme fehlgeschlagen."
                                         shooting = false
@@ -118,4 +137,10 @@ internal fun CameraCapture(onShot: (Bitmap) -> Unit, onCancel: () -> Unit) {
     }
 }
 
+/**
+ * Dreht ein Bild.
+ *
+ * @param degrees Drehwinkel
+ * @return gedrehtes Bild
+ */
 private fun Bitmap.rotated(degrees: Int): Bitmap = if (degrees == 0) this else Bitmap.createBitmap(this, 0, 0, width, height, Matrix().apply { postRotate(degrees.toFloat()) }, true).also { recycle() }

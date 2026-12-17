@@ -47,6 +47,7 @@ class LockCardService : Service() {
     private val handler = Handler(Looper.getMainLooper())
 
     private val tick = object : Runnable {
+        /** Aktualisiert die Benachrichtigung jede Minute. */
         override fun run() {
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
             handler.postDelayed(this, millisToNextMinute(LocalTime.now()))
@@ -54,6 +55,12 @@ class LockCardService : Service() {
     }
 
     private val screenReceiver = object : BroadcastReceiver() {
+        /**
+         * Reagiert auf Bildschirm an und aus.
+         *
+         * @param context Android-Context
+         * @param intent auslösender Intent
+         */
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
@@ -70,6 +77,7 @@ class LockCardService : Service() {
         }
     }
 
+    /** Legt den Kanal an und lauscht auf den Bildschirm. */
     override fun onCreate() {
         super.onCreate()
         val channel = NotificationChannel(CHANNEL_ID, "Kronos", NotificationManager.IMPORTANCE_LOW).apply {
@@ -91,6 +99,14 @@ class LockCardService : Service() {
         handler.postDelayed(tick, millisToNextMinute(LocalTime.now()))
     }
 
+    /**
+     * Zeigt die Benachrichtigung neu.
+     *
+     * @param intent auslösender Intent
+     * @param flags vom System übergebene Flags
+     * @param startId vom System vergebene Start-Nummer
+     * @return Start-Modus des Dienstes
+     */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Auch Aufruf von refresh(): Plan kann sich geändert haben.
         handler.removeCallbacks(tick)
@@ -98,14 +114,22 @@ class LockCardService : Service() {
         return START_STICKY
     }
 
+    /** Räumt beim Ende des Dienstes auf. */
     override fun onDestroy() {
         handler.removeCallbacks(tick)
         unregisterReceiver(screenReceiver)
         super.onDestroy()
     }
 
+    /**
+     * Der Dienst wird nicht gebunden.
+     *
+     * @param intent auslösender Intent
+     * @return immer null
+     */
     override fun onBind(intent: Intent?) = null
 
+    /** Öffnet die Karte, wenn erlaubt und gewünscht. */
     private fun showCard() {
         // Ohne "Über anderen Apps anzeigen" blockiert Android den Start aus dem Hintergrund.
         if (!Settings.canDrawOverlays(this)) return
@@ -120,6 +144,11 @@ class LockCardService : Service() {
         )
     }
 
+    /**
+     * Baut die Benachrichtigung mit dem aktuellen Block.
+     *
+     * @return Benachrichtigung
+     */
     private fun buildNotification(): Notification {
         val s = planStatusAt(LocalTime.now(), PlanStore(this).forDay())
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -136,29 +165,56 @@ class LockCardService : Service() {
             .build()
     }
 
+    /** Konstanten und Aufrufe von außen. */
     companion object {
         private const val CHANNEL_ID = "plan"
         private const val NOTIFICATION_ID = 1
         private const val PREFS = "settings"
         private const val KEY_ENABLED = "lockCard"
 
+        /**
+         * Ob die Karte eingeschaltet ist.
+         *
+         * @param context Android-Context
+         * @return true, wenn an
+         */
         fun isEnabled(context: Context) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, false)
 
+        /**
+         * Schaltet die Karte ein oder aus.
+         *
+         * @param context Android-Context
+         * @param enabled true = eingeschaltet bzw. bedienbar
+         */
         fun setEnabled(context: Context, enabled: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, enabled).apply()
             sync(context)
         }
 
-        /** Dienst läuft, solange Karte oder Wecker an ist. */
+        /**
+         * Dienst läuft, solange Karte oder Wecker an ist.
+         *
+         * @param context Android-Context
+         * @return true, wenn der Dienst gebraucht wird
+         */
         fun shouldRun(context: Context) = isEnabled(context) || AlarmStore(context).enabled
 
+        /**
+         * Startet oder stoppt den Dienst passend zu den Schaltern.
+         *
+         * @param context Android-Context
+         */
         fun sync(context: Context) {
             val intent = Intent(context, LockCardService::class.java)
             if (shouldRun(context)) context.startForegroundService(intent) else context.stopService(intent)
         }
 
-        /** Benachrichtigung sofort neu zeichnen, z. B. nach Änderung des Plans. */
+        /**
+         * Benachrichtigung sofort neu zeichnen, z. B. nach Änderung des Plans.
+         *
+         * @param context Android-Context
+         */
         fun refresh(context: Context) {
             if (shouldRun(context)) context.startForegroundService(Intent(context, LockCardService::class.java))
         }
@@ -167,6 +223,12 @@ class LockCardService : Service() {
 
 /** Nach Neustart, App-Update oder geänderter Wecker-Erlaubnis: Dienst wieder starten und Wecker neu setzen. */
 class BootReceiver : BroadcastReceiver() {
+    /**
+     * Startet Dienst und Wecker neu.
+     *
+     * @param context Android-Context
+     * @param intent auslösender Intent
+     */
     override fun onReceive(context: Context, intent: Intent) {
         val ok = intent.action in setOf(
             Intent.ACTION_BOOT_COMPLETED,

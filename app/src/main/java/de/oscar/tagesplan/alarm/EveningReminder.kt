@@ -30,11 +30,23 @@ object EveningReminder {
     private const val ACTION_ASK = "de.oscar.tagesplan.EVENING_ASK"
     private const val ACTION_PICK = "de.oscar.tagesplan.EVENING_PICK"
 
+    /**
+     * Baut den PendingIntent für die Abend-Frage.
+     *
+     * @param context Android-Context
+     * @return PendingIntent an [EveningReceiver]
+     */
     private fun askIntent(context: Context) = PendingIntent.getBroadcast(
         context, 4, Intent(context, EveningReceiver::class.java).setAction(ACTION_ASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** Wahl für [date] speichern; Plan, Karte, Benachrichtigung, Block-Wecker und Frage folgen sofort. Rating nimmt die Wahl beim Bewerten des Tages. */
+    /**
+     * Wahl für [date] speichern; Plan, Karte, Benachrichtigung, Block-Wecker und Frage folgen sofort. Rating nimmt die Wahl beim Bewerten des Tages.
+     *
+     * @param context Android-Context
+     * @param date Datum
+     * @param name Name
+     */
     fun choose(context: Context, date: LocalDate, name: String) {
         PlanStore(context).chooseEvening(date, name)
         context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
@@ -43,7 +55,11 @@ object EveningReminder {
         sync(context)
     }
 
-    /** Nach Import, Schalter, Wahl, App-Start und Neustart. */
+    /**
+     * Nach Import, Schalter, Wahl, App-Start und Neustart.
+     *
+     * @param context Android-Context
+     */
     fun sync(context: Context) {
         val am = context.getSystemService(AlarmManager::class.java)
         am.cancel(askIntent(context))
@@ -53,6 +69,11 @@ object EveningReminder {
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), askIntent(context))
     }
 
+    /**
+     * Zeigt die Frage mit einem Knopf je Variante.
+     *
+     * @param context Android-Context
+     */
     fun show(context: Context) {
         val plans = PlanStore(context)
         val today = LocalDate.now()
@@ -76,6 +97,12 @@ object EveningReminder {
         nm.notify(NOTIFICATION_ID, builder.build())
     }
 
+    /**
+     * Verarbeitet die Frage-Zeit oder den gewählten Knopf.
+     *
+     * @param context Android-Context
+     * @param intent auslösender Intent
+     */
     internal fun handle(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_ASK -> { show(context); sync(context) }
@@ -87,6 +114,13 @@ object EveningReminder {
     }
 }
 
+/** Empfängt Frage-Alarm und Knopfdruck. */
 class EveningReceiver : BroadcastReceiver() {
+    /**
+     * Reicht den Intent weiter.
+     *
+     * @param context Android-Context
+     * @param intent auslösender Intent
+     */
     override fun onReceive(context: Context, intent: Intent) = EveningReminder.handle(context, intent)
 }

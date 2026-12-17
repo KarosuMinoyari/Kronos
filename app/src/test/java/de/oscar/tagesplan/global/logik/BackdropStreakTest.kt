@@ -1,3 +1,4 @@
+/* Unit-Tests zu BackdropStreak. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.logik.Backdrops.BG_AURORA_ALPHA
@@ -29,6 +30,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu BackdropLevel; die Testnamen beschreiben den jeweiligen Fall. */
 class BackdropLevelTest {
     @Test fun levelFollowsCurrentStreak() {
         assertEquals(1, backgroundLevel(0))
@@ -79,6 +81,7 @@ class BackdropLevelTest {
     }
 }
 
+/** Unit-Tests zu StreakView; die Testnamen beschreiben den jeweiligen Fall. */
 class StreakViewTest {
     private val today = LocalDate.of(2026, 12, 17) // Donnerstag
 

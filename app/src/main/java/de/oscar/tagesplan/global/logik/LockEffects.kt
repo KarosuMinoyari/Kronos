@@ -11,6 +11,9 @@ import java.time.temporal.ChronoUnit
 /**
  * Effekte auf der Sperrbildschirm-Karte. [id] nie ändern (gespeichert, gleich der Shop-ID).
  * Seit 1.31.0 schaltet die Streak keine Effekte mehr frei: es gibt sie nur noch im Shop gegen Punkte ([EFFECT_RENT_DAYS] Tage).
+ *
+ * @property id eindeutige ID
+ * @property title Titel
  */
 enum class LockEffect(val id: String, val title: String) {
     Frost("fx_frost", "Frost"),
@@ -19,7 +22,14 @@ enum class LockEffect(val id: String, val title: String) {
     Glitch("fx_glitch", "Glitch"),
     Flames("fx_fire", "Flammen"); // seit 1.25.0, Flammenrand aus Textur
 
+    /** Zugriff über die Shop-ID. */
     companion object {
+        /**
+         * Sucht den Effekt zu einer ID.
+         *
+         * @param id eindeutige ID
+         * @return Effekt oder null
+         */
         fun of(id: String?) = entries.firstOrNull { it.id == id }
     }
 }
@@ -45,21 +55,50 @@ object LockEffects {
 
     private val COUNT_WORDS = listOf("null", "eine", "zwei", "drei", "vier", "fünf")
 
-    /** Gekauft und noch nicht abgelaufen: gilt bis einschließlich dem Tag vor [until]. */
+    /**
+     * Gekauft und noch nicht abgelaufen: gilt bis einschließlich dem Tag vor [until].
+     *
+     * @param until Ablaufdatum
+     * @param today heutiges Datum
+     * @return true, solange gültig
+     */
     fun rentActive(until: LocalDate?, today: LocalDate) = until != null && today.isBefore(until)
 
-    /** Resttage eines Kaufs (heute mitgezählt), 0 = abgelaufen. */
+    /**
+     * Resttage eines Kaufs (heute mitgezählt), 0 = abgelaufen.
+     *
+     * @param until Ablaufdatum
+     * @param today heutiges Datum
+     * @return Anzahl Tage
+     */
     fun rentDaysLeft(until: LocalDate?, today: LocalDate): Long = if (until == null) 0 else ChronoUnit.DAYS.between(today, until).coerceAtLeast(0)
 
-    /** Neues Ablaufdatum nach einem Kauf: läuft noch einer, wird verlängert, sonst ab heute. */
+    /**
+     * Neues Ablaufdatum nach einem Kauf: läuft noch einer, wird verlängert, sonst ab heute.
+     *
+     * @param until Ablaufdatum
+     * @param today heutiges Datum
+     * @return neues Ablaufdatum
+     */
     fun rentUntilAfterPurchase(until: LocalDate?, today: LocalDate): LocalDate =
         (if (rentActive(until, today)) until!! else today).plusDays(EFFECT_RENT_DAYS)
 
     /**
      * Der Effekt, der auf der Karte läuft: bei [EFFECT_AUTO] der letzte gekaufte und noch laufende (Reihenfolge der
      * Liste), bei [EFFECT_OFF] keiner, sonst der gewählte, falls gekauft und nicht abgelaufen.
+     *
+     * @param choice gewählte Variante
+     * @param rentUntil Ablaufdatum je Effekt-ID
+     * @param today heutiges Datum
+     * @return Effekt oder null
      */
     fun activeEffect(choice: String, rentUntil: Map<String, LocalDate>, today: LocalDate): LockEffect? {
+        /**
+         * Ob ein Effekt heute läuft.
+         *
+         * @param e zu prüfender Effekt
+         * @return true, wenn gemietet
+         */
         fun available(e: LockEffect) = rentActive(rentUntil[e.id], today)
         return when (choice) {
             EFFECT_OFF -> null
@@ -68,7 +107,13 @@ object LockEffects {
         }
     }
 
-    /** Beschriftung einer Stufe: „Stufe 3: drei Schichten“ (Blitze: Pulse, Glitch nur die Stufe). */
+    /**
+     * Beschriftung einer Stufe: „Stufe 3: drei Schichten“ (Blitze: Pulse, Glitch nur die Stufe).
+     *
+     * @param effect Sperrbildschirm-Effekt
+     * @param level Stufe (1 bis 3)
+     * @return Beschriftung
+     */
     fun effectLevelLabel(effect: LockEffect, level: Int): String {
         val l = level.coerceIn(1, EFFECT_MAX_LEVEL)
         return when (effect) {
@@ -78,11 +123,28 @@ object LockEffects {
         }
     }
 
-    /** „Stufe 2: zwei Schichten“ für Hintergründe. */
+    /**
+     * „Stufe 2: zwei Schichten“ für Hintergründe.
+     *
+     * @param level Stufe (1 bis 3)
+     * @param layers Anzahl Schichten
+     * @return Beschriftung
+     */
     fun layerLabel(level: Int, layers: Int) = "Stufe $level: ${countWord(layers)} ${if (layers == 1) "Schicht" else "Schichten"}"
 
-    /** Preis für das nächste Upgrade von [level], oder null, wenn schon die stärkste Stufe. */
+    /**
+     * Preis für das nächste Upgrade von [level], oder null, wenn schon die stärkste Stufe.
+     *
+     * @param level Stufe (1 bis 3)
+     * @return Preis in Punkten oder null
+     */
     fun upgradePrice(level: Int): Int? = EFFECT_UPGRADE_PRICES.getOrNull(level.coerceAtLeast(1) - 1)
 
+    /**
+     * Zahlwort für eine kleine Zahl.
+     *
+     * @param n Anzahl bzw. Wert
+     * @return Wort, sonst die Zahl
+     */
     private fun countWord(n: Int) = COUNT_WORDS.getOrElse(n) { "$n" }
 }

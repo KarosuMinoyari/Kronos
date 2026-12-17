@@ -39,7 +39,11 @@ import de.oscar.tagesplan.kueche.logik.SnackBudget.DEFAULT_BUDGET_CENTS
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** Küche: Vorrat, Rezepte (seit 1.32.0 ohne eingebaute Beispiele), Schwelle, Erinnerungen, Gericht für den Abend, zuletzt gekocht. */
+/**
+ * Küche: Vorrat, Rezepte (seit 1.32.0 ohne eingebaute Beispiele), Schwelle, Erinnerungen, Gericht für den Abend, zuletzt gekocht.
+ *
+ * @param context Android-Context
+ */
 class KitchenStore(context: Context) {
     private val prefs = context.getSharedPreferences("kitchen", Context.MODE_PRIVATE)
 
@@ -115,6 +119,11 @@ class KitchenStore(context: Context) {
         get() = prefs.getString("cookedMeals", null)?.let(::decodeCooked).orEmpty()
         set(v) = prefs.edit().putString("cookedMeals", encodeCooked(v)).apply()
 
+    /**
+     * Merkt eine gekochte Mahlzeit und verwirft alte.
+     *
+     * @param meal Mahlzeit
+     */
     fun addCooked(meal: CookedMeal) {
         cookedMeals = cookedMeals.filter { it.day.isAfter(meal.day.minusDays(COOKED_KEEP_DAYS)) } + meal
     }
@@ -168,11 +177,23 @@ class KitchenStore(context: Context) {
         }
         set(v) = prefs.edit().putString("dinner", v?.dishId).putString("dinnerDay", v?.day?.toString()).apply()
 
+    /**
+     * Aktuelle Einkaufsliste.
+     *
+     * @param day betroffener Tag
+     * @return Posten
+     */
     fun shopping(day: LocalDate = LocalDate.now()): List<Ingredient> {
         val d = dishes
         return shoppingList(d, pantry, threshold, dinnerOn(dinner, d, day), extraShopping)
     }
 }
 
+/**
+ * Liest die Nährwerttabelle aus der App.
+ *
+ * @param context Android-Context
+ * @return Zutaten der Tabelle
+ */
 fun loadNutritionTable(context: Context): List<Food> =
     parseNutritionTable(context.resources.openRawResource(R.raw.naehrwerte).bufferedReader().use { it.readText() })

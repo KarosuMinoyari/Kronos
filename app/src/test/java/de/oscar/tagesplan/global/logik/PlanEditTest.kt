@@ -1,3 +1,4 @@
+/* Unit-Tests zu PlanEdit. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.daten.DefaultPlan
@@ -18,6 +19,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu PlanEdit; die Testnamen beschreiben den jeweiligen Fall. */
 class PlanEditTest {
     private val plan = DefaultPlan.sortedBy { it.start }
     private fun idx(title: String, plan: List<PlanBlock> = this.plan) = plan.indexOfFirst { it.title == title }

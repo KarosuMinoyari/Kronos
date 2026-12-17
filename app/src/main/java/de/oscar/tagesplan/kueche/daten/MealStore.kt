@@ -47,7 +47,11 @@ import java.time.LocalTime
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Mahlzeiten-Protokoll und Zutatenpreise (SharedPreferences „meals“), dazu Abhaken und Rücknahme an einer Stelle. */
+/**
+ * Mahlzeiten-Protokoll und Zutatenpreise (SharedPreferences „meals“), dazu Abhaken und Rücknahme an einer Stelle.
+ *
+ * @property context Android-Context
+ */
 class MealStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("meals", Context.MODE_PRIVATE)
 
@@ -90,6 +94,12 @@ class MealStore(private val context: Context) {
             o.keys().asSequence().associateWith { o.getDouble(it) }
         }.getOrDefault(emptyMap())
 
+    /**
+     * Speichert den Preis einer Zutat.
+     *
+     * @param item Zutat
+     * @param cents Betrag in Cent
+     */
     fun setPrice(item: Ingredient, cents: Int) {
         val all = prices + (priceKey(item.name, item.unit) to unitPrice(item, cents))
         val o = JSONObject()
@@ -102,26 +112,56 @@ class MealStore(private val context: Context) {
         get() = prefs.getString("snacks", null)?.let(::decodeSnacks).orEmpty()
         private set(v) = prefs.edit().putString("snacks", encodeSnacks(pruneSnacks(v, LocalDate.now()))).apply()
 
+    /**
+     * Trägt einen Snack ein und prüft das Budget.
+     *
+     * @param kcal Kalorien
+     * @param cents Betrag in Cent
+     * @param day betroffener Tag
+     * @param time Uhrzeit
+     */
     fun addSnack(kcal: Int, cents: Int, day: LocalDate = LocalDate.now(), time: LocalTime? = nowMinute()) {
         snacks = snacks + Snack(System.currentTimeMillis(), day, kcal, cents, time)
         BudgetAlert.check(context)
     }
 
-    /** Ändern (Markierung „bearbeitet“) oder, mit [new] null, löschen. */
+    /**
+     * Ändern (Markierung „bearbeitet“) oder, mit [new] null, löschen.
+     *
+     * @param old bisheriger Stand
+     * @param new neuer Stand
+     */
     fun replaceSnack(old: Snack, new: Snack?) {
         snacks = snacks.mapNotNull { if (it.id == old.id) new?.copy(edited = true) else it }
         BudgetAlert.check(context)
     }
 
 
-    /** Gegessene Mengen eines gekochten Eintrags; ältere haben nur den Nährwert-Eintrag bzw. das Abgebuchte. */
+    /**
+     * Gegessene Mengen eines gekochten Eintrags; ältere haben nur den Nährwert-Eintrag bzw. das Abgebuchte.
+     *
+     * @param r eingetragene Mahlzeit
+     * @return Zutaten mit Mengen
+     */
     fun eatenOf(r: MealRecord): List<Ingredient> = r.eaten.ifEmpty {
         KitchenStore(context).cookedMeals.firstOrNull { it.day == r.day && it.name == cookedName(r) }?.used ?: r.used
     }
 
+    /**
+     * Name eines gekochten Eintrags.
+     *
+     * @param r eingetragene Mahlzeit
+     * @return Rezeptname oder „Eigenes Gericht“
+     */
     private fun cookedName(r: MealRecord) = r.dish ?: "Eigenes Gericht"
 
-    /** Einträge mit eigenen Nährwerten haben keinen Nährwert-Eintrag (siehe weekShares). */
+    /**
+     * Einträge mit eigenen Nährwerten haben keinen Nährwert-Eintrag (siehe weekShares).
+     *
+     * @param cooked gekochte Mahlzeiten
+     * @param r eingetragene Mahlzeit
+     * @return Protokoll ohne den zugehörigen Eintrag
+     */
     private fun cookedWithout(cooked: List<CookedMeal>, r: MealRecord) =
         if (r.away || r.facts != null) cooked else removeCooked(cooked, r.day, cookedName(r))
 
@@ -129,6 +169,10 @@ class MealStore(private val context: Context) {
      * [old] durch [draft] ersetzen (null = Nachtrag). Selbst gekocht: gebucht wird nur der Unterschied zum alten Stand
      * (alte Menge zurück, [amounts] abziehen, nie unter null); bei gleichen Mengen bleibt der Vorrat unberührt.
      * Haken und Punkte bleiben, damit Tages-Rating und Streak nicht rückwirkend kippen.
+     *
+     * @param old bisheriger Stand
+     * @param draft neuer Stand des Eintrags
+     * @param amounts Mengen der Zutaten
      */
     fun saveRecord(old: MealRecord?, draft: MealRecord, amounts: List<Ingredient>?) {
         val kitchen = KitchenStore(context)
@@ -157,14 +201,39 @@ class MealStore(private val context: Context) {
     }
 
 
+    /**
+     * Schlüssel für „nicht gegessen“.
+     *
+     * @param day betroffener Tag
+     * @param meal Mahlzeit
+     * @return Text aus Datum und Mahlzeit
+     */
     private fun skipKey(day: LocalDate, meal: Meal) = "$day|${meal.name}"
 
+    /**
+     * Ob die Mahlzeit als nicht gegessen markiert ist.
+     *
+     * @param day betroffener Tag
+     * @param meal Mahlzeit
+     * @return true, wenn ausgelassen
+     */
     fun skipped(day: LocalDate, meal: Meal) = skipKey(day, meal) in prefs.getStringSet("skipped", null).orEmpty()
 
+    /**
+     * Entfernt die Markierung „nicht gegessen“.
+     *
+     * @param day betroffener Tag
+     * @param meal Mahlzeit
+     */
     private fun unskip(day: LocalDate, meal: Meal) =
         prefs.edit().putStringSet("skipped", prefs.getStringSet("skipped", null).orEmpty() - skipKey(day, meal)).apply()
 
-    /** Mahlzeit nicht gegessen: alle Einträge dieses Tages dazu weg, Zutaten zurück; heute auch der Haken. */
+    /**
+     * Mahlzeit nicht gegessen: alle Einträge dieses Tages dazu weg, Zutaten zurück; heute auch der Haken.
+     *
+     * @param day betroffener Tag
+     * @param meal Mahlzeit
+     */
     fun skip(day: LocalDate, meal: Meal) {
         records.filter { it.day == day && it.meal == meal }.forEach(::deleteRecord)
         prefs.edit().putStringSet("skipped", prefs.getStringSet("skipped", null).orEmpty() + skipKey(day, meal)).apply()
@@ -175,11 +244,21 @@ class MealStore(private val context: Context) {
         }
     }
 
-    /** Online geschätzte Nährwerte an einen Eintrag hängen (ohne „bearbeitet“-Markierung). */
+    /**
+     * Online geschätzte Nährwerte an einen Eintrag hängen (ohne „bearbeitet“-Markierung).
+     *
+     * @param old bisheriger Stand
+     * @param facts Nährwerte
+     */
     fun setEstimate(old: MealRecord, facts: Facts) {
         records = records.map { if (it == old) withEstimate(it, facts) else it }
     }
 
+    /**
+     * Löscht einen Eintrag und bucht den Vorrat zurück.
+     *
+     * @param old bisheriger Stand
+     */
     fun deleteRecord(old: MealRecord) {
         val kitchen = KitchenStore(context)
         if (!old.away) {
@@ -189,14 +268,36 @@ class MealStore(private val context: Context) {
         records = records.toMutableList().also { it.remove(old) }
     }
 
+    /**
+     * Der To-do-Eintrag zu einer Mahlzeit.
+     *
+     * @param meal Mahlzeit
+     * @return Eintrag
+     */
     private fun todo(meal: Meal) =
         TodoStore(context).load().firstOrNull { it.id == meal.todoId } ?: DefaultTodos.first { it.id == meal.todoId }
 
+    /**
+     * Ob die Mahlzeit abgehakt ist.
+     *
+     * @param meal Mahlzeit
+     * @param day betroffener Tag
+     * @return true, wenn abgehakt
+     */
     fun done(meal: Meal, day: LocalDate) = todoQuest(todo(meal)).id in QuestStore(context).load().doneOn(day)
 
     /**
      * Mahlzeit abhaken. Auswärts: [cents] (null = ohne Preis). Selbst gekocht: [amounts] des Rezepts [dish] werden vom
      * Vorrat abgezogen und aus den Zutatenpreisen berechnet. Frühstück beendet den Morgenwecker für den Tag.
+     *
+     * @param meal Mahlzeit
+     * @param away true = auswärts gegessen
+     * @param cents Betrag in Cent
+     * @param dish Rezept
+     * @param amounts Mengen der Zutaten
+     * @param awayFacts Nährwerte eines Auswärts-Essens
+     * @param name Name, null = keiner
+     * @param grams Menge in Gramm
      */
     fun record(meal: Meal, away: Boolean, cents: Int?, dish: Dish? = null, amounts: List<Ingredient> = emptyList(), awayFacts: Facts? = null, name: String? = null, grams: Int? = null) {
         val today = LocalDate.now()
@@ -222,7 +323,11 @@ class MealStore(private val context: Context) {
         if (meal == Meal.Breakfast) stopMorningAlarm()
     }
 
-    /** Rücknahme: Haken weg, Vorrat und Nährwert-Eintrag zurück. */
+    /**
+     * Rücknahme: Haken weg, Vorrat und Nährwert-Eintrag zurück.
+     *
+     * @param meal Mahlzeit
+     */
     fun undo(meal: Meal) {
         val today = LocalDate.now()
         if (!done(meal, today)) return
@@ -237,6 +342,7 @@ class MealStore(private val context: Context) {
         if (meal == Meal.Breakfast) Alarm.sync(context)
     }
 
+    /** Stellt den Morgenwecker ab, wenn das Frühstück abgehakt wurde. */
     private fun stopMorningAlarm() {
         val alarm = AlarmStore(context)
         val now = LocalDateTime.now()
@@ -250,4 +356,9 @@ class MealStore(private val context: Context) {
     }
 }
 
+/**
+ * Aktuelle Uhrzeit ohne Sekunden.
+ *
+ * @return Uhrzeit
+ */
 private fun nowMinute(): LocalTime = LocalTime.now().withSecond(0).withNano(0)

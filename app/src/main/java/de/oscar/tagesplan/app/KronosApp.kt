@@ -97,6 +97,13 @@ import java.time.LocalDateTime
 /**
  * Rahmen der App: feste Kopfzeile (Zahnrad links, Guthaben rechts), Inhalt, Leiste unten, darüber fliegende Münzen.
  * @param active nur solange true, läuft die Uhr – genau zum Minutenwechsel.
+ *
+ * @param questStore Speicher für Punkte und Quests
+ * @param planStore Speicher für den Tagesplan
+ * @param shopStore Speicher für Käufe
+ * @param notice anzuzeigende Meldung
+ * @param onNoticeDone wird aufgerufen, wenn die Meldung verschwindet
+ * @param imported Zähler, der bei jedem Import steigt
  */
 @Composable
 fun KronosApp(

@@ -14,7 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-/** Drei kurze Striche: Zeichen für „hier anfassen und ziehen“ (Baukasten, To-do-Liste). */
+/**
+ * Drei kurze Striche: Zeichen für „hier anfassen und ziehen“ (Baukasten, To-do-Liste).
+ *
+ * @param color Farbe
+ */
 @Composable
 internal fun GripLines(color: Color) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

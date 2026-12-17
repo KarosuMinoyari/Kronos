@@ -1,3 +1,4 @@
+/* Unit-Tests zu LockEffectStrength. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.logik.BoltMath.BOLT_LAP_SECONDS
@@ -27,6 +28,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu LockEffectStrength; die Testnamen beschreiben den jeweiligen Fall. */
 class LockEffectStrengthTest {
     @Test fun levelsDifferClearlyInAlphaDepthAndCount() {
         val (l1, l2, l3) = (1..3).map(::effectStrength)
@@ -73,6 +75,7 @@ class LockEffectStrengthTest {
     }
 }
 
+/** Unit-Tests zu LockEffectBorder; die Testnamen beschreiben den jeweiligen Fall. */
 class LockEffectBorderTest {
     @Test fun loopNoiseClosesAroundTheCard() {
         val period = 2500f
@@ -96,6 +99,7 @@ class LockEffectBorderTest {
     }
 }
 
+/** Unit-Tests zu LockEffectLayout; die Testnamen beschreiben den jeweiligen Fall. */
 class LockEffectLayoutTest {
     private val portrait = 360f to 740f // kleiner Bildschirm in dp
     private val landscape = 740f to 360f
@@ -165,6 +169,7 @@ class LockEffectLayoutTest {
     }
 }
 
+/** Unit-Tests zu WaveLength; die Testnamen beschreiben den jeweiligen Fall. */
 class WaveLengthTest {
     @Test fun wavesAreTwiceAsLongAndCloseAround() {
         // 1.27.1 verdoppelt (88 dp), seit 1.30.0 nochmal 30–40 % länger.

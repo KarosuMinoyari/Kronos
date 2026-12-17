@@ -52,6 +52,15 @@ internal const val FADE_FROM = 0.4f
  * Bewegt sich nur, solange [animate] (Karte sichtbar und Bewegung an), höchstens 30 Bilder/s. [level] 1..3: Deckkraft,
  * Tiefe, Anzahl. [accent] = gewählte Rahmenfarbe. [scale] verkleinert Sprites und Linien in kleinen Vorschauen.
  * Texturen liegen in der APK (kein Netz).
+ *
+ * @param effect Sperrbildschirm-Effekt
+ * @param level Stufe (1 bis 3)
+ * @param animate true = bewegt zeichnen
+ * @param fps Bilder pro Sekunde
+ * @param accent Akzentfarbe
+ * @param scale Vergrößerungsfaktor der Linien
+ * @param bleed Überstand bis zum Bildschirmrand
+ * @return Modifier mit Effekt
  */
 @Composable
 fun Modifier.lockEffect(
@@ -70,6 +79,12 @@ fun Modifier.lockEffect(
         if (animate) ticker(rate) { now -> time = (now % FX_CYCLE_MS) / 1000f; true }
         else time = STILL_TIME
     }
+    /**
+     * Ob der Effekt eines der genannten ist.
+     *
+     * @param e zu prüfender Effekt
+     * @return true bei Treffer
+     */
     fun need(vararg e: LockEffect) = effect in e
     val fire = if (need(LockEffect.Flames)) ImageBitmap.imageResource(R.drawable.fx_fire_particles) else null
     val strip = if (need(LockEffect.Lightning)) ImageBitmap.imageResource(R.drawable.fx_bolt_strip) else null
@@ -99,6 +114,16 @@ fun Modifier.lockEffect(
         // Seit 1.30.0 Rahmenschichten (Stufe 1/2/3 = 1/2/3 Schichten, gestaffelt nach innen, alle innerhalb der
         // Rahmentiefe). Jede Schicht einmal hier aufgebaut (Geometrie zwischengespeichert), je Bild nur gezeichnet.
         val depth = effectDepth(effect, level, w, h)
+        /**
+         * Fertig aufgebaute Schicht.
+         *
+         * @property inset Abstand vom Rand
+         * @property lw Breite der Schicht in px
+         * @property lh Höhe der Schicht in px
+         * @property speed Tempo
+         * @property phase Phasenversatz der Animation
+         * @property draw zeichnet die Schicht
+         */
         class Built(val inset: Float, val lw: Float, val lh: Float, val speed: Float, val phase: Float, val draw: DrawScope.(Float) -> Unit)
         val layers = effectLayers(effect, level).map { l ->
             val i = l.inset * depth

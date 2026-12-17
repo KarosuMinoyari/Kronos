@@ -1,3 +1,4 @@
+/* Unit-Tests zu FrameTicker. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.logik.FrameTicker.frameIntervalMs
@@ -6,6 +7,7 @@ import de.oscar.tagesplan.global.logik.ShopOptions.validFps
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/** Unit-Tests zu FrameTicker; die Testnamen beschreiben den jeweiligen Fall. */
 class FrameTickerTest {
     @Test
     fun intervalJeStufe_unbekanntWird30() {

@@ -80,4 +80,10 @@ internal fun IngredientTable() {
     Spacer(Modifier.height(8.dp))
 }
 
+/**
+ * Lässt nur Ziffern und Trennzeichen zu.
+ *
+ * @param s Text
+ * @return bereinigter Text
+ */
 private fun decimal(s: String) = s.filter { it.isDigit() || it == ',' || it == '.' }.take(8)

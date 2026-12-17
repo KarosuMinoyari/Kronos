@@ -1,3 +1,4 @@
+/* Unit-Tests zu DayRating. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.daten.ShopCategory
@@ -24,6 +25,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu DayRating; die Testnamen beschreiben den jeweiligen Fall. */
 class DayRatingTest {
     private val perfect = DayInput(minutesLate = 0, sleepScreenMinutes = 0, blocksTotal = 2, blocksDone = 2)
 

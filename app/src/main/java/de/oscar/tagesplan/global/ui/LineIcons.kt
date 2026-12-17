@@ -27,7 +27,11 @@ private val parsed = mutableMapOf<LineIcon, Path>()
 /** Türkise Münze: volle Scheibe, dunkler Innenring, eckige Raute als Prägung. */
 internal val CoinColor = BlockColors.Teal
 
-/** Schlichte Linien-Icons im 24er-Raster (SVG-Pfade), alle mit gleicher Strichstärke. */
+/**
+ * Schlichte Linien-Icons im 24er-Raster (SVG-Pfade), alle mit gleicher Strichstärke.
+ *
+ * @property path Pfad
+ */
 internal enum class LineIcon(val path: String) {
     Home("M3 11 L12 3.5 L21 11 M5.5 9.5 V20.5 H18.5 V9.5 M10 20.5 V14.5 H14 V20.5"),
     Calendar("M3.5 5.5 H20.5 V20.5 H3.5 Z M3.5 10 H20.5 M8 3 V7.5 M16 3 V7.5 M13.5 13.5 H17 V17 H13.5 Z"),
@@ -49,6 +53,14 @@ internal enum class LineIcon(val path: String) {
     Info("M4 4 H20 V20 H4 Z M12 10.5 V16.5 M12 7 V8"),
 }
 
+/**
+ * Zeichnet ein Linien-Icon.
+ *
+ * @param icon Symbol
+ * @param color Farbe
+ * @param size Kantenlänge
+ * @param modifier Compose-Modifier
+ */
 @Composable
 internal fun Icon(icon: LineIcon, color: Color, size: Dp = 22.dp, modifier: Modifier = Modifier) {
     val path = remember(icon) { icon.toPath() }
@@ -59,6 +71,13 @@ internal fun Icon(icon: LineIcon, color: Color, size: Dp = 22.dp, modifier: Modi
     }
 }
 
+/**
+ * Zeichnet die Münze.
+ *
+ * @param center Mittelpunkt
+ * @param radius Radius in px
+ * @param rotation Drehung in Grad
+ */
 internal fun DrawScope.drawCoin(center: Offset, radius: Float, rotation: Float = 0f) {
     rotate(rotation, center) {
         drawCircle(CoinColor, radius, center)
@@ -71,9 +90,21 @@ internal fun DrawScope.drawCoin(center: Offset, radius: Float, rotation: Float =
     }
 }
 
+/**
+ * Die Münze als Baustein.
+ *
+ * @param size Kantenlänge
+ * @param modifier Compose-Modifier
+ * @param rotation Drehung in Grad
+ */
 @Composable
 internal fun Coin(size: Dp, modifier: Modifier = Modifier, rotation: Float = 0f) {
     Canvas(modifier.size(size)) { drawCoin(center, this.size.minDimension / 2f, rotation) }
 }
 
+/**
+ * Wandelt den SVG-Pfad um (zwischengespeichert).
+ *
+ * @return Pfad
+ */
 private fun LineIcon.toPath(): Path = parsed.getOrPut(this) { PathParser().parsePathString(path).toPath() }

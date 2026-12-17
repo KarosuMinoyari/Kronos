@@ -1,3 +1,4 @@
+/* Unit-Tests zu Bolt. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.logik.BoltMath.BOLT_FPS

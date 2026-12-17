@@ -11,6 +11,13 @@ import java.time.LocalTime
  * des nächsten Blocks (auch über Mitternacht hinweg). [color] ist die Akzentfarbe
  * des Blocks auf dem dunklen Hintergrund. [points] gibt es für „Erledigt“ (0 = kein Knopf).
  * [alarm]: Wecker zum Ende des Blocks (nur Vorlage-Blöcke im Wochenplan, Feld „wecker“).
+ *
+ * @property title Titel
+ * @property start Beginn
+ * @property hint kurzer Hinweistext
+ * @property color Farbe
+ * @property points Punkte
+ * @property alarm true = am Blockende klingeln
  */
 data class PlanBlock(
     val title: String,
@@ -21,7 +28,12 @@ data class PlanBlock(
     val alarm: Boolean = false,
 )
 
-/** Standard-Punkte nach Name: Lernen 20, Aufstehen 20 (Wecker), Schlafen 30 (Schlaf-Wertung), sonst 0. Gilt auch für alte gespeicherte Pläne ohne Punktefeld. */
+/**
+ * Standard-Punkte nach Name: Lernen 20, Aufstehen 20 (Wecker), Schlafen 30 (Schlaf-Wertung), sonst 0. Gilt auch für alte gespeicherte Pläne ohne Punktefeld.
+ *
+ * @param title Titel
+ * @return 20 für Lernen, Aufstehen; 30 für Schlafen; sonst 0
+ */
 fun defaultPointsFor(title: String): Int {
     val t = title.trim()
     return when {

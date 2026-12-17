@@ -1,3 +1,4 @@
+/* Unit-Tests zu BlockPoints. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.daten.DefaultPlan
@@ -12,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu BlockPoints; die Testnamen beschreiben den jeweiligen Fall. */
 class BlockPointsTest {
     private val today = LocalDate.of(2026, 12, 13)
     private val lernen = DefaultPlan.first { it.title == "Lernen" }

@@ -75,7 +75,12 @@ class ReceiptState {
     /** Bereinigte Bon-Namen je Karte (vor dem Ersetzen durch gemerkte Namen); leer bei Handeingabe. */
     var origin: List<String> = emptyList()
 
-    /** Erkannte Posten als Karten zeigen; bekannte Namen werden ersetzt. */
+    /**
+     * Erkannte Posten als Karten zeigen; bekannte Namen werden ersetzt.
+     *
+     * @param lines Posten
+     * @param learned gemerkte Namenskorrekturen
+     */
     fun load(lines: List<ReceiptLine>, learned: Map<String, String>) {
         origin = lines.map { it.item.name }
         review = ReceiptReview(applyNames(lines, learned))
@@ -87,6 +92,9 @@ class ReceiptState {
  * Kassenbon von Hand: eine Zeile je Posten, dann je Posten eine Karteikarte. Nach rechts wischen = übernehmen, nach links
  * = verwerfen, antippen = bearbeiten. Erst die bestätigte Karte geht in Vorrat und Preisliste ([onAccept]).
  * Foto vom Bon: lokale Texterkennung (Tesseract, ohne Netz); nie ML Kit, das Nutzungsdaten ins Netz sendet.
+ *
+ * @param state Zustand des Bon-Eintrags
+ * @param onAccept wird beim Übernehmen aufgerufen
  */
 @Composable
 internal fun ReceiptEntry(state: ReceiptState, onAccept: (ReceiptLine) -> Unit) {
@@ -165,7 +173,13 @@ internal fun ReceiptEntry(state: ReceiptState, onAccept: (ReceiptLine) -> Unit) 
     }
 }
 
-/** Eine Karteikarte: folgt dem Finger, federt zurück oder fliegt hinaus ([swipeTarget] wie bei der Sperrbildschirm-Karte). */
+/**
+ * Eine Karteikarte: folgt dem Finger, federt zurück oder fliegt hinaus ([swipeTarget] wie bei der Sperrbildschirm-Karte).
+ *
+ * @param line Posten des Bons
+ * @param onAccept wird beim Übernehmen aufgerufen
+ * @param onDiscard wird beim Verwerfen aufgerufen
+ */
 @Composable
 private fun ReceiptCard(line: ReceiptLine, onAccept: (ReceiptLine) -> Unit, onDiscard: () -> Unit) {
     var editing by remember { mutableStateOf(false) }

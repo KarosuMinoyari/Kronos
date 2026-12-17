@@ -1,9 +1,11 @@
+/* Unit-Tests zu SwipeDismiss. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.logik.SwipeDismiss.swipeTarget
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/** Unit-Tests zu SwipeDismiss; die Testnamen beschreiben den jeweiligen Fall. */
 class SwipeDismissTest {
     private val width = 1000f
     private val fling = 1000f

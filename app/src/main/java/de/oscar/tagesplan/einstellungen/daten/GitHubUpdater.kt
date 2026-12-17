@@ -15,10 +15,22 @@ import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 
-/** Neuestes Release: Tag, Hinweise und die passende APK (null, wenn keine dabei ist). */
+/**
+ * Neuestes Release: Tag, Hinweise und die passende APK (null, wenn keine dabei ist).
+ *
+ * @property tag Release-Tag
+ * @property notes Release-Hinweise
+ * @property assetName Dateiname der APK
+ * @property assetUrl Adresse der APK
+ * @property size Dateigröße in Byte
+ */
 data class Release(val tag: String, val notes: String, val assetName: String?, val assetUrl: String?, val size: Long)
 
-/** Fehler mit kurzer Meldung für die Oberfläche. */
+/**
+ * Fehler mit kurzer Meldung für die Oberfläche.
+ *
+ * @param message Meldungstext
+ */
 class UpdateError(message: String) : Exception(message)
 
 /**
@@ -28,6 +40,12 @@ class UpdateError(message: String) : Exception(message)
 object GitHubUpdater {
     private const val LATEST = "https://api.github.com/repos/KarosuMinoyari/Kronos/releases/latest"
 
+    /**
+     * Fragt das neueste Release ab.
+     *
+     * @param token GitHub-Token
+     * @return das Release; wirft [UpdateError] bei Fehlern
+     */
     suspend fun latest(token: String): Release = withContext(Dispatchers.IO) {
         val c = open(LATEST, token, "application/vnd.github+json")
         try {
@@ -43,6 +61,12 @@ object GitHubUpdater {
     /**
      * Lädt die APK nach [dir] (vorher wird der Ordner geleert: alte Downloads weg). [onProgress] 0..1.
      * Abbruch (Coroutine) oder Fehler löschen die halbe Datei.
+     *
+     * @param release Release von GitHub
+     * @param token GitHub-Token
+     * @param dir Zielordner
+     * @param onProgress wird mit dem Fortschritt aufgerufen
+     * @return die heruntergeladene Datei
      */
     suspend fun download(release: Release, token: String, dir: File, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val name = release.assetName ?: throw UpdateError("Im Release fehlt die APK (${apkAssetName(release.tag)}).")
@@ -94,11 +118,23 @@ object GitHubUpdater {
         }
     }
 
-    /** Alte heruntergeladene APKs entfernen. */
+    /**
+     * Alte heruntergeladene APKs entfernen.
+     *
+     * @param dir Zielordner
+     */
     fun clean(dir: File) {
         dir.listFiles()?.forEach { it.delete() }
     }
 
+    /**
+     * Öffnet eine Verbindung mit Token.
+     *
+     * @param url Adresse
+     * @param token GitHub-Token
+     * @param accept gewünschter Antworttyp
+     * @return vorbereitete Verbindung
+     */
     private fun open(url: String, token: String, accept: String) = (URL(url).openConnection() as HttpURLConnection).apply {
         timeouts()
         instanceFollowRedirects = false
@@ -108,11 +144,18 @@ object GitHubUpdater {
         setRequestProperty("User-Agent", "Kronos-App")
     }
 
+    /** Setzt Zeitlimits für Verbindung und Lesen. */
     private fun HttpURLConnection.timeouts() {
         connectTimeout = 15_000
         readTimeout = 30_000
     }
 
+    /**
+     * Liest die Antwort von GitHub.
+     *
+     * @param json JSON-Text
+     * @return Release
+     */
     private fun parse(json: String): Release = try {
         val o = JSONObject(json)
         val tag = o.getString("tag_name")
@@ -132,8 +175,19 @@ object GitHubUpdater {
         throw UpdateError("Unerwartete Antwort von GitHub.")
     }
 
+    /**
+     * Fehler für „kein Netz“.
+     *
+     * @return [UpdateError]
+     */
     private fun offline() = UpdateError("Keine Verbindung zu GitHub. Netz prüfen und erneut versuchen.")
 
+    /**
+     * Übersetzt einen HTTP-Status in eine Meldung.
+     *
+     * @param code HTTP-Statuscode
+     * @return [UpdateError]
+     */
     private fun httpError(code: Int) = UpdateError(
         when (code) {
             401 -> "Token abgelehnt (ungültig oder abgelaufen). Bitte neuen Token eintragen."

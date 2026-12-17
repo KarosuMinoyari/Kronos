@@ -66,7 +66,21 @@ import de.oscar.tagesplan.kueche.logik.RadarStatus
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-/** Netzdiagramm der Kalenderwoche von [day]. Eine Ecke antippen zeigt Ist, Wochenziel und passende Zutaten. */
+/**
+ * Netzdiagramm der Kalenderwoche von [day]. Eine Ecke antippen zeigt Ist, Wochenziel und passende Zutaten.
+ *
+ * @param meals gekochte Mahlzeiten
+ * @param day betroffener Tag
+ * @param table Nährwerttabelle
+ * @param refs Richtwerte je Nährstoff
+ * @param preferred bevorzugte Zutaten
+ * @param onList Zutaten, die schon auf der Einkaufsliste stehen
+ * @param motion true, wenn Bewegung erlaubt ist
+ * @param facts eigene Werte je Zutat
+ * @param records eingetragene Mahlzeiten
+ * @param kcalGoal Kalorienziel pro Tag
+ * @param onAdd wird zum Hinzufügen aufgerufen
+ */
 @Composable
 internal fun NutritionOverview(
     meals: List<CookedMeal>,
@@ -96,6 +110,14 @@ internal fun NutritionOverview(
     }
 }
 
+/**
+ * Vorschläge von Zutaten als antippbare Chips.
+ *
+ * @param title Titel
+ * @param foods vorgeschlagene Zutaten
+ * @param onList Zutaten, die schon auf der Einkaufsliste stehen
+ * @param onAdd wird zum Hinzufügen aufgerufen
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Suggestions(title: String, foods: List<Food>, onList: Set<String>, onAdd: (Food) -> Unit) {
@@ -109,12 +131,26 @@ private fun Suggestions(title: String, foods: List<Food>, onList: Set<String>, o
     }
 }
 
+/**
+ * Farbe zum Status einer Prozentzahl.
+ *
+ * @param percent Wert in Prozent
+ * @return Farbe
+ */
 private fun statusColor(percent: Int) = when (radarStatus(percent)) {
     RadarStatus.Low -> BlockColors.Red
     RadarStatus.Medium -> BlockColors.Yellow
     RadarStatus.Reached -> BlockColors.Green
 }
 
+/**
+ * Zeichnet das Netzdiagramm.
+ *
+ * @param shares Anteil je Nährstoff (1 = 100 %)
+ * @param motion true, wenn Bewegung erlaubt ist
+ * @param selected aktuell gewählter Eintrag
+ * @param onSelect wird mit der Auswahl aufgerufen
+ */
 @Composable
 private fun Radar(shares: Map<Nutrient, Double>, motion: Boolean, selected: Nutrient?, onSelect: (Nutrient) -> Unit) {
     val axes = Nutrient.entries
@@ -128,10 +164,23 @@ private fun Radar(shares: Map<Nutrient, Double>, motion: Boolean, selected: Nutr
             content = {
                 Canvas(Modifier) {
                     val r = size.width / 2
+                    /**
+                     * Punkt auf der Achse [i].
+                     *
+                     * @param i laufende Nummer
+                     * @param share Anteil
+                     * @return Koordinaten
+                     */
                     fun point(i: Int, share: Float): Offset {
                         val (x, y) = radarDirection(i, axes.size)
                         return Offset(r + x * r * share, r + y * r * share)
                     }
+                    /**
+                     * Vieleck mit einer Ecke je Achse.
+                     *
+                     * @param share Anteil
+                     * @return Pfad
+                     */
                     fun polygon(share: (Int) -> Float) = Path().apply {
                         axes.indices.forEach { i -> point(i, share(i)).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } }
                         close()
@@ -183,7 +232,11 @@ private fun Radar(shares: Map<Nutrient, Double>, motion: Boolean, selected: Nutr
     }
 }
 
-/** Balken wie bis 1.38, falls es weniger als [RADAR_MIN_AXES] Nährstoffe gibt. */
+/**
+ * Balken wie bis 1.38, falls es weniger als [RADAR_MIN_AXES] Nährstoffe gibt.
+ *
+ * @param shares Anteil je Nährstoff (1 = 100 %)
+ */
 @Composable
 private fun NutrientBars(shares: Map<Nutrient, Double>) {
     Nutrient.entries.forEach { n ->

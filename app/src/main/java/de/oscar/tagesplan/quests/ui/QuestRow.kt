@@ -76,6 +76,12 @@ private val BarColors = listOf(Color(0xFF9CF5D2), BlockColors.Green, Color(0xFF0
 /**
  * Quest-Zeile. Abhaken: sofort gutschreiben, dann (mit Bewegung) drei grüne Pfeil-Balken mit Ease-in über die Zeile;
  * der erste macht aus der Punktezahl eine Münze, die zum Guthaben fliegt. Ein Antippen zählt nur einmal ([TapGate]).
+ *
+ * @param quest Quest
+ * @param done true = bereits erledigt
+ * @param onToggle wird beim Ab- und Anwählen aufgerufen
+ * @param grip Ziehgriff links, null = keiner
+ * @param modifier Compose-Modifier
  */
 @Composable
 internal fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@Composable () -> Unit)? = null, modifier: Modifier = Modifier) {
@@ -217,6 +223,10 @@ internal fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (
 /**
  * Griff (drei Striche) zum Verschieben: sofort senkrecht ziehen, ohne langes Drücken.
  * Schluckt Antippen, damit ein Tipp auf den Griff nichts abhakt.
+ *
+ * @param onStart wird beim Beginn des Ziehens aufgerufen
+ * @param onDrag wird mit dem Ziehweg aufgerufen
+ * @param onEnd wird beim Loslassen aufgerufen
  */
 @Composable
 internal fun DragGrip(onStart: () -> Unit, onDrag: (Float) -> Unit, onEnd: () -> Unit) {
@@ -242,7 +252,11 @@ internal fun DragGrip(onStart: () -> Unit, onDrag: (Float) -> Unit, onEnd: () ->
     }
 }
 
-/** Sanftes Gleiten an den neuen Platz (Ease-in-out), nur mit „Bewegung“; sonst springt die Zeile. */
+/**
+ * Sanftes Gleiten an den neuen Platz (Ease-in-out), nur mit „Bewegung“; sonst springt die Zeile.
+ *
+ * @return Animation oder null
+ */
 @Composable
 internal fun glideSpec(): FiniteAnimationSpec<IntOffset>? =
     if (LocalCoinFx.current?.motion == true) tween(durationMillis = 420, easing = FastOutSlowInEasing) else null

@@ -43,7 +43,12 @@ import de.oscar.tagesplan.quests.ui.CoinFx
 import de.oscar.tagesplan.tagesplan.logik.ImportNotice
 import kotlinx.coroutines.delay
 
-/** Untere Leiste, links nach rechts. Optionen ist seit 1.15.0 kein Tab mehr (Zahnrad oben links). */
+/**
+ * Untere Leiste, links nach rechts. Optionen ist seit 1.15.0 kein Tab mehr (Zahnrad oben links).
+ *
+ * @property label Beschriftung
+ * @property icon Symbol
+ */
 internal enum class Tab(val label: String, val icon: LineIcon) {
     Heute("Heute", LineIcon.Home),
     Kalender("Kalender", LineIcon.Calendar),
@@ -52,7 +57,12 @@ internal enum class Tab(val label: String, val icon: LineIcon) {
     Shop("Shop", LineIcon.Shop),
 }
 
-/** Kurze Meldung nach einem Import über das Teilen-Menü; verschwindet nach einigen Sekunden oder mit ×. */
+/**
+ * Kurze Meldung nach einem Import über das Teilen-Menü; verschwindet nach einigen Sekunden oder mit ×.
+ *
+ * @param notice anzuzeigende Meldung
+ * @param onDone wird nach Abschluss aufgerufen
+ */
 @Composable
 internal fun NoticeBanner(notice: ImportNotice, onDone: () -> Unit) {
     LaunchedEffect(notice) {
@@ -73,7 +83,13 @@ internal fun NoticeBanner(notice: ImportNotice, onDone: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
 }
 
-/** Schmale Zeile unter der Kopfzeile: neue Version gefunden. Antippen öffnet Optionen → App (Hinweise, Download), × blendet aus. */
+/**
+ * Schmale Zeile unter der Kopfzeile: neue Version gefunden. Antippen öffnet Optionen → App (Hinweise, Download), × blendet aus.
+ *
+ * @param tag Release-Tag
+ * @param onOpen wird beim Öffnen aufgerufen
+ * @param onHide wird beim Ausblenden aufgerufen
+ */
 @Composable
 internal fun UpdateBanner(tag: String, onOpen: () -> Unit, onHide: () -> Unit) {
     Row(
@@ -95,7 +111,14 @@ internal fun UpdateBanner(tag: String, onOpen: () -> Unit, onHide: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
 }
 
-/** Kopfzeile auf allen Hauptbildschirmen: Zahnrad (bzw. Zurück in den Optionen) links, Guthaben rechts. Scrollt nicht mit. */
+/**
+ * Kopfzeile auf allen Hauptbildschirmen: Zahnrad (bzw. Zurück in den Optionen) links, Guthaben rechts. Scrollt nicht mit.
+ *
+ * @param settings offene Optionsseite, null = keine
+ * @param fx Zustand der Münz-Animation
+ * @param onGear wird beim Zahnrad aufgerufen
+ * @param onBack wird beim Zurück-Pfeil aufgerufen
+ */
 @Composable
 internal fun TopBar(settings: SettingsPage?, fx: CoinFx, onGear: () -> Unit, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 12.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -119,7 +142,14 @@ internal fun TopBar(settings: SettingsPage?, fx: CoinFx, onGear: () -> Unit, onB
     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
 }
 
-/** Leiste unten: Linien-Icon über kurzer Beschriftung; [selected] null = gerade Optionen offen (nichts markiert). */
+/**
+ * Leiste unten: Linien-Icon über kurzer Beschriftung; [selected] null = gerade Optionen offen (nichts markiert).
+ *
+ * @param tabs anzuzeigende Tabs
+ * @param selected aktuell gewählter Eintrag
+ * @param accent Akzentfarbe
+ * @param onSelect wird mit der Auswahl aufgerufen
+ */
 @Composable
 internal fun TabBar(tabs: List<Tab>, selected: Tab?, accent: Color, onSelect: (Tab) -> Unit) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
@@ -149,7 +179,12 @@ internal fun TabBar(tabs: List<Tab>, selected: Tab?, accent: Color, onSelect: (T
     }
 }
 
-/** Seitenanzeige der Stufen-Vorschau: ein Punkt je Stufe, darunter Stufe und Schichtzahl. */
+/**
+ * Seitenanzeige der Stufen-Vorschau: ein Punkt je Stufe, darunter Stufe und Schichtzahl.
+ *
+ * @param level Stufe (1 bis 3)
+ * @param label Beschriftung
+ */
 @Composable
 internal fun LevelDots(level: Int, label: String) {
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {

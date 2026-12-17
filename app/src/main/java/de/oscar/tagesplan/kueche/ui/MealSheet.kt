@@ -55,6 +55,8 @@ import de.oscar.tagesplan.kueche.logik.Pantry.adjustAmount
 /**
  * Vollbild-Eingabe (Essen oder Snack): Zifferntasten ohne System-Tastatur, Kamera-Knopf neben dem Preis. Der Stand liegt
  * im [MealUi] und überlebt Entsperren, Galerie und Kamera.
+ *
+ * @param ui Zustand der Eingabe
  */
 @Composable
 fun MealSheet(ui: MealUi) {
@@ -74,6 +76,12 @@ fun MealSheet(ui: MealUi) {
     }
 }
 
+/**
+ * Weist auf Zutaten hin, die nicht abgebucht werden können.
+ *
+ * @param pantry Vorrat
+ * @param amounts Mengen der Zutaten
+ */
 @Composable
 internal fun NotDeducted(pantry: List<Ingredient>, amounts: List<Ingredient>) {
     val names = notDeductible(pantry, amounts)
@@ -82,6 +90,14 @@ internal fun NotDeducted(pantry: List<Ingredient>, amounts: List<Ingredient>) {
     }
 }
 
+/**
+ * Eingabe einer Mahlzeit: auswärts oder selbst gekocht.
+ *
+ * @param ui Zustand der Eingabe
+ * @param scanner Foto- und Texterkennung
+ * @param store zugehöriger Speicher
+ * @param kitchen Speicher der Küche
+ */
 @Composable
 private fun MealBody(ui: MealUi, scanner: Scanner, store: MealStore, kitchen: KitchenStore) {
     val input = ui.input
@@ -157,6 +173,11 @@ private fun MealBody(ui: MealUi, scanner: Scanner, store: MealStore, kitchen: Ki
                 val a = ing.amount
                 if (a == null) Text("nach Gefühl", style = Type.RowHint, color = Ink.Tertiary)
                 else {
+                    /**
+                     * Ändert die Menge einer Zutat um Schritte.
+                     *
+                     * @param steps Anzahl Schritte, negativ = weniger
+                     */
                     fun set(steps: Int) = ui.update { it.copy(amounts = it.amounts.toMutableList().also { l -> l[i] = ing.copy(amount = adjustAmount(a, ing.unit, steps)) }) }
                     TextAction("−", Ink.Secondary) { set(-1) }
                     Text("${formatAmount(a)} ${ing.unit}".trimEnd(), style = Type.Clock, color = Ink.Primary, modifier = Modifier.padding(horizontal = 14.dp))
@@ -189,7 +210,14 @@ private fun MealBody(ui: MealUi, scanner: Scanner, store: MealStore, kitchen: Ki
     ) { Label("Abhaken", color = Ink.Background) }
 }
 
-/** Schnell ein Rezept anlegen: Name, Kochzeit und Zutaten wie im Küche-Tab. */
+/**
+ * Schnell ein Rezept anlegen: Name, Kochzeit und Zutaten wie im Küche-Tab.
+ *
+ * @param open true = aufgeklappt
+ * @param dishes Rezepte
+ * @param setOpen klappt auf oder zu
+ * @param onCreated wird mit dem neuen Rezept aufgerufen
+ */
 @Composable
 private fun NewRecipe(open: Boolean, dishes: List<Dish>, setOpen: (Boolean) -> Unit, onCreated: (Dish) -> Unit) {
     if (!open) {

@@ -26,6 +26,11 @@ object AutoUpdate {
     /** Kurzer Hinweis, wenn die automatische Suche nicht ging (nur in Optionen → App sichtbar). */
     var note by mutableStateOf<String?>(null)
 
+    /**
+     * Fragt beim Start einmal nach dem neuesten Release und merkt sich das Ergebnis.
+     *
+     * @param context Android-Context
+     */
     suspend fun runOnce(context: Context) {
         val tokens = TokenStore(context)
         when (gate.next(tokens.autoCheck, tokens.load() != null)) {

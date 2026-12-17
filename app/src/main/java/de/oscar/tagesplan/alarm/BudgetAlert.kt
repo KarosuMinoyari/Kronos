@@ -23,6 +23,11 @@ import java.time.YearMonth
 object BudgetAlert {
     private const val CHANNEL_ID = "budget"
 
+    /**
+     * Prüft das Monatsbudget und warnt höchstens einmal je Monat.
+     *
+     * @param context Android-Context
+     */
     fun check(context: Context) {
         val kitchen = KitchenStore(context)
         val today = LocalDate.now()

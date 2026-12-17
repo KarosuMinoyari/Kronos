@@ -1,3 +1,4 @@
+/* Unit-Tests zu Radar. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.kueche.logik.RadarMath.radarDirection
@@ -12,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu Radar; die Testnamen beschreiben den jeweiligen Fall. */
 class RadarTest {
     @Test fun cornersForThreeToEightAxes() {
         for (count in 3..8) {

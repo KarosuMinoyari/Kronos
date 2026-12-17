@@ -14,6 +14,8 @@ import java.time.format.DateTimeFormatter
  * @property remaining Zeit bis zum Ende des aktuellen Blocks (immer > 0).
  * @property progress bereits vergangener Anteil des aktuellen Blocks, von 0 bis 1.
  * @property next nächster Block; seine Startzeit ist [PlanBlock.start].
+ *
+ * @property current laufender Block
  */
 data class PlanStatus(
     val current: PlanBlock,
@@ -22,7 +24,13 @@ data class PlanStatus(
     val next: PlanBlock,
 )
 
-/** Ein Stück des Tages von 00:00 bis 24:00, in Sekunden seit Mitternacht. */
+/**
+ * Ein Stück des Tages von 00:00 bis 24:00, in Sekunden seit Mitternacht.
+ *
+ * @property block Block des Tagesplans
+ * @property startSec Beginn in Sekunden seit Mitternacht
+ * @property endSec Ende in Sekunden seit Mitternacht
+ */
 data class DaySegment(val block: PlanBlock, val startSec: Int, val endSec: Int)
 
 /** Was gerade dran ist, Restzeit und Zeitformate. */
@@ -36,6 +44,10 @@ object PlanClock {
      * Jeder Block läuft bis zum Start des nächsten; der letzte Block des Tages
      * läuft über Mitternacht bis zum ersten Block. Sekundengenau, Nanosekunden
      * werden ignoriert.
+     *
+     * @param now aktueller Zeitpunkt
+     * @param plan Blöcke des Tagesplans
+     * @return aktueller und nächster Block mit Restzeit
      */
     fun planStatusAt(now: LocalTime, plan: List<PlanBlock>): PlanStatus {
         require(plan.isNotEmpty()) { "Der Plan braucht mindestens einen Block." }
@@ -69,6 +81,9 @@ object PlanClock {
     /**
      * Teilt den Tag 00:00 bis 24:00 lückenlos in Segmente auf. Der Teil vor dem
      * ersten Block gehört zum letzten Block (er läuft über Mitternacht).
+     *
+     * @param plan Blöcke des Tagesplans
+     * @return Segmente des Tages
      */
     fun daySegments(plan: List<PlanBlock>): List<DaySegment> {
         require(plan.isNotEmpty()) { "Der Plan braucht mindestens einen Block." }
@@ -80,12 +95,20 @@ object PlanClock {
         }
     }
 
-    /** Restzeit in Minuten, aufgerundet (wie [formatRemaining]). */
+    /**
+     * Restzeit in Minuten, aufgerundet (wie [formatRemaining]).
+     *
+     * @param remaining verbleibende Zeit
+     * @return Minuten
+     */
     fun remainingMinutes(remaining: Duration): Long = ((remaining.seconds + 59) / 60).coerceAtLeast(0)
 
     /**
      * Restzeit als Text, auf volle Minuten aufgerundet:
      * unter einer Stunde "X Min", sonst "X Std Y Min".
+     *
+     * @param remaining verbleibende Zeit
+     * @return Text wie „4 Std 18 Min“
      */
     fun formatRemaining(remaining: Duration): String {
         val minutes = remainingMinutes(remaining)
@@ -96,9 +119,19 @@ object PlanClock {
         }
     }
 
-    /** Millisekunden bis zum nächsten Minutenwechsel (1 bis 60 000). */
+    /**
+     * Millisekunden bis zum nächsten Minutenwechsel (1 bis 60 000).
+     *
+     * @param now aktueller Zeitpunkt
+     * @return Millisekunden
+     */
     fun millisToNextMinute(now: LocalTime): Long = 60_000L - (now.second * 1_000L + now.nano / 1_000_000L)
 
-    /** Uhrzeit als "HH:mm". */
+    /**
+     * Uhrzeit als "HH:mm".
+     *
+     * @param time Uhrzeit
+     * @return formatierte Uhrzeit
+     */
     fun formatClock(time: LocalTime): String = time.format(CLOCK_FORMAT)
 }

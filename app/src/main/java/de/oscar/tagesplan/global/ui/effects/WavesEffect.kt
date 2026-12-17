@@ -25,13 +25,39 @@ import kotlin.math.sin
  * Wellen (hieß bis 1.24 „Flammen“), rundherum: fünf weiche Schichten (hinten hoch und dunkel, vorne niedrig und hell),
  * Kontur aus überlagertem Rauschen und Sinuswellen; Verlauf hell am Rand → dunkel an der Spitze, Saum als Leuchten,
  * feine Schaumlinien auf den vorderen Kämmen. Ohne Naht über den Umfang (loopNoise, ganzzahlige Wellenzahl), Ecken auf Gehrung.
+ *
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @param u Größe eines dp in px
+ * @param height Höhe
+ * @param s Stärke der Stufe
+ * @param accent Akzentfarbe
+ * @return Zeichenfunktion je Bildzeit
  */
 internal fun waves(w: Float, h: Float, u: Float, height: Float, s: EffectStrength, accent: Color): DrawScope.(Float) -> Unit {
     val dark = lerp(accent, Color.Black, 0.5f)
     val light = lerp(accent, Color.White, 0.7f)
     val perimeter = 2 * (w + h)
+    /**
+     * Eine Wellenschicht.
+     *
+     * @property scale Vergrößerungsfaktor der Linien
+     * @property waves Anzahl Wellenberge
+     * @property speed Tempo
+     * @property seed Startwert, damit der Zufall wiederholbar ist
+     * @property alpha Deckkraft (0 bis 1)
+     * @property tip Breite der Pfeilspitze in px
+     * @property core Deckkraft bzw. Farbe des Kerns
+     * @property foam Stärke der Schaumlinie
+     */
     class Layer(val scale: Float, val waves: Int, val speed: Float, val seed: Int, val alpha: Float, val tip: Color, val core: Color, val foam: Boolean)
     // Wellenlänge zentral (WAVE_LENGTH_DP), in allen Stufen gleich; ganzzahlige Anzahl je Schicht, damit sich die Kontur schließt.
+    /**
+     * Anzahl Wellenberge dieser Schicht.
+     *
+     * @param f Faktor der Wellenlänge
+     * @return Anzahl
+     */
     fun count(f: Float) = waveCount(perimeter / u, f)
     val pace = WAVE_LENGTH_OLD_DP / WAVE_LENGTH_DP // Wellenberge wandern gleich schnell wie vor 1.27.1
     val layers = listOf(
@@ -51,6 +77,12 @@ internal fun waves(w: Float, h: Float, u: Float, height: Float, s: EffectStrengt
         layers.forEach { l ->
             val top = l.scale * height
             val a = l.alpha * s.alpha
+            /**
+             * Wellenhöhe an einer Stelle des Rands.
+             *
+             * @param arc Bogenlänge auf dem Rand
+             * @return Höhe in px
+             */
             fun heightAt(arc: Float): Float {
                 val drift = loopNoise(arc / noiseScale + t * 0.25f, perimeter / noiseScale, l.seed)
                 val wobble = loopNoise(arc / (noiseScale * 0.7f), perimeter / (noiseScale * 0.7f), l.seed + 9)

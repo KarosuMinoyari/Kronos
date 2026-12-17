@@ -1,3 +1,4 @@
+/* Unit-Tests zu EffectLayer. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.logik.EffectLook.EFFECT_LAYERS
@@ -15,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu EffectLayer; die Testnamen beschreiben den jeweiligen Fall. */
 class EffectLayerTest {
     private val layered = listOf(LockEffect.Waves, LockEffect.Flames, LockEffect.Frost)
 

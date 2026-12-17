@@ -1,3 +1,4 @@
+/* Unit-Tests zu Nutrition. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.kueche.logik.Dishes.shoppingList
@@ -26,6 +27,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu Nutrition; die Testnamen beschreiben den jeweiligen Fall. */
 class NutritionTest {
     private val table = parseNutritionTable(File("src/main/res/raw/naehrwerte.csv").readText())
     private val today = LocalDate.of(2026, 12, 14)

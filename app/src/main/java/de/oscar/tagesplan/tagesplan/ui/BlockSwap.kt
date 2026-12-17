@@ -39,6 +39,14 @@ import kotlin.math.hypot
  * Stil der Phase bzw. der Optionen (sonst Zufall) über den neuen Block gelegt, [SWAP_MS] Ease-in-out im Takt von [fps].
  * Ohne [animate] (Bewegung aus, App mitten im Block geöffnet) sofort der neue Stand; das erste Erscheinen nie animiert.
  * [key] = der aktuelle Block, [title] und [seed] bestimmen den Stil.
+ *
+ * @param key wechselt er, läuft der Übergang
+ * @param title Titel
+ * @param seed Startwert, damit der Zufall wiederholbar ist
+ * @param animate true = bewegt zeichnen
+ * @param fps Bilder pro Sekunde
+ * @param accent Akzentfarbe
+ * @return Modifier mit Übergang
  */
 @Composable
 internal fun Modifier.blockTransition(key: Any, title: String, seed: Long, animate: Boolean, fps: Int, accent: Color): Modifier {
@@ -86,6 +94,11 @@ internal fun Modifier.blockTransition(key: Any, title: String, seed: Long, anima
     }
 }
 
+/**
+ * Zustand zwischen zwei Blöcken.
+ *
+ * @property key zuletzt gezeigter Schlüssel
+ */
 private class SwapHolder(var key: Any?) {
     var startedAt = 0L
     var running = false
@@ -94,7 +107,14 @@ private class SwapHolder(var key: Any?) {
     var style = SwapStyle.Fade
 }
 
-/** Neuer Block (drawContent) und altes Bild ([old]) je nach Stil; [p] 0..1 bereits geglättet. */
+/**
+ * Neuer Block (drawContent) und altes Bild ([old]) je nach Stil; [p] 0..1 bereits geglättet.
+ *
+ * @param style Art des Übergangs
+ * @param p Fortschritt (0 bis 1)
+ * @param old festgehaltenes Bild des alten Blocks
+ * @param accent Akzentfarbe
+ */
 private fun ContentDrawScope.drawSwap(style: SwapStyle, p: Float, old: GraphicsLayer, accent: Color) {
     val w = size.width
     val h = size.height

@@ -56,7 +56,12 @@ import de.oscar.tagesplan.kueche.logik.OverviewStats.priceLabel
 import de.oscar.tagesplan.kueche.logik.Pantry.isLow
 import de.oscar.tagesplan.kueche.logik.Stock
 
-/** Neue Zutat: nur Name, darunter nebeneinander Preis (für die ganze Menge) und Menge (z. B. „500 g“ oder „3“). */
+/**
+ * Neue Zutat: nur Name, darunter nebeneinander Preis (für die ganze Menge) und Menge (z. B. „500 g“ oder „3“).
+ *
+ * @param onSave wird mit dem Ergebnis beim Speichern aufgerufen
+ * @param onClose wird beim Schließen aufgerufen
+ */
 @Composable
 internal fun QuickAdd(onSave: (Ingredient, Int?) -> Unit, onClose: () -> Unit) {
     var name by remember { mutableStateOf("") }
@@ -89,7 +94,14 @@ internal fun QuickAdd(onSave: (Ingredient, Int?) -> Unit, onClose: () -> Unit) {
     }
 }
 
-/** Zeile im Vorrat: Menge, Status, Plus und Minus; Antippen öffnet den Editor. */
+/**
+ * Zeile im Vorrat: Menge, Status, Plus und Minus; Antippen öffnet den Editor.
+ *
+ * @param item Zutat
+ * @param start Beginn
+ * @param onStep wird mit +1 oder -1 aufgerufen
+ * @param onOpen wird beim Öffnen aufgerufen
+ */
 @Composable
 internal fun PantryRow(item: Ingredient, start: Ingredient?, onStep: (Int) -> Unit, onOpen: () -> Unit) {
     val low = isLow(item)
@@ -121,7 +133,19 @@ internal fun PantryRow(item: Ingredient, start: Ingredient?, onStep: (Int) -> Un
     }
 }
 
-/** Zutat anlegen oder bearbeiten: Name, Menge, Einheit, Kategorie, Mindestmenge, Preis pro Einheit. */
+/**
+ * Zutat anlegen oder bearbeiten: Name, Menge, Einheit, Kategorie, Mindestmenge, Preis pro Einheit.
+ *
+ * @param item Zutat
+ * @param others übrige Zutaten des Vorrats
+ * @param prices Preise je Grundeinheit
+ * @param facts eigene Nährwerte, null = keine
+ * @param table Nährwerttabelle
+ * @param onSave wird mit dem Ergebnis beim Speichern aufgerufen
+ * @param onStock wird mit dem neuen Stand aufgerufen
+ * @param onRemove wird beim Entfernen aufgerufen
+ * @param onClose wird beim Schließen aufgerufen
+ */
 @Composable
 internal fun PantryEditor(
     item: Ingredient,
@@ -243,10 +267,34 @@ internal fun PantryEditor(
     }
 }
 
+/**
+ * Lässt nur Ziffern und Trennzeichen zu.
+ *
+ * @param s Text
+ * @return bereinigter Text
+ */
 private fun decimal(s: String) = s.filter { it.isDigit() || it == ',' || it == '.' }.take(7)
 
-/** Aus den Feldern (je 100 g oder je Portion) die Nährwerte je 100 g; null, wenn die Portion fehlt. */
+/**
+ * Aus den Feldern (je 100 g oder je Portion) die Nährwerte je 100 g; null, wenn die Portion fehlt.
+ *
+ * @param kcal Kalorien
+ * @param fat Fett
+ * @param carbs Kohlenhydrate
+ * @param protein Eiweiß
+ * @param fiber Ballaststoffe
+ * @param extras weitere Nährstoffe
+ * @param perPortion true = Angaben je Portion
+ * @param portion Portionsgröße in g als Text
+ * @return Werte oder null
+ */
 private fun currentFacts(kcal: String, fat: String, carbs: String, protein: String, fiber: String, extras: Map<Nutrient, Double>, perPortion: Boolean, portion: String): Facts? {
+    /**
+     * Liest eine Zahl mit Komma oder Punkt.
+     *
+     * @param t Feldtext
+     * @return Zahl oder null
+     */
     fun n(t: String) = t.replace(',', '.').toDoubleOrNull()
     val raw = Facts(n(kcal), n(fat), n(carbs), extras + listOfNotNull(n(protein)?.let { Nutrient.Protein to it }, n(fiber)?.let { Nutrient.Fiber to it }))
     if (!perPortion) return raw

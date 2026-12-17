@@ -32,7 +32,12 @@ import java.util.Locale
 
 private val RATING_DATE = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
 
-/** Tages-Rating des zuletzt bewerteten Tages: Note und Zahl groß, darunter die drei Teile und die Streak. */
+/**
+ * Tages-Rating des zuletzt bewerteten Tages: Note und Zahl groß, darunter die drei Teile und die Streak.
+ *
+ * @param rated bewerteter Tag
+ * @param streak aktueller Streak in Tagen
+ */
 @Composable
 internal fun DayRatingCard(rated: RatedDay, streak: Int) {
     val r = rated.rating
@@ -66,6 +71,14 @@ internal fun DayRatingCard(rated: RatedDay, streak: Int) {
     )
 }
 
+/**
+ * Ein Teil der Bewertung als Balken.
+ *
+ * @param label Beschriftung
+ * @param value erreichte Punkte
+ * @param max Höchstwert
+ * @param prefix Zeichen vor dem Wert
+ */
 @Composable
 internal fun RatingPart(label: String, value: Int, max: Int, prefix: String = "") {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {

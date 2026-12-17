@@ -26,13 +26,29 @@ import java.time.ZoneId
 
 /** Setzt den einen Systemwecker der App: Weckzeit, Wiederholung oder Probe, je nachdem was zuerst kommt. */
 object Alarm {
+    /**
+     * Baut den PendingIntent, den der Wecker beim Klingeln sendet.
+     *
+     * @param context Android-Context
+     * @return PendingIntent an [AlarmReceiver]
+     */
     private fun fireIntent(context: Context) =
         PendingIntent.getBroadcast(context, 0, Intent(context, AlarmReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+    /**
+     * Prüft, ob genaue Wecker erlaubt sind.
+     *
+     * @param context Android-Context
+     * @return true, wenn erlaubt
+     */
     fun canExact(context: Context) =
         Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
-    /** Nach jeder Änderung aufrufen (Plan, Frühstück, Schalter, Neustart, nach dem Klingeln). */
+    /**
+     * Nach jeder Änderung aufrufen (Plan, Frühstück, Schalter, Neustart, nach dem Klingeln).
+     *
+     * @param context Android-Context
+     */
     fun sync(context: Context) {
         val am = context.getSystemService(AlarmManager::class.java)
         val store = AlarmStore(context)
@@ -55,7 +71,12 @@ object Alarm {
         }
     }
 
-    /** Nächster Wecker mit Art; null = keiner. */
+    /**
+     * Nächster Wecker mit Art; null = keiner.
+     *
+     * @param context Android-Context
+     * @return Zeitpunkt und Art, oder null
+     */
     fun next(context: Context): Pair<LocalDateTime, AlarmKind>? {
         val store = AlarmStore(context)
         val now = LocalDateTime.now()
@@ -78,7 +99,11 @@ object Alarm {
         return candidates.minByOrNull { it.first }
     }
 
-    /** Nach dem Klingeln: in [SNOOZE_MINUTES] wieder, solange Frühstück offen ist und die Sicherheitsgrenze nicht erreicht. */
+    /**
+     * Nach dem Klingeln: in [SNOOZE_MINUTES] wieder, solange Frühstück offen ist und die Sicherheitsgrenze nicht erreicht.
+     *
+     * @param context Android-Context
+     */
     fun planRepeat(context: Context) {
         val store = AlarmStore(context)
         val morning = store.morning
@@ -91,6 +116,9 @@ object Alarm {
     /**
      * Erstes „Aufstehen“ des Morgens: Zeitpunkt speichern, Aufsteh- und Schlaf-Punkte gutschreiben, Zusammenfassung zurück.
      * Danach am selben Tag nur noch die gespeicherte Zusammenfassung.
+     *
+     * @param context Android-Context
+     * @return Zusammenfassung mit Punkten oder null, wenn heute schon gewertet
      */
     fun wakeUp(context: Context): String? {
         val store = AlarmStore(context)
@@ -118,6 +146,12 @@ object Alarm {
 
 /** Vom System zur Weckzeit gerufen: startet das Klingeln. */
 class AlarmReceiver : BroadcastReceiver() {
+    /**
+     * Startet beim Weckruf den Klingel-Dienst.
+     *
+     * @param context Android-Context
+     * @param intent auslösender Intent
+     */
     override fun onReceive(context: Context, intent: Intent) {
         AlarmService.fire(context)
     }

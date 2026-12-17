@@ -54,7 +54,11 @@ private val SHORT_DATE = DateTimeFormatter.ofPattern("d.M.", Locale.GERMAN)
 
 private val DAY_TITLE = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", Locale.GERMAN)
 
-/** Kleines Listen-Symbol neben dem Recap-Symbol oben rechts in der Küchen-Übersicht. */
+/**
+ * Kleines Listen-Symbol neben dem Recap-Symbol oben rechts in der Küchen-Übersicht.
+ *
+ * @param onClick wird beim Antippen aufgerufen
+ */
 @Composable
 internal fun HistoryIcon(onClick: () -> Unit) {
     Box(
@@ -68,7 +72,12 @@ internal fun HistoryIcon(onClick: () -> Unit) {
     }
 }
 
-/** Alle Mahlzeiten und Snacks nach Tagen, neueste zuerst; Antippen ändert, „Nachtragen“ fügt Fehlendes hinzu. */
+/**
+ * Alle Mahlzeiten und Snacks nach Tagen, neueste zuerst; Antippen ändert, „Nachtragen“ fügt Fehlendes hinzu.
+ *
+ * @param onClose wird beim Schließen aufgerufen
+ * @param onChanged wird nach einer Änderung aufgerufen
+ */
 @Composable
 internal fun MealHistoryScreen(onClose: () -> Unit, onChanged: () -> Unit) {
     val context = LocalContext.current
@@ -107,7 +116,12 @@ internal fun MealHistoryScreen(onClose: () -> Unit, onChanged: () -> Unit) {
     }
 }
 
-/** Eine Zeile des Verlaufs (auch in der Küchen-Übersicht für heute). */
+/**
+ * Eine Zeile des Verlaufs (auch in der Küchen-Übersicht für heute).
+ *
+ * @param r Zeile des Verlaufs
+ * @param onClick wird beim Antippen aufgerufen
+ */
 @Composable
 internal fun HistoryLine(r: HistoryRow, onClick: () -> Unit) {
     Row(
@@ -128,7 +142,15 @@ internal fun HistoryLine(r: HistoryRow, onClick: () -> Unit) {
     }
 }
 
-/** Woche als Tabelle: je Tag Frühstück, Mittag, Abend. Antippen ändert oder trägt nach. */
+/**
+ * Woche als Tabelle: je Tag Frühstück, Mittag, Abend. Antippen ändert oder trägt nach.
+ *
+ * @param monday Montag der Woche
+ * @param rows Zeilen des Verlaufs
+ * @param skipped sagt, ob eine Mahlzeit ausgelassen wurde
+ * @param onWeek wird beim Blättern aufgerufen
+ * @param onCell wird beim Antippen einer Zelle aufgerufen
+ */
 @Composable
 private fun WeekTable(
     monday: LocalDate,

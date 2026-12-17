@@ -1,3 +1,4 @@
+/* Unit-Tests zu AlarmTone. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.logik.AlarmTones.ALARM_RAMP_MS
@@ -10,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+/** Unit-Tests zu AlarmTone; die Testnamen beschreiben den jeweiligen Fall. */
 class AlarmToneTest {
     private val default = "content://settings/system/alarm_alert"
     private val bell = "content://media/internal/audio/media/42"

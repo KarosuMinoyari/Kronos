@@ -13,8 +13,19 @@ import de.oscar.tagesplan.global.logik.PlanClock.formatClock
 import java.time.LocalTime
 import kotlin.math.roundToInt
 
+/** Ergebnis einer Änderung im Baukasten. */
 sealed interface EditResult {
+    /**
+     * Änderung angenommen.
+     *
+     * @property plan Blöcke des Tagesplans
+     */
     data class Ok(val plan: List<PlanBlock>) : EditResult
+    /**
+     * Änderung abgelehnt.
+     *
+     * @property reason Begründung
+     */
     data class Rejected(val reason: String) : EditResult
 }
 
@@ -27,16 +38,38 @@ object PlanEditing {
     /** Kein Block wird beim Ziehen kürzer als das. */
     const val MIN_BLOCK_MINUTES = 5
 
+    /**
+     * Uhrzeit als Minute des Tages.
+     *
+     * @param t Uhrzeit
+     * @return Minuten seit Mitternacht
+     */
     fun minuteOf(t: LocalTime) = t.hour * 60 + t.minute
 
+    /**
+     * Minute des Tages als Uhrzeit.
+     *
+     * @param minute Minute seit Mitternacht
+     * @return Uhrzeit
+     */
     fun timeOf(minute: Int): LocalTime = LocalTime.of(0, 0).plusMinutes(Math.floorMod(minute, DAY_MINUTES).toLong())
 
-    /** Auf 5 Minuten gerundet und in den Tag gefaltet. */
+    /**
+     * Auf 5 Minuten gerundet und in den Tag gefaltet.
+     *
+     * @param minute Minute seit Mitternacht
+     * @return Minute 0 bis 1439
+     */
     fun snapMinute(minute: Float): Int = Math.floorMod((minute / SNAP_MINUTES).roundToInt() * SNAP_MINUTES, DAY_MINUTES)
 
     /**
      * Grenze vor Block [index] (= sein Start, = Ende des vorigen) nach [toMinute] ziehen.
      * Wird so begrenzt, dass beide Nachbarn mindestens [MIN_BLOCK_MINUTES] behalten. Immer gültig.
+     *
+     * @param plan Blöcke des Tagesplans
+     * @param index laufende Nummer (ab 0)
+     * @param toMinute Zielzeit in Minuten seit Mitternacht
+     * @return geänderter Plan
      */
     fun resizeBoundary(plan: List<PlanBlock>, index: Int, toMinute: Int): List<PlanBlock> {
         val blocks = plan.sortedBy { it.start }
@@ -53,6 +86,12 @@ object PlanEditing {
      * Neuen Block [template] um [atMinute] mit [minutes] Länge einsetzen.
      * Er teilt den Block, in den er fällt: danach geht dieser weiter. Reicht der Platz bis zum nächsten Block nicht,
      * endet der neue Block dort (nichts wird überschrieben). Abgelehnt, wenn um [atMinute] schon ein Block beginnt.
+     *
+     * @param plan Blöcke des Tagesplans
+     * @param template Vorlage
+     * @param atMinute Zielzeit in Minuten seit Mitternacht
+     * @param minutes Länge in Minuten
+     * @return neuer Plan oder Ablehnung
      */
     fun placeBlock(plan: List<PlanBlock>, template: PlanBlock, atMinute: Int, minutes: Int): EditResult {
         val blocks = plan.sortedBy { it.start }
@@ -68,7 +107,13 @@ object PlanEditing {
         return EditResult.Ok((blocks + new + rest).sortedBy { it.start })
     }
 
-    /** Block [index] löschen; der vorige Block füllt seine Zeit. Der letzte Block bleibt. */
+    /**
+     * Block [index] löschen; der vorige Block füllt seine Zeit. Der letzte Block bleibt.
+     *
+     * @param plan Blöcke des Tagesplans
+     * @param index laufende Nummer (ab 0)
+     * @return neuer Plan oder Ablehnung
+     */
     fun removeBlock(plan: List<PlanBlock>, index: Int): EditResult {
         val blocks = plan.sortedBy { it.start }
         if (blocks.size <= 1) return EditResult.Rejected("Der letzte Block bleibt. Der Plan braucht mindestens einen.")
@@ -80,6 +125,11 @@ object PlanEditing {
      * Bleibt er zwischen seinen Nachbarn (beide behalten mindestens [MIN_BLOCK_MINUTES]), wandern Anfang und Ende mit
      * und die Nachbarn werden länger oder kürzer. Sonst springt er: Er wird herausgenommen (der vorige Block füllt die
      * Lücke) und mit seiner Länge an der neuen Stelle eingesetzt wie mit [placeBlock].
+     *
+     * @param plan Blöcke des Tagesplans
+     * @param index laufende Nummer (ab 0)
+     * @param toMinute Zielzeit in Minuten seit Mitternacht
+     * @return neuer Plan oder Ablehnung
      */
     fun moveBlock(plan: List<PlanBlock>, index: Int, toMinute: Int): EditResult {
         val blocks = plan.sortedBy { it.start }
@@ -98,14 +148,38 @@ object PlanEditing {
         return placeBlock(blocks.filterIndexed { j, _ -> j != index }, blocks[index], toMinute, length)
     }
 
-    /** Abstand von [from] bis [to] vorwärts um den Tag, 1..1440 (gleich = ganzer Tag). */
+    /**
+     * Abstand von [from] bis [to] vorwärts um den Tag, 1..1440 (gleich = ganzer Tag).
+     *
+     * @param from Anfang bzw. Ausgangswert
+     * @param to Ende bzw. Zielwert
+     * @return Minuten
+     */
     private fun span(from: Int, to: Int) = Math.floorMod(to - from, DAY_MINUTES).let { if (it == 0) DAY_MINUTES else it }
 
-    /** Kürzeste Verschiebung von [from] nach [to], -720..719. */
+    /**
+     * Kürzeste Verschiebung von [from] nach [to], -720..719.
+     *
+     * @param from Anfang bzw. Ausgangswert
+     * @param to Ende bzw. Zielwert
+     * @return Minuten mit Vorzeichen
+     */
     private fun signedDelta(from: Int, to: Int) = Math.floorMod(to - from + DAY_MINUTES / 2, DAY_MINUTES) - DAY_MINUTES / 2
 
+    /**
+     * Startzeiten aller Blöcke.
+     *
+     * @return Minuten seit Mitternacht
+     */
     private fun List<PlanBlock>.starts() = map { minuteOf(it.start) }
 
+    /**
+     * Verschiebt den Beginn eines Blocks.
+     *
+     * @param i laufende Nummer
+     * @param delta Verschiebung in Minuten
+     * @return geänderte Liste
+     */
     private fun List<PlanBlock>.moveStart(i: Int, delta: Int) =
         mapIndexed { j, b -> if (j == i) b.copy(start = timeOf(minuteOf(b.start) + delta)) else b }
 }

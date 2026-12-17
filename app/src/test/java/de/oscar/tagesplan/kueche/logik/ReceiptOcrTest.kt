@@ -1,3 +1,4 @@
+/* Unit-Tests zu ReceiptOcr. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.kueche.logik.ReceiptOcr.parseReceiptOcr
@@ -5,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu ReceiptOcr; die Testnamen beschreiben den jeweiligen Fall. */
 class ReceiptOcrTest {
     private val bon = """
         COOP

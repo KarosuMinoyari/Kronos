@@ -37,7 +37,13 @@ import java.util.Locale
 
 private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMAN)
 
-/** Nach dem Abhaken eines Einkaufs: Preis optional eintragen. */
+/**
+ * Nach dem Abhaken eines Einkaufs: Preis optional eintragen.
+ *
+ * @param item Zutat
+ * @param onSave wird mit dem Ergebnis beim Speichern aufgerufen
+ * @param onSkip wird beim Überspringen aufgerufen
+ */
 @Composable
 internal fun PriceAsk(item: Ingredient, onSave: (Int) -> Unit, onSkip: () -> Unit) {
     var text by remember(item) { mutableStateOf("") }
@@ -51,7 +57,11 @@ internal fun PriceAsk(item: Ingredient, onSave: (Int) -> Unit, onSkip: () -> Uni
     }
 }
 
-/** Essensausgaben je Monat: auswärts und selbst gekocht als zweigeteilter Balken (Länge relativ zum teuersten Monat). */
+/**
+ * Essensausgaben je Monat: auswärts und selbst gekocht als zweigeteilter Balken (Länge relativ zum teuersten Monat).
+ *
+ * @param months Monatssummen
+ */
 @Composable
 internal fun CostOverview(months: List<MonthCost>) {
     if (months.isEmpty()) {

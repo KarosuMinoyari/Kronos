@@ -8,7 +8,11 @@ import de.oscar.tagesplan.nachtmodus.logik.NightMode.DEFAULT_CLOCK_FROM
 import de.oscar.tagesplan.nachtmodus.logik.NightMode.DEFAULT_LOCK_FROM
 import java.time.LocalTime
 
-/** Nachtmodus: zwei getrennte Schalter und ihre Startzeiten (SharedPreferences „night“). Standard aus. */
+/**
+ * Nachtmodus: zwei getrennte Schalter und ihre Startzeiten (SharedPreferences „night“). Standard aus.
+ *
+ * @param context Android-Context
+ */
 class NightStore(context: Context) {
     private val prefs = context.getSharedPreferences("night", Context.MODE_PRIVATE)
 

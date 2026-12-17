@@ -90,6 +90,11 @@ import kotlinx.coroutines.launch
  * Küche (seit 1.40.0): drei Wisch-Seiten. Übersicht (Mangel-Hinweis, Kalorien heute, Netzdiagramm der Woche, Ø je
  * Mahlzeit, Recap), Rezepte (Zutaten, Kalorien, Preis) und Vorrat mit der Einkaufsliste als Vollbild. Gekocht wird
  * über die Essens-Auswahl (Heute und Sperrbildschirm).
+ *
+ * @param today heutiges Datum
+ * @param active true, solange der Bildschirm sichtbar ist
+ * @param motion true, wenn Bewegung erlaubt ist
+ * @param onChange wird mit dem neuen Wert aufgerufen
  */
 @Composable
 fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: () -> Unit) {

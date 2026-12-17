@@ -1,3 +1,4 @@
+/* Unit-Tests zu StockMatch. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.kueche.logik.Ingredients.notDeductible
@@ -9,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu StockMatch; die Testnamen beschreiben den jeweiligen Fall. */
 class StockMatchTest {
     @Test
     fun toastIsDeductedAcrossNamesAndUnits() {

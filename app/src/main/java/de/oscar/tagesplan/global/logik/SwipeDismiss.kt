@@ -14,6 +14,12 @@ object SwipeDismiss {
     /**
      * Wohin die Karte beim Loslassen gleitet: -1 links hinaus, 1 rechts hinaus, 0 zurückfedern.
      * Ein schneller Wisch schließt auch bei kleinem Weg; ein schneller Wisch zurück zur Mitte bricht ab.
+     *
+     * @param offset Verschiebung der Karte in px
+     * @param velocity Geschwindigkeit beim Loslassen
+     * @param width Breite
+     * @param flingVelocity Schwelle für einen schnellen Wisch
+     * @return -1, 0 oder 1
      */
     fun swipeTarget(offset: Float, velocity: Float, width: Float, flingVelocity: Float): Int = when {
         abs(velocity) >= flingVelocity ->

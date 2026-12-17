@@ -30,6 +30,7 @@ import de.oscar.tagesplan.tagesplan.daten.ImportReader.readImport
 import de.oscar.tagesplan.tagesplan.logik.ImportNotice
 import de.oscar.tagesplan.tagesplan.logik.ShareImport.importShared
 
+/** Einzige Activity mit den Tabs; hält Sichtbarkeit und Import-Meldung. */
 class MainActivity : ComponentActivity() {
     // Nur während die App sichtbar ist, läuft die Minuten-Aktualisierung.
     // Nicht "visible" nennen: kollidiert mit Activity.setVisible() (Build-Fehler).
@@ -39,6 +40,11 @@ class MainActivity : ComponentActivity() {
     private var imported by mutableIntStateOf(0)
     private lateinit var planStore: PlanStore
 
+    /**
+     * Baut die Speicher auf, plant Erinnerungen und zeigt die Oberfläche.
+     *
+     * @param savedInstanceState gesicherter Zustand der Activity
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -66,6 +72,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Verarbeitet Intents, die die laufende Activity erreichen.
+     *
+     * @param intent auslösender Intent
+     */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -73,11 +84,20 @@ class MainActivity : ComponentActivity() {
         handleRecap(intent)
     }
 
+    /**
+     * Merkt vor, dass der Wochen-Rückblick geöffnet werden soll, wenn seine Benachrichtigung angetippt wurde.
+     *
+     * @param intent auslösender Intent
+     */
     private fun handleRecap(intent: Intent?) {
         if (intent?.getBooleanExtra(RecapReminder.OPEN_RECAP, false) == true) RecapRequest.pending = true
     }
 
-    /** Geteilte Datei (oder geteilter Text) direkt einlesen. Nur lokale Inhalte, nie Netz; die Datei wird nicht gespeichert. */
+    /**
+     * Geteilte Datei (oder geteilter Text) direkt einlesen. Nur lokale Inhalte, nie Netz; die Datei wird nicht gespeichert.
+     *
+     * @param intent auslösender Intent
+     */
     private fun handleShare(intent: Intent?) {
         val bytes = when (intent?.action) {
             Intent.ACTION_VIEW -> intent.data?.let { readImport(this, it) }
@@ -95,15 +115,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Holt die geteilte Datei aus dem Intent.
+     *
+     * @return Adresse der Datei oder null
+     */
     private fun Intent.stream(): Uri? =
         if (Build.VERSION.SDK_INT >= 33) getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
         else @Suppress("DEPRECATION") getParcelableExtra(Intent.EXTRA_STREAM)
 
+    /** Merkt, dass die App sichtbar ist. */
     override fun onStart() {
         super.onStart()
         shown = true
     }
 
+    /** Merkt, dass die App nicht mehr sichtbar ist. */
     override fun onStop() {
         shown = false
         super.onStop()

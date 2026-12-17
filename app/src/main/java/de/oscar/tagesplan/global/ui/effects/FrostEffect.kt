@@ -30,13 +30,48 @@ private val Ice = Color(0xFFCDEEFF)
  * Frost: Eisschicht am ganzen Rand aus Eistexturen in drei Größen (ambientCG Ice 002 groß, Ice 001 als wandernder Glanz,
  * Ice 003 halb so groß für feine Kristalle und Verästelungen; alle CC0, additiv), buckelige pulsierende Grenze, wandernde
  * Lichtreflexe und Glitzern in zwei Größen (viele feine, wenige größere Lichtpunkte, Kenney circle_05).
+ *
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @param u Größe eines dp in px
+ * @param band Breite des Randstreifens in px
+ * @param s Stärke der Stufe
+ * @param level Stufe (1 bis 3)
+ * @param ice Eistextur
+ * @param glint Textur der Lichtreflexe
+ * @param fine feine Eistextur
+ * @param dot Bild eines Lichtpunkts
+ * @return Zeichenfunktion je Bildzeit
  */
 internal fun frost(w: Float, h: Float, u: Float, band: Float, s: EffectStrength, level: Int, ice: ImageBitmap, glint: ImageBitmap, fine: ImageBitmap, dot: ImageBitmap): DrawScope.(Float) -> Unit {
     val rnd = Random(17)
+    /**
+     * Buckel der Eisgrenze.
+     *
+     * @property edge Kante (0 oben, 1 rechts, 2 unten, 3 links)
+     * @property along Stelle entlang der Kante in px
+     * @property seed Startwert, damit der Zufall wiederholbar ist
+     */
     class Bump(val edge: Int, val along: Float, val seed: Float)
     val spacing = 20 * u
     val bumps = (0..3).flatMap { e -> List((edgeLength(e, w, h) / spacing).toInt() + 1) { i -> Bump(e, i * spacing, rnd.nextFloat() * 40f) } }
+    /**
+     * Ein Glitzerpunkt.
+     *
+     * @property at Lage auf der Fläche
+     * @property rate Tempo des Funkelns
+     * @property phase Phasenversatz der Animation
+     * @property size Größe
+     */
     class Sparkle(val at: Offset, val rate: Float, val phase: Float, val size: Float)
+    /**
+     * Verteilt Glitzerpunkte am Rand.
+     *
+     * @param count Anzahl
+     * @param small kleine Größe in px
+     * @param big große Größe in px
+     * @return Liste
+     */
     fun sparkle(count: Int, small: Float, big: Float) = List(count) {
         val e = rnd.nextInt(4)
         Sparkle(edgePoint(e, rnd.nextFloat() * edgeLength(e, w, h), band * (0.03f + rnd.nextFloat() * 0.85f), w, h), 0.8f + rnd.nextFloat() * 2f, rnd.nextFloat() * TAU, (small + rnd.nextFloat() * (big - small)) * u)

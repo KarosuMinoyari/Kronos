@@ -27,9 +27,20 @@ const val RECEIPT_MAX_PX = 3200
 object TextReader {
     private const val MODEL = "deu.traineddata"
 
+    /**
+     * Ordner des Sprachmodells.
+     *
+     * @param context Android-Context
+     * @return Ordner
+     */
     private fun dataDir(context: Context) = File(context.filesDir, "tesseract")
 
-    /** Sprachmodell einmalig aus den Assets in den Ordner kopieren, den Tesseract lesen kann. */
+    /**
+     * Sprachmodell einmalig aus den Assets in den Ordner kopieren, den Tesseract lesen kann.
+     *
+     * @param context Android-Context
+     * @return true, wenn das Modell bereit ist
+     */
     private fun ensureModel(context: Context): Boolean = runCatching {
         val target = File(dataDir(context), "tessdata/$MODEL")
         // Nicht openFd: die Datei ist im APK komprimiert, openFd wirft dann (Ursache von „Texterkennung nicht möglich“ bis 1.43.1).
@@ -42,7 +53,14 @@ object TextReader {
         true
     }.getOrDefault(false)
 
-    /** Foto lesen (EXIF-Drehung wird beachtet), höchstens [limit] lang. */
+    /**
+     * Foto lesen (EXIF-Drehung wird beachtet), höchstens [limit] lang.
+     *
+     * @param context Android-Context
+     * @param uri Adresse der Datei
+     * @param limit größte Kantenlänge in px
+     * @return Bild oder null
+     */
     private fun decode(context: Context, uri: Uri, limit: Int): Bitmap? = runCatching {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE // Tesseract braucht Pixel im Arbeitsspeicher
@@ -51,14 +69,28 @@ object TextReader {
         }
     }.getOrNull()
 
-    /** Erkannter Text oder null, wenn das Foto oder das Modell nicht lesbar war. */
+    /**
+     * Erkannter Text oder null, wenn das Foto oder das Modell nicht lesbar war.
+     *
+     * @param context Android-Context
+     * @param uri Adresse der Datei
+     * @param receipt true = Kassenbon (andere Bildaufbereitung)
+     * @return Text oder null
+     */
     fun read(context: Context, uri: Uri, receipt: Boolean = false): String? {
         if (!ensureModel(context)) return null
         val bitmap = decode(context, uri, if (receipt) RECEIPT_MAX_PX else SCAN_MAX_PX) ?: return null
         return recognize(context, bitmap, receipt)
     }
 
-    /** Aufnahme aus der eigenen Kamera (nur im Speicher); das Bitmap wird danach freigegeben. */
+    /**
+     * Aufnahme aus der eigenen Kamera (nur im Speicher); das Bitmap wird danach freigegeben.
+     *
+     * @param context Android-Context
+     * @param photo Aufnahme
+     * @param receipt true = Kassenbon (andere Bildaufbereitung)
+     * @return Text oder null
+     */
     fun read(context: Context, photo: Bitmap, receipt: Boolean = false): String? {
         if (!ensureModel(context)) return null
         val limit = if (receipt) RECEIPT_MAX_PX else SCAN_MAX_PX
@@ -68,7 +100,12 @@ object TextReader {
         return recognize(context, bitmap, receipt)
     }
 
-    /** Graustufen mit Kontrast: Thermopapier ist blass, so hebt sich die Schrift ab. */
+    /**
+     * Graustufen mit Kontrast: Thermopapier ist blass, so hebt sich die Schrift ab.
+     *
+     * @param src Ausgangsbild
+     * @return aufbereitetes Bild
+     */
     private fun contrasted(src: Bitmap): Bitmap {
         val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
         val m = ColorMatrix().apply { setSaturation(0f) }
@@ -79,6 +116,14 @@ object TextReader {
         return out
     }
 
+    /**
+     * Führt die Texterkennung aus.
+     *
+     * @param context Android-Context
+     * @param input aktuelle Eingabe
+     * @param receipt true = Kassenbon (andere Bildaufbereitung)
+     * @return Text oder null
+     */
     private fun recognize(context: Context, input: Bitmap, receipt: Boolean): String? {
         val bitmap = if (receipt) runCatching { contrasted(input) }.getOrDefault(input) else input
         val tess = TessBaseAPI()

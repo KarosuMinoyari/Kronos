@@ -43,6 +43,14 @@ private const val NO_NUTRITION = "Nichts Lesbares gefunden. Näher, gerade und g
 /**
  * Foto machen oder aus der Galerie wählen, lokal lesen, das Ergebnis als Vorschlag liefern. Das Foto wird nie
  * gespeichert. [capturing] = die eigene Aufnahme-Ansicht ist offen ([ScanOverlay] zeigt sie).
+ *
+ * @param busy true = liest gerade
+ * @param message Meldungstext
+ * @param capturing true = Kamera-Ansicht offen
+ * @param camera startet die Kamera
+ * @param gallery öffnet die Galerie
+ * @param shot verarbeitet eine Aufnahme
+ * @param cancel bricht die Aufnahme ab
  */
 class Scanner internal constructor(
     val busy: Boolean,
@@ -54,11 +62,25 @@ class Scanner internal constructor(
     internal val cancel: () -> Unit,
 )
 
+/**
+ * Prüft die Kamera-Erlaubnis.
+ *
+ * @param context Android-Context
+ * @return true, wenn erteilt
+ */
 fun hasCameraPermission(context: Context) = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
 /**
  * [inApp] = mit der Kamera-Erlaubnis nimmt die eigene Aufnahme-Ansicht auf (auch über dem Sperrbildschirm, ohne
  * Entsperren); sonst oder ohne Erlaubnis die System-Kamera. [parse] macht aus dem erkannten Text das Ergebnis (null = nichts).
+ *
+ * @param inApp true = eigene Aufnahme-Ansicht verwenden
+ * @param nothing Meldung, wenn nichts erkannt wurde
+ * @param parse wertet den erkannten Text aus
+ * @param requirePermission true = ohne Kamera-Erlaubnis nur ein Hinweis
+ * @param receipt true = Kassenbon (andere Bildaufbereitung)
+ * @param onResult wird mit dem Ergebnis aufgerufen
+ * @return Scanner
  */
 @Composable
 fun <T> rememberTextScanner(inApp: Boolean, nothing: String, parse: (String) -> T?, requirePermission: Boolean = false, receipt: Boolean = false, onResult: (T) -> Unit): Scanner {
@@ -73,6 +95,11 @@ fun <T> rememberTextScanner(inApp: Boolean, nothing: String, parse: (String) -> 
     val file = remember { File(context.cacheDir, "updates/scan.jpg") }
     val photo = remember { FileProvider.getUriForFile(context, context.packageName + ".updates", file) }
 
+    /**
+     * Wertet den erkannten Text aus.
+     *
+     * @param text Text, null = keiner
+     */
     fun handle(text: String?) {
         busy = false
         val result = text?.let { parser(it) }
@@ -83,6 +110,11 @@ fun <T> rememberTextScanner(inApp: Boolean, nothing: String, parse: (String) -> 
         }
     }
 
+    /**
+     * Liest ein Bild aus der Galerie.
+     *
+     * @param uri Adresse der Datei
+     */
     fun read(uri: Uri) {
         busy = true
         message = null
@@ -93,6 +125,11 @@ fun <T> rememberTextScanner(inApp: Boolean, nothing: String, parse: (String) -> 
         }
     }
 
+    /**
+     * Liest eine eigene Aufnahme.
+     *
+     * @param bitmap Aufnahme im Speicher
+     */
     fun read(bitmap: Bitmap) {
         capturing = false
         busy = true
@@ -114,18 +151,33 @@ fun <T> rememberTextScanner(inApp: Boolean, nothing: String, parse: (String) -> 
     )
 }
 
-/** Nährwerttabelle fotografieren. */
+/**
+ * Nährwerttabelle fotografieren.
+ *
+ * @param inApp true = eigene Aufnahme-Ansicht verwenden
+ * @param onResult wird mit dem Ergebnis aufgerufen
+ * @return Scanner
+ */
 @Composable
 fun rememberScanner(inApp: Boolean = false, onResult: (ScanResult) -> Unit): Scanner =
     rememberTextScanner(inApp, NO_NUTRITION, { parseNutritionText(it).takeIf { r -> !r.isEmpty } }, onResult = onResult)
 
-/** Die eigene Aufnahme-Ansicht über dem Inhalt, solange [Scanner.capturing]. */
+/**
+ * Die eigene Aufnahme-Ansicht über dem Inhalt, solange [Scanner.capturing].
+ *
+ * @param scanner Foto- und Texterkennung
+ */
 @Composable
 fun ScanOverlay(scanner: Scanner) {
     if (scanner.capturing) CameraCapture(scanner.shot, scanner.cancel)
 }
 
-/** Die zwei Knöpfe samt Hinweis; [what] sagt, was fotografiert wird. */
+/**
+ * Die zwei Knöpfe samt Hinweis; [what] sagt, was fotografiert wird.
+ *
+ * @param scanner Foto- und Texterkennung
+ * @param what was fotografiert werden soll
+ */
 @Composable
 fun ScanActions(scanner: Scanner, what: String) {
     Row {

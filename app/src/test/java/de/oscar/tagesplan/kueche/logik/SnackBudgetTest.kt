@@ -1,3 +1,4 @@
+/* Unit-Tests zu SnackBudget. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.global.logik.Meal
@@ -25,6 +26,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu SnackBudget; die Testnamen beschreiben den jeweiligen Fall. */
 class SnackBudgetTest {
     private val day = LocalDate.of(2026, 12, 10)
     private fun snack(id: Long, d: LocalDate, kcal: Int, cents: Int) = Snack(id, d, kcal, cents)

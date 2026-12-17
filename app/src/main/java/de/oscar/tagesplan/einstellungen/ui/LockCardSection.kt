@@ -30,6 +30,11 @@ import de.oscar.tagesplan.global.ui.theme.BlockColors
 import de.oscar.tagesplan.global.ui.theme.Ink
 import de.oscar.tagesplan.lock.LockCardService
 
+/**
+ * Schalter der Sperrbildschirm-Karte und Status ihrer Erlaubnisse.
+ *
+ * @param active true, solange der Bildschirm sichtbar ist
+ */
 @Composable
 internal fun LockCardSection(active: Boolean) {
     val context = LocalContext.current

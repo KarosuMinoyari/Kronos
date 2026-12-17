@@ -54,6 +54,9 @@ import de.oscar.tagesplan.quests.ui.TodoEditor
 /**
  * Optionen → Küche, der Teil rund ums Essen, der seit 1.38.0 hier gebündelt ist: Essenszeiten (Name, Uhrzeit, Punkte
  * der Mahlzeiten), Frage zur Abend-Wahl, Kalorienziel, Durchschnitte, Recap-Zeit und die Essenskosten. Gespeichert wird wie bisher.
+ *
+ * @param todos Einträge der To-do-Liste
+ * @param onTodosChange wird mit der geänderten To-do-Liste aufgerufen
  */
 @Composable
 internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>) -> Unit) {

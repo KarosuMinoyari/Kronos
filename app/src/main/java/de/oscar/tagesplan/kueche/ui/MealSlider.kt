@@ -62,6 +62,10 @@ private const val TRACK_WIDTH_DP = 56
  * Senkrechter Schieber mit Knopf in der Mitte: bis oben = selber kochen, bis unten = auswärts essen, sonst federt er
  * zurück. Bei der Wahl leuchtet der Knopf auf und das Leuchten wandert in das Wort, das sich einfärbt; danach [onChoice]
  * (true = auswärts). Gezeichnet wird nur beim Ziehen und während der Animation.
+ *
+ * @param meal Mahlzeit
+ * @param motion true, wenn Bewegung erlaubt ist
+ * @param onChoice wird mit der Wahl aufgerufen (true = auswärts)
  */
 @Composable
 fun MealSlider(meal: String, motion: Boolean, onChoice: (Boolean) -> Unit) {
@@ -72,6 +76,11 @@ fun MealSlider(meal: String, motion: Boolean, onChoice: (Boolean) -> Unit) {
     val glow = remember { Animatable(0f) }
     val travel = with(LocalDensity.current) { (SLIDE_HEIGHT_DP - SLIDE_KNOB_DP).dp.toPx() / 2 }
 
+    /**
+     * Übernimmt die Wahl und färbt das Wort ein.
+     *
+     * @param away true = auswärts gegessen
+     */
     fun choose(away: Boolean) {
         if (chosen != null) return
         chosen = away
@@ -86,6 +95,12 @@ fun MealSlider(meal: String, motion: Boolean, onChoice: (Boolean) -> Unit) {
         }
     }
 
+    /**
+     * Farbe eines der beiden Wörter.
+     *
+     * @param away true = auswärts gegessen
+     * @return Farbe
+     */
     fun word(away: Boolean): Color = if (chosen == away) lerp(Ink.Secondary, Accent, glow.value) else Ink.Secondary
 
     Box(

@@ -1,3 +1,4 @@
+/* Unit-Tests zu Night. */
 package de.oscar.tagesplan.quests.logik
 
 import de.oscar.tagesplan.global.daten.DefaultPlan
@@ -9,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+/** Unit-Tests zu Night; die Testnamen beschreiben den jeweiligen Fall. */
 class NightTest {
     private val day = LocalDate.of(2026, 12, 14)
     private fun night(plan: List<PlanBlock>, h: Int, m: Int, plusDays: Long = 0) = nightAt(plan, day.plusDays(plusDays).atTime(h, m))

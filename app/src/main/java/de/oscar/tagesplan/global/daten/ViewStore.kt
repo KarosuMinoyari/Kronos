@@ -13,9 +13,19 @@ import de.oscar.tagesplan.global.logik.Transitions.decodePerPhase
 import de.oscar.tagesplan.global.logik.Transitions.encodePerPhase
 import de.oscar.tagesplan.global.logik.Transitions.pickSwapStyle
 
-/** Gewählte Sortierungen (SharedPreferences „view“). Unbekannte Werte fallen auf den Standard zurück. */
+/**
+ * Gewählte Sortierungen (SharedPreferences „view“). Unbekannte Werte fallen auf den Standard zurück.
+ *
+ * @param context Android-Context
+ */
 class ViewStore(context: Context) {
     private val prefs = context.getSharedPreferences("view", Context.MODE_PRIVATE)
+    /**
+     * Speichert einen Enum-Wert als Name.
+     *
+     * @param key Schlüssel
+     * @param value zu speichernder Enum-Wert
+     */
     private fun put(key: String, value: Enum<*>) = prefs.edit().putString(key, value.name).apply()
 
     var todoSort: TodoSort get() = enumOr(prefs.getString("todoSort", null), TodoSort.Own); set(v) = put("todoSort", v)
@@ -39,5 +49,12 @@ class ViewStore(context: Context) {
         get() = decodePerPhase(prefs.getString("swapPerPhase", null))
         set(v) = prefs.edit().putString("swapPerPhase", encodePerPhase(v)).apply()
 
+    /**
+     * Bestimmt den Übergang für einen Blockwechsel.
+     *
+     * @param title Titel
+     * @param seed Startwert, damit der Zufall wiederholbar ist
+     * @return zu zeichnender Übergang
+     */
     fun swapStyleFor(title: String, seed: Long): SwapStyle = pickSwapStyle(swapFixed, swapPerPhase, title, seed)
 }

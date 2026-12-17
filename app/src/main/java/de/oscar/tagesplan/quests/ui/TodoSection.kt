@@ -51,7 +51,11 @@ import de.oscar.tagesplan.global.ui.theme.Ink
 import de.oscar.tagesplan.global.ui.theme.Type
 import de.oscar.tagesplan.quests.logik.QuestSorting.sortTodos
 
-/** Zustand der To-do-Liste (Bearbeiten, Ziehen, Sortierung); lebt in [KronosApp], damit er Tab-Wechsel übersteht. */
+/**
+ * Zustand der To-do-Liste (Bearbeiten, Ziehen, Sortierung); lebt in [KronosApp], damit er Tab-Wechsel übersteht.
+ *
+ * @param sort gewählte Sortierung
+ */
 internal class TodoUi(sort: TodoSort) {
     var sort by mutableStateOf(sort)
     var editing by mutableStateOf(false)
@@ -64,6 +68,14 @@ internal class TodoUi(sort: TodoSort) {
 /**
  * Tägliche To-do-Liste (Mahlzeiten und mehr) als Abschnitt einer LazyColumn. Griff nur in eigener Reihenfolge
  * und beim Bearbeiten (dann immer eigene Reihenfolge). [onTodosChange] bekommt die ganze geänderte Liste.
+ *
+ * @param ui Zustand der Eingabe
+ * @param todos Einträge der To-do-Liste
+ * @param doneToday IDs der heute erledigten Quests
+ * @param settledDone Erledigt-Stand für die Sortierung (nach der Animation)
+ * @param onToggleTodo wird beim Abhaken eines To-dos aufgerufen
+ * @param onTodosChange wird mit der geänderten To-do-Liste aufgerufen
+ * @param onSort wird mit der neuen Sortierung aufgerufen
  */
 internal fun LazyListScope.todoSection(
     ui: TodoUi,
@@ -145,10 +157,22 @@ internal fun LazyListScope.todoSection(
     }
 }
 
+/**
+ * Hinweistext unter einem To-do.
+ *
+ * @param item Eintrag der To-do-Liste
+ * @return Text oder null
+ */
 private fun todoHint(item: TodoItem): String? =
     listOfNotNull(item.time?.let(::formatClock), "beendet den Wecker".takeIf { item.id == BreakfastId }).joinToString(" · ").ifEmpty { null }
 
-/** Zeile im Bearbeiten-Modus: Uhrzeit, Name, Punkte, Pfeil. Antippen öffnet den Editor. */
+/**
+ * Zeile im Bearbeiten-Modus: Uhrzeit, Name, Punkte, Pfeil. Antippen öffnet den Editor.
+ *
+ * @param item Eintrag der To-do-Liste
+ * @param grip Ziehgriff links, null = keiner
+ * @param onClick wird beim Antippen aufgerufen
+ */
 @Composable
 private fun TodoEditRow(item: TodoItem, grip: @Composable () -> Unit, onClick: () -> Unit) {
     Column(Modifier.clickable(role = Role.Button, onClick = onClick)) {

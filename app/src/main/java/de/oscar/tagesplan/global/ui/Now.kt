@@ -16,6 +16,9 @@ import kotlinx.coroutines.delay
 /**
  * Aktuelle Uhrzeit, neu genau zum Minutenwechsel. Läuft nur, solange [active];
  * beim Wechsel auf true sofort neu (Handler-Pausen im Tiefschlaf nachholen).
+ *
+ * @param active true, solange der Bildschirm sichtbar ist
+ * @return aktuelle Zeit
  */
 @Composable
 fun rememberNow(active: Boolean): LocalDateTime {

@@ -10,6 +10,11 @@ import de.oscar.tagesplan.global.logik.PlanEditing.DAY_MINUTES
 import de.oscar.tagesplan.global.logik.PlanEditing.minuteOf
 import java.time.LocalTime
 
+/**
+ * Die drei Seiten der Küche.
+ *
+ * @property label Beschriftung
+ */
 enum class KitchenPage(val label: String) { Overview("Übersicht"), Recipes("Rezepte"), Pantry("Vorrat") }
 
 /** Essensfenster und Maße des Essens-Schiebers. */
@@ -32,7 +37,12 @@ object MealTimes {
     /** Aufleuchten und Übergang ins Wort. */
     const val SLIDE_GLOW_MS = 480
 
-    /** Welche Mahlzeit ein Block ist, sonst null. */
+    /**
+     * Welche Mahlzeit ein Block ist, sonst null.
+     *
+     * @param block Block des Tagesplans
+     * @return Mahlzeit oder null
+     */
     fun mealOf(block: PlanBlock): Meal? {
         val t = block.title.lowercase()
         return when {
@@ -46,7 +56,13 @@ object MealTimes {
         }
     }
 
-    /** Essens-Block der Mahlzeit im Tagesplan und seine Länge (bis zum nächsten Block). */
+    /**
+     * Essens-Block der Mahlzeit im Tagesplan und seine Länge (bis zum nächsten Block).
+     *
+     * @param plan Blöcke des Tagesplans
+     * @param meal Mahlzeit
+     * @return Block und Länge oder null
+     */
     fun mealBlock(plan: List<PlanBlock>, meal: Meal): Pair<PlanBlock, Int>? {
         val sorted = plan.sortedBy { it.start }
         val i = sorted.indexOfFirst { mealOf(it) == meal }
@@ -57,19 +73,37 @@ object MealTimes {
     /**
      * Ist der Knopf der Mahlzeit bei [now] aktiv? Von [Meal.padMinutes] vor bis so lange nach dem Essens-Block;
      * ohne Block im Plan um die Uhrzeit des To-do-Eintrags ([fallback]).
+     *
+     * @param plan Blöcke des Tagesplans
+     * @param meal Mahlzeit
+     * @param fallback Ersatzwert
+     * @param now aktueller Zeitpunkt
+     * @return true, wenn der Knopf aktiv ist
      */
     fun mealOpen(plan: List<PlanBlock>, meal: Meal, fallback: LocalTime?, now: LocalTime): Boolean {
         val (from, to) = mealWindow(plan, meal, fallback) ?: return false
         return Math.floorMod(minuteOf(now) - minuteOf(from), DAY_MINUTES) <= Math.floorMod(minuteOf(to) - minuteOf(from), DAY_MINUTES)
     }
 
-    /** Zeitfenster der Mahlzeit (von, bis); ohne Essens-Block um [fallback], ohne beides null. */
+    /**
+     * Zeitfenster der Mahlzeit (von, bis); ohne Essens-Block um [fallback], ohne beides null.
+     *
+     * @param plan Blöcke des Tagesplans
+     * @param meal Mahlzeit
+     * @param fallback Ersatzwert
+     * @return Beginn und Ende oder null
+     */
     fun mealWindow(plan: List<PlanBlock>, meal: Meal, fallback: LocalTime?): Pair<LocalTime, LocalTime>? {
         val block = mealBlock(plan, meal)
         val start = block?.first?.start ?: fallback ?: return null
         return start.minusMinutes(meal.padMinutes.toLong()) to start.plusMinutes(((block?.second ?: 0) + meal.padMinutes).toLong())
     }
 
-    /** Wahl beim Loslassen bei [pos] (-1 oberer Rand, 1 unterer): false = selber kochen, true = auswärts, null = zurück. */
+    /**
+     * Wahl beim Loslassen bei [pos] (-1 oberer Rand, 1 unterer): false = selber kochen, true = auswärts, null = zurück.
+     *
+     * @param pos Lage des Knopfs (-1 oben bis 1 unten)
+     * @return true = auswärts, false = kochen, null = zurückfedern
+     */
     fun slideChoice(pos: Float): Boolean? = if (pos <= -SLIDE_COMMIT) false else if (pos >= SLIDE_COMMIT) true else null
 }

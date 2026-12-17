@@ -19,12 +19,20 @@ object PlanCodec {
      * Plan als Text: eine Zeile pro Block, Felder durch Tab getrennt:
      * Startzeit (HH:mm), Farbe (ARGB hex), Titel, Hinweis (leer = keiner), Punkte.
      * Alte Zeilen ohne Punkte (vor 1.10.0) bekommen [defaultPointsFor] (Lernen = 20).
+     *
+     * @param plan Blöcke des Tagesplans
+     * @return eine Zeile je Block
      */
     fun encodePlan(plan: List<PlanBlock>): String = plan.joinToString("\n") { b ->
         listOf(formatClock(b.start), "%08X".format(b.color.toArgb()), clean(b.title), clean(b.hint.orEmpty()), b.points.toString()).joinToString("\t")
     }
 
-    /** Gegenstück zu [encodePlan]; null, wenn der Text kaputt oder der Plan ungültig ist. */
+    /**
+     * Gegenstück zu [encodePlan]; null, wenn der Text kaputt oder der Plan ungültig ist.
+     *
+     * @param text Text
+     * @return Plan oder null
+     */
     fun decodePlan(text: String): List<PlanBlock>? = runCatching {
         text.lines().filter { it.isNotBlank() }.map { line ->
             val f = line.split("\t")
@@ -38,7 +46,12 @@ object PlanCodec {
         }
     }.getOrNull()?.takeIf { validatePlan(it) == null }
 
-    /** Fehlertext für die Oberfläche, oder null, wenn der Plan gültig ist. */
+    /**
+     * Fehlertext für die Oberfläche, oder null, wenn der Plan gültig ist.
+     *
+     * @param plan Blöcke des Tagesplans
+     * @return Fehlertext oder null
+     */
     fun validatePlan(plan: List<PlanBlock>): String? = when {
         plan.isEmpty() -> "Der Plan braucht mindestens einen Block."
         plan.any { it.title.isBlank() } -> "Jeder Block braucht einen Namen."
@@ -46,7 +59,12 @@ object PlanCodec {
         else -> null
     }
 
-    /** Uhrzeit aus Eingabe wie "6:15", "06:15" oder "0615"; null bei Unsinn. */
+    /**
+     * Uhrzeit aus Eingabe wie "6:15", "06:15" oder "0615"; null bei Unsinn.
+     *
+     * @param input aktuelle Eingabe
+     * @return Uhrzeit oder null
+     */
     fun parseClock(input: String): LocalTime? {
         val digits = input.filter { it.isDigit() }
         val (h, m) = when {
@@ -61,5 +79,11 @@ object PlanCodec {
     }
 
     // Tab und Zeilenumbruch würden das Format zerlegen.
+    /**
+     * Entfernt Zeilenumbrüche und Tabs.
+     *
+     * @param s Text
+     * @return bereinigter Text
+     */
     private fun clean(s: String) = s.replace(Regex("[\\t\\r\\n]+"), " ").trim()
 }

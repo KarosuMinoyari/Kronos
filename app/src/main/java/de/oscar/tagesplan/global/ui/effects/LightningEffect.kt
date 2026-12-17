@@ -46,8 +46,18 @@ private const val BOLT_ROWS = 3
  * (gespiegelt/leicht versetzt, [BOLT_WOBBLE_FPS] Bilder/s). Additiv: breit in der Akzentfarbe (Leuchten) und schmal fast weiß (Kern),
  * Randschein nur am Kopf. Kacheln werden einmal berechnet; je Bild nur beleuchtete Scheiben gezeichnet.
  * Seit 1.29.1: Bahn direkt am äußersten Rand, Textur 28 % größer, mindestens zwei gegenüberliegende Pulse,
- * doppelt so langes Ausklingen, stärkeres Leuchten (Konstanten in logic/LockEffects.kt).
+ * doppelt so langes Ausklingen, stärkeres Leuchten (Konstanten in global/logik/BoltEffect.kt).
  * Stufe: Anzahl der Pulse, Länge des Pulses, Dicke und Leuchten.
+ *
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @param band Breite des Randstreifens in px
+ * @param s Stärke der Stufe
+ * @param level Stufe (1 bis 3)
+ * @param accent Akzentfarbe
+ * @param strip Blitz-Textur
+ * @param animate true = bewegt zeichnen
+ * @return Zeichenfunktion je Bildzeit
  */
 internal fun lightning(w: Float, h: Float, band: Float, s: EffectStrength, level: Int, accent: Color, strip: ImageBitmap, animate: Boolean): DrawScope.(Float) -> Unit {
     val perimeter = 2 * (w + h)
@@ -59,6 +69,16 @@ internal fun lightning(w: Float, h: Float, band: Float, s: EffectStrength, level
     val coreTint = ColorFilter.tint(lerp(accent, Color.White, 0.85f), BlendMode.Modulate)
     // Scheibe in den Koordinaten ihrer Kante: [x0]..[x1] entlang der Kante (ganze Pixel, lückenlos und ohne Überlappung,
     // sonst hellen sich die Stöße additiv auf), nach innen um die Mittellinie [line].
+    /**
+     * Scheibe der Blitz-Textur.
+     *
+     * @property x0 linker Rand in px
+     * @property x1 rechter Rand in px
+     * @property row Zeile
+     * @property srcX Beginn im Quellbild
+     * @property srcW Breite im Quellbild
+     * @property arc Bogenlänge auf dem Rand
+     */
     class Slice(val x0: Int, val x1: Int, val row: Int, val srcX: Int, val srcW: Int, val arc: Float)
     val rnd = Random(53)
     // Kacheln über die ganze Kantenlänge; an den Ecken schneidet die Gehrung ([miters]) sauber auf der Diagonalen, so
@@ -108,6 +128,13 @@ internal fun lightning(w: Float, h: Float, band: Float, s: EffectStrength, level
                         a *= s.alpha
                         val src = IntOffset(sl.srcX, sl.row * rowH)
                         val srcSize = IntSize(sl.srcW, rowH)
+                        /**
+                         * Zeichnet einen Durchgang der Scheibe.
+                         *
+                         * @param height Höhe
+                         * @param alpha Deckkraft (0 bis 1)
+                         * @param tint Einfärbung
+                         */
                         fun pass(height: Float, alpha: Float, tint: ColorFilter) {
                             val hh = height.roundToInt().coerceAtLeast(1)
                             drawImage(strip, src, srcSize, IntOffset(sl.x0, (line + shift - hh / 2f).roundToInt()), IntSize(sl.x1 - sl.x0, hh), alpha = alpha.coerceIn(0f, 1f), colorFilter = tint, blendMode = BlendMode.Plus)

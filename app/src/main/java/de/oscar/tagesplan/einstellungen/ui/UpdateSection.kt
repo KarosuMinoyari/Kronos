@@ -59,6 +59,8 @@ import kotlinx.coroutines.launch
 /**
  * Update aus dem privaten GitHub-Repo: Token (verschlüsselt, nur lokal), Suche, Download mit Fortschritt,
  * Installation über den System-Installer. [active]: bei Rückkehr aus den Systemeinstellungen neu prüfen.
+ *
+ * @param active true, solange der Bildschirm sichtbar ist
  */
 @Composable
 internal fun UpdateSection(active: Boolean) {
@@ -76,6 +78,11 @@ internal fun UpdateSection(active: Boolean) {
     // Reste früherer Downloads beim Öffnen wegräumen (es läuft hier noch keiner).
     LaunchedEffect(Unit) { GitHubUpdater.clean(updatesDir(context)) }
 
+    /**
+     * Zeigt zu einem Fehler die passende Meldung.
+     *
+     * @param e aufgetretener Fehler
+     */
     fun fail(e: Throwable) {
         state = when (e) {
             is CancellationException -> UpdateUi.Failed("Download abgebrochen.")
@@ -84,6 +91,7 @@ internal fun UpdateSection(active: Boolean) {
         }
     }
 
+    /** Sucht nach einem neuen Release. */
     fun check() {
         val token = tokens.load() ?: run {
             state = UpdateUi.Failed("Erst einen Token eintragen.")
@@ -102,6 +110,11 @@ internal fun UpdateSection(active: Boolean) {
         }
     }
 
+    /**
+     * Übergibt die APK an den Installer des Systems.
+     *
+     * @param file Datei
+     */
     fun install(file: File) {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", file)
         context.startActivity(
@@ -111,6 +124,11 @@ internal fun UpdateSection(active: Boolean) {
         )
     }
 
+    /**
+     * Lädt die APK mit Fortschritt herunter.
+     *
+     * @param release Release von GitHub
+     */
     fun download(release: Release) {
         val token = tokens.load() ?: run {
             state = UpdateUi.Failed("Erst einen Token eintragen.")
@@ -180,18 +198,59 @@ internal fun UpdateSection(active: Boolean) {
 
 /** Ablauf der Update-Suche, nur auf Knopfdruck. */
 private sealed interface UpdateUi {
+    /** Noch nichts gesucht. */
     data object Idle : UpdateUi
+    /** Suche läuft. */
     data object Checking : UpdateUi
+    /**
+     * Die installierte Version ist aktuell.
+     *
+     * @property tag Release-Tag
+     */
     data class UpToDate(val tag: String) : UpdateUi
+    /**
+     * Ein neueres Release liegt vor.
+     *
+     * @property release Release von GitHub
+     */
     data class Available(val release: Release) : UpdateUi
+    /**
+     * Download läuft.
+     *
+     * @property release Release von GitHub
+     * @property progress Fortschritt (0 bis 1)
+     */
     data class Downloading(val release: Release, val progress: Float) : UpdateUi
+    /**
+     * APK ist geladen und kann installiert werden.
+     *
+     * @property release Release von GitHub
+     * @property file Datei
+     */
     data class Ready(val release: Release, val file: File) : UpdateUi
+    /**
+     * Fehler mit Meldung.
+     *
+     * @property message Meldungstext
+     */
     data class Failed(val message: String) : UpdateUi
 }
 
+/**
+ * Ordner für geladene APKs.
+ *
+ * @param context Android-Context
+ * @return Ordner im Cache
+ */
 private fun updatesDir(context: Context) = File(context.cacheDir, "updates")
 
-/** Token: gespeichert (nie im Klartext) mit Löschen, sonst Eingabe mit Kurzanleitung. */
+/**
+ * Token: gespeichert (nie im Klartext) mit Löschen, sonst Eingabe mit Kurzanleitung.
+ *
+ * @param hasToken true = ein Token ist gespeichert
+ * @param onSave wird mit dem Ergebnis beim Speichern aufgerufen
+ * @param onClear wird beim Entfernen aufgerufen
+ */
 @Composable
 private fun TokenRows(hasToken: Boolean, onSave: (String) -> Unit, onClear: () -> Unit) {
     if (hasToken) {
@@ -226,6 +285,12 @@ private fun TokenRows(hasToken: Boolean, onSave: (String) -> Unit, onClear: () -
     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
 }
 
+/**
+ * Statuszeile mit farbiger Marke.
+ *
+ * @param text Text
+ * @param color Farbe
+ */
 @Composable
 private fun Status(text: String, color: androidx.compose.ui.graphics.Color) {
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -235,7 +300,11 @@ private fun Status(text: String, color: androidx.compose.ui.graphics.Color) {
     }
 }
 
-/** Neue Version: Tag groß in Mono, darunter die Release-Hinweise (gekürzt). */
+/**
+ * Neue Version: Tag groß in Mono, darunter die Release-Hinweise (gekürzt).
+ *
+ * @param release Release von GitHub
+ */
 @Composable
 private fun ReleaseInfo(release: Release) {
     Column(Modifier.padding(top = 16.dp)) {
@@ -249,7 +318,11 @@ private fun ReleaseInfo(release: Release) {
     }
 }
 
-/** Dünne Leiste mit Prozent in Mono. */
+/**
+ * Dünne Leiste mit Prozent in Mono.
+ *
+ * @param progress Fortschritt (0 bis 1)
+ */
 @Composable
 private fun Progress(progress: Float) {
     Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {

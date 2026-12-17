@@ -32,7 +32,15 @@ import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.global.ui.theme.Ink
 import de.oscar.tagesplan.global.ui.theme.Type
 
-/** Zeile mit Text links, kurzem Wert rechts, darunter Trennlinie. */
+/**
+ * Zeile mit Text links, kurzem Wert rechts, darunter Trennlinie.
+ *
+ * @param label Beschriftung
+ * @param value angezeigter Text
+ * @param valueColor Farbe des Werts
+ * @param modifier Compose-Modifier
+ * @param hint kurzer Hinweistext
+ */
 @Composable
 internal fun SettingRow(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier, hint: String? = null) {
     Column(modifier) {
@@ -48,6 +56,15 @@ internal fun SettingRow(label: String, value: String, valueColor: Color, modifie
     }
 }
 
+/**
+ * Beschriftetes Eingabefeld.
+ *
+ * @param label Beschriftung
+ * @param value angezeigter Text
+ * @param onChange wird mit dem neuen Wert aufgerufen
+ * @param keyboard Tastaturart
+ * @param mono true = Ziffernschrift
+ */
 @Composable
 internal fun Field(label: String, value: String, onChange: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text, mono: Boolean = false) {
     Label(label)
@@ -66,6 +83,13 @@ internal fun Field(label: String, value: String, onChange: (String) -> Unit, key
     Spacer(Modifier.height(18.dp))
 }
 
+/**
+ * Antippbarer Text als Knopf.
+ *
+ * @param text Text
+ * @param color Farbe
+ * @param onClick wird beim Antippen aufgerufen
+ */
 @Composable
 internal fun TextAction(text: String, color: Color, onClick: () -> Unit) {
     Box(Modifier.heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
@@ -73,7 +97,14 @@ internal fun TextAction(text: String, color: Color, onClick: () -> Unit) {
     }
 }
 
-/** Gefährliche Aktion: erster Tipp fragt nach, zweiter führt aus. */
+/**
+ * Gefährliche Aktion: erster Tipp fragt nach, zweiter führt aus.
+ *
+ * @param label Beschriftung
+ * @param detail Zusatztext
+ * @param confirmText Text der Rückfrage
+ * @param onConfirm wird nach der Bestätigung aufgerufen
+ */
 @Composable
 internal fun ConfirmRow(label: String, detail: String, confirmText: String, onConfirm: () -> Unit) {
     var armed by remember { mutableStateOf(false) }

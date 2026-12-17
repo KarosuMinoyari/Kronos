@@ -1,3 +1,4 @@
+/* Unit-Tests zu Meals. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.global.daten.DefaultPlan
@@ -29,6 +30,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu Meals; die Testnamen beschreiben den jeweiligen Fall. */
 class MealsTest {
     private fun open(meal: Meal, h: Int, m: Int) = mealOpen(DefaultPlan, meal, null, LocalTime.of(h, m))
 

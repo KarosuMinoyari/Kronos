@@ -1,3 +1,4 @@
+/* Unit-Tests zu History. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.global.logik.Meal
@@ -16,6 +17,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu History; die Testnamen beschreiben den jeweiligen Fall. */
 class HistoryTest {
     private val day = LocalDate.of(2026, 12, 14)
     private fun pantry(vararg i: Ingredient) = i.toList()

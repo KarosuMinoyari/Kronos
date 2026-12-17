@@ -1,3 +1,4 @@
+/* Unit-Tests zu WeekPlan. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.daten.PlanBlock
@@ -14,6 +15,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu WeekPlan; die Testnamen beschreiben den jeweiligen Fall. */
 class WeekPlanTest {
     private val sample = """{"version":1,"wochenplan":{"mo":[{"von":"10:00","bis":"11:30","titel":"Termin B","ort":"Raum 1","typ":"kurs"},
         {"von":"08:00","bis":"09:00","titel":"Termin A","typ":"termin"}],"di":[],"mi":[],"do":[],"fr":[],"sa":[],"so":[]}}"""

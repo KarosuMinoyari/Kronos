@@ -18,7 +18,12 @@ import kotlinx.coroutines.withContext
  * Gesendet wird nur der Suchbegriff, keine Kennung, kein Konto.
  */
 object OnlineFacts {
-    /** null = kein Netz oder Dienst nicht erreichbar. */
+    /**
+     * null = kein Netz oder Dienst nicht erreichbar.
+     *
+     * @param name Name
+     * @return Antworttext oder null
+     */
     private fun fetch(name: String): String? = runCatching {
         val q = URLEncoder.encode(name.trim(), "UTF-8")
         // Offizieller Suchdienst; die alte Adresse cgi/search.pl verlangt inzwischen ein Konto.
@@ -34,7 +39,20 @@ object OnlineFacts {
         }
     }.getOrNull()
 
+    /**
+     * Sucht Treffer zu einem Gericht.
+     *
+     * @param name Name
+     * @return Treffer, leer = nichts, null = kein Netz
+     */
     suspend fun search(name: String): List<OffHit>? = withContext(Dispatchers.IO) { fetch(name)?.let(::parseOffHits) }
 
+    /**
+     * Schätzt Nährwerte aus dem Mittel der Treffer.
+     *
+     * @param name Name
+     * @param grams Menge in Gramm
+     * @return Werte oder null
+     */
     suspend fun estimate(name: String, grams: Double?): Facts? = withContext(Dispatchers.IO) { fetch(name)?.let { parseOnlineFacts(it, grams) } }
 }

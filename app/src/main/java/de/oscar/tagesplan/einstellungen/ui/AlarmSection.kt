@@ -74,7 +74,12 @@ import kotlin.math.roundToInt
 
 private val DAY = DateTimeFormatter.ofPattern("EE", Locale.GERMAN)
 
-/** Optionen → Wecker: Notbremse, nächster Wecker, Probe in 1 Minute, Status aller nötigen Erlaubnisse. */
+/**
+ * Optionen → Wecker: Notbremse, nächster Wecker, Probe in 1 Minute, Status aller nötigen Erlaubnisse.
+ *
+ * @param active true, solange der Bildschirm sichtbar ist
+ * @param plan Blöcke des Tagesplans
+ */
 @Composable
 internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
     val context = LocalContext.current
@@ -252,14 +257,33 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
     )
 }
 
+/**
+ * Prüft, ob die Audiodatei noch lesbar ist.
+ *
+ * @param context Android-Context
+ * @param uri Adresse der Datei
+ * @return true, wenn lesbar
+ */
 private fun canRead(context: Context, uri: String) =
     runCatching { context.contentResolver.openAssetFileDescriptor(Uri.parse(uri), "r")?.use { true } ?: false }.getOrDefault(false)
 
+/**
+ * Liest den Anzeigenamen einer Datei.
+ *
+ * @param context Android-Context
+ * @param uri Adresse der Datei
+ * @return Name oder null
+ */
 private fun displayName(context: Context, uri: Uri): String? = runCatching {
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
 }.getOrNull()
 
-/** Eigene Datei nach der Auswahl 4 Sekunden über den Wecker-Kanal vorspielen (Systemtöne spielt die Auswahl selbst vor). */
+/**
+ * Eigene Datei nach der Auswahl 4 Sekunden über den Wecker-Kanal vorspielen (Systemtöne spielt die Auswahl selbst vor).
+ *
+ * @param context Android-Context
+ * @param uri Adresse der Datei
+ */
 private fun previewTone(context: Context, uri: Uri) {
     val ringtone = RingtoneManager.getRingtone(context, uri) ?: return
     ringtone.audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
@@ -267,6 +291,14 @@ private fun previewTone(context: Context, uri: Uri) {
     Handler(Looper.getMainLooper()).postDelayed({ ringtone.stop() }, 4000)
 }
 
+/**
+ * Zeile für eine Erlaubnis mit Status.
+ *
+ * @param label Beschriftung
+ * @param hint kurzer Hinweistext
+ * @param ok true = erfüllt
+ * @param onClick wird beim Antippen aufgerufen
+ */
 @Composable
 private fun PermissionRow(label: String, hint: String, ok: Boolean, onClick: () -> Unit) {
     SettingRow(
@@ -278,8 +310,24 @@ private fun PermissionRow(label: String, hint: String, ok: Boolean, onClick: () 
     )
 }
 
+/**
+ * Stand aller Erlaubnisse, die der Wecker braucht.
+ *
+ * @property exact Erlaubnis für genaue Wecker
+ * @property notifications Erlaubnis für Benachrichtigungen
+ * @property fullScreen Erlaubnis für Vollbild-Benachrichtigungen
+ * @property battery Akku ohne Einschränkungen
+ * @property volume Lautstärke (0 bis 1)
+ */
 private data class AlarmStatus(val exact: Boolean, val notifications: Boolean, val fullScreen: Boolean, val battery: Boolean, val volume: Boolean) {
+    /** Erzeugt den Stand. */
     companion object {
+        /**
+         * Fragt alle Erlaubnisse ab.
+         *
+         * @param context Android-Context
+         * @return aktueller Stand
+         */
         fun of(context: Context) = AlarmStatus(
             exact = Alarm.canExact(context),
             notifications = Build.VERSION.SDK_INT < 33 ||

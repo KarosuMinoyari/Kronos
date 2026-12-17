@@ -1,3 +1,4 @@
+/* Unit-Tests zu Kitchen. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.global.daten.DefaultPlan
@@ -30,6 +31,7 @@ private val SampleDishes = listOf(
     Dish("omelett", "Omelett", listOf(Ingredient("Eier", 3.0), Ingredient("Milch"), Ingredient("Käse")), 10),
 )
 
+/** Unit-Tests zu Kitchen; die Testnamen beschreiben den jeweiligen Fall. */
 class KitchenTest {
     private val omelett = SampleDishes.first { it.id == "omelett" }
     private val pasta = SampleDishes.first { it.id == "pasta" }

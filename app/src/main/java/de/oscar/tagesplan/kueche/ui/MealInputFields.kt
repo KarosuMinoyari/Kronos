@@ -33,13 +33,25 @@ import de.oscar.tagesplan.kueche.logik.MealInput
 import de.oscar.tagesplan.kueche.logik.Nutrient
 import de.oscar.tagesplan.kueche.logik.ScanResult
 
-/** Felder der Eingabe; [type] fügt eine Taste an (Preis in Cent-Schreibweise, Kalorien ganzzahlig). */
+/**
+ * Felder der Eingabe; [type] fügt eine Taste an (Preis in Cent-Schreibweise, Kalorien ganzzahlig).
+ *
+ * @property label Beschriftung
+ * @property unit Einheit
+ */
 internal enum class AwayField(val label: String, val unit: String) {
     Price("Preis", ""), Grams("Gewicht", "g"), Kcal("Kalorien", "kcal"), Protein("Eiweiß", "g"), Fat("Fett", "g"), Carbs("Kohlenhydrate", "g"), Fiber("Ballaststoffe", "g");
 
     /** Auswärts stehen nur Preis und Gewicht zur Eingabe; die Nährwerte kommen vom Foto (Kalorien beim Snack von Hand). */
     val unitLabel get() = if (this == Price) Currency.symbol else unit
 
+    /**
+     * Fügt eine Taste in das Feld ein.
+     *
+     * @param current bisheriger Feldtext
+     * @param key gedrückte Taste
+     * @return neuer Feldtext
+     */
     fun type(current: String, key: Char): String = when {
         key == '⌫' -> current.dropLast(1)
         key == ',' -> if (this == Kcal || this == Grams || current.isEmpty() || ',' in current) current else "$current,"
@@ -50,7 +62,13 @@ internal enum class AwayField(val label: String, val unit: String) {
     }
 }
 
-/** Gelesenes als Vorschlag in die Eingabe (Meal: alle Felder, Snack: nur Kalorien); bestätigt wird mit dem Knopf. */
+/**
+ * Gelesenes als Vorschlag in die Eingabe (Meal: alle Felder, Snack: nur Kalorien); bestätigt wird mit dem Knopf.
+ *
+ * @param input aktuelle Eingabe
+ * @param r vom Foto gelesene Werte
+ * @return neue Eingabe
+ */
 internal fun applyScan(input: MealInput, r: ScanResult): MealInput {
     val got = if (input.kind == InputKind.Snack) mapOf(AwayField.Kcal to r.kcal?.let { Math.round(it).toDouble() })
     else mapOf(
@@ -65,13 +83,31 @@ internal fun applyScan(input: MealInput, r: ScanResult): MealInput {
     )
 }
 
+/**
+ * Baut die Nährwerte eines Auswärts-Essens aus den Feldern.
+ *
+ * @param typed getippte Werte je Feld
+ * @param extras weitere Nährstoffe
+ * @return Werte oder null, wenn alles leer ist
+ */
 internal fun awayFacts(typed: Map<String, String>, extras: Map<Nutrient, Double>): Facts? {
+    /**
+     * Liest ein Feld als Zahl.
+     *
+     * @param f Feld der Eingabe
+     * @return Zahl oder null
+     */
     fun n(f: AwayField) = typed[f.name]?.replace(',', '.')?.toDoubleOrNull()
     val protein = n(AwayField.Protein)?.let { Nutrient.Protein to it }
     val fiber = n(AwayField.Fiber)?.let { Nutrient.Fiber to it }
     return Facts(n(AwayField.Kcal), n(AwayField.Fat), n(AwayField.Carbs), extras + listOfNotNull(protein, fiber)).takeIf { !it.isEmpty }
 }
 
+/**
+ * Eigener Zahlenblock ohne System-Tastatur.
+ *
+ * @param onKey wird mit der gedrückten Taste aufgerufen
+ */
 @Composable
 internal fun NumPad(onKey: (Char) -> Unit) {
     listOf("123", "456", "789", ",0⌫").forEach { line ->
@@ -85,11 +121,24 @@ internal fun NumPad(onKey: (Char) -> Unit) {
     }
 }
 
+/**
+ * Schreibt eine Taste in das gewählte Feld.
+ *
+ * @param ui Zustand der Eingabe
+ * @param key gedrückte Taste
+ */
 internal fun typeKey(ui: MealUi, key: Char) = ui.update {
     val field = AwayField.valueOf(it.target)
     it.copy(typed = it.typed + (it.target to field.type(it.typed[it.target].orEmpty(), key)), read = it.read - it.target)
 }
 
+/**
+ * Antippbares Zahlenfeld.
+ *
+ * @param ui Zustand der Eingabe
+ * @param f Feld der Eingabe
+ * @param modifier Compose-Modifier
+ */
 @Composable
 internal fun FieldBox(ui: MealUi, f: AwayField, modifier: Modifier) {
     val input = ui.input
@@ -104,7 +153,14 @@ internal fun FieldBox(ui: MealUi, f: AwayField, modifier: Modifier) {
     }
 }
 
-/** Kamera und Galerie als Felder neben dem Preis. */
+/**
+ * Kamera und Galerie als Felder neben dem Preis.
+ *
+ * @param label Beschriftung
+ * @param enabled true = eingeschaltet bzw. bedienbar
+ * @param modifier Compose-Modifier
+ * @param onClick wird beim Antippen aufgerufen
+ */
 @Composable
 internal fun PhotoBox(label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Box(
@@ -113,6 +169,14 @@ internal fun PhotoBox(label: String, enabled: Boolean, modifier: Modifier, onCli
     ) { Label(label, color = BlockColors.Green) }
 }
 
+/**
+ * Auswahlfeld mit Rahmen.
+ *
+ * @param text Text
+ * @param selected aktuell gewählter Eintrag
+ * @param modifier Compose-Modifier
+ * @param onClick wird beim Antippen aufgerufen
+ */
 @Composable
 internal fun Choice(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Box(

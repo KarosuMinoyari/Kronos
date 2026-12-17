@@ -12,6 +12,13 @@ import kotlin.math.roundToInt
  * Stärke der Effekte je Upgrade-Stufe (seit 1.24.0): Deckkraft-Faktor, Randtiefe als Anteil der kürzeren Kartenseite,
  * Anzahl-Faktor (Flammenzungen, Funken, Blitzbahnen, Kristalle, Störstreifen). Jede Stufe steigert alle drei.
  */
+/**
+ * Grundstärke eines Effekts je Stufe.
+ *
+ * @property alpha Deckkraft (0 bis 1)
+ * @property depth Tiefe in px
+ * @property count Anzahl-Faktor
+ */
 data class EffectStrength(val alpha: Float, val depth: Float, val count: Float)
 
 /**
@@ -19,6 +26,12 @@ data class EffectStrength(val alpha: Float, val depth: Float, val count: Float)
  * ([effectDepth]); [alpha] Deckkraft-Faktor, [speed] Tempo-Faktor, [phase] Zeitversatz in s. Schicht 0 = der bisherige
  * Rahmen; weitere liegen gestaffelt weiter innen, kleiner und durchsichtiger, mit eigenem Tempo und eigener Phase.
  * inset + size ≤ 1: alle Schichten zusammen bleiben innerhalb der gedeckelten Rahmentiefe.
+ *
+ * @property inset Abstand vom Rand
+ * @property size Größe
+ * @property alpha Deckkraft (0 bis 1)
+ * @property speed Tempo
+ * @property phase Phasenversatz der Animation
  */
 data class EffectLayer(val inset: Float, val size: Float, val alpha: Float, val speed: Float, val phase: Float)
 
@@ -64,9 +77,21 @@ object EffectLook {
     /** Abstand der Sanduhr zur Innenkante des Effektrahmens (dp). */
     const val BAR_EFFECT_GAP = 8f
 
+    /**
+     * Grundstärke einer Stufe.
+     *
+     * @param level Stufe (1 bis 3)
+     * @return Deckkraft, Tiefe und Anzahl
+     */
     fun effectStrength(level: Int) = EFFECT_STRENGTHS[level.coerceIn(1, EFFECT_MAX_LEVEL) - 1]
 
-    /** Deckkraft-Faktor eines Effekts auf [level] (zentral: Stufe × Dämpfung je Effekt). */
+    /**
+     * Deckkraft-Faktor eines Effekts auf [level] (zentral: Stufe × Dämpfung je Effekt).
+     *
+     * @param effect Sperrbildschirm-Effekt
+     * @param level Stufe (1 bis 3)
+     * @return Deckkraft 0 bis 1
+     */
     fun effectAlpha(effect: LockEffect, level: Int) = effectStrength(level).alpha * when (effect) {
         LockEffect.Lightning -> 1f
         LockEffect.Flames -> EFFECT_SOFT_ALPHA * FLAME_ALPHA
@@ -74,17 +99,46 @@ object EffectLook {
         else -> EFFECT_SOFT_ALPHA
     }
 
-    /** Schichten je Stufe: 1/2/3 für Wellen, Flammen und Frost; Blitze (Pulse) und Glitch bleiben einschichtig. */
+    /**
+     * Schichten je Stufe: 1/2/3 für Wellen, Flammen und Frost; Blitze (Pulse) und Glitch bleiben einschichtig.
+     *
+     * @param effect Sperrbildschirm-Effekt
+     * @param level Stufe (1 bis 3)
+     * @return Schichten von außen nach innen
+     */
     fun effectLayers(effect: LockEffect, level: Int): List<EffectLayer> =
         if (effect == LockEffect.Lightning || effect == LockEffect.Glitch) EFFECT_LAYERS.take(1)
         else EFFECT_LAYERS.take(level.coerceIn(1, EFFECT_MAX_LEVEL))
 
-    /** Randstreifen in px für eine Karte von [w] × [h]: folgt der kürzeren Seite, sieht gedreht gleich aus. */
+    /**
+     * Randstreifen in px für eine Karte von [w] × [h]: folgt der kürzeren Seite, sieht gedreht gleich aus.
+     *
+     * @param level Stufe (1 bis 3)
+     * @param w Breite in px
+     * @param h Höhe in px
+     * @return Breite in px
+     */
     fun effectBand(level: Int, w: Float, h: Float) = min(w, h) * min(effectStrength(level).depth, EFFECT_MAX_DEPTH)
 
+    /**
+     * Höhe von Wellen und Flammen.
+     *
+     * @param level Stufe (1 bis 3)
+     * @param w Breite in px
+     * @param h Höhe in px
+     * @return Höhe in px
+     */
     fun flameHeight(level: Int, w: Float, h: Float) = min(effectBand(level, w, h) * FLAME_HEIGHT_FACTOR, min(w, h) * EFFECT_MAX_REACH)
 
-    /** Sichtbare Rahmentiefe eines Effekts (Wellen und Flammen höher als der Randstreifen). */
+    /**
+     * Sichtbare Rahmentiefe eines Effekts (Wellen und Flammen höher als der Randstreifen).
+     *
+     * @param effect Sperrbildschirm-Effekt
+     * @param level Stufe (1 bis 3)
+     * @param w Breite in px
+     * @param h Höhe in px
+     * @return Tiefe in px
+     */
     fun effectDepth(effect: LockEffect, level: Int, w: Float, h: Float) =
         if (effect == LockEffect.Waves || effect == LockEffect.Flames) flameHeight(level, w, h) else effectBand(level, w, h)
 
@@ -92,10 +146,24 @@ object EffectLook {
      * Abstand der Sanduhr vom Rand ihrer Fläche (alles in dp). Ohne Effekt [base] (alte Lage). Mit Effekt liegt sie ganz
      * innerhalb des Effektrahmens: Rahmentiefe (gemessen vom Bildschirmrand, Bildschirm [w] × [h]) plus [BAR_EFFECT_GAP],
      * abzüglich [inset] (Abstand der Fläche zum Bildschirmrand, sichere Fläche); nie näher am Rand als [base].
+     *
+     * @param effect Sperrbildschirm-Effekt
+     * @param level Stufe (1 bis 3)
+     * @param w Breite in px
+     * @param h Höhe in px
+     * @param inset Abstand vom Rand
+     * @param base Grundwert
+     * @return Abstand in dp
      */
     fun barInset(effect: LockEffect?, level: Int, w: Float, h: Float, inset: Float, base: Float): Float =
         if (effect == null) base else max(base, effectDepth(effect, level, w, h) + BAR_EFFECT_GAP - inset)
 
-    /** Anzahl der Elemente auf [level] bei [base] Elementen auf Stufe 1. */
+    /**
+     * Anzahl der Elemente auf [level] bei [base] Elementen auf Stufe 1.
+     *
+     * @param base Anzahl auf Stufe 1
+     * @param level Stufe (1 bis 3)
+     * @return Anzahl auf dieser Stufe
+     */
     fun effectCount(base: Int, level: Int) = (base * effectStrength(level).count).roundToInt()
 }

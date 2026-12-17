@@ -38,7 +38,13 @@ import de.oscar.tagesplan.kueche.logik.SnackBudget.snackKcal
 
 internal val Meal.todoLabel get() = if (this == Meal.Breakfast) "Früh" else if (this == Meal.Lunch) "Mittag" else "Abend"
 
-/** Heute gegessene Kalorien gegen das Tagesziel; neuer Tag = null. */
+/**
+ * Heute gegessene Kalorien gegen das Tagesziel; neuer Tag = null.
+ *
+ * @param today heutiges Datum
+ * @param snackKcal Kalorien der Snacks
+ * @param goal Tagesziel
+ */
 @Composable
 internal fun KcalBar(today: List<MealRecord>, snackKcal: Int, goal: Int) {
     val eaten = today.sumOf { it.kcal ?: 0 } + snackKcal
@@ -56,7 +62,15 @@ internal fun KcalBar(today: List<MealRecord>, snackKcal: Int, goal: Int) {
     if (unknown > 0) Text("$unknown Mahlzeiten ohne Kalorienangabe", style = Type.RowHint, color = Ink.Tertiary)
 }
 
-/** Runder Knopf (Linie in [color]); [text] null = Kamera-Symbol. */
+/**
+ * Runder Knopf (Linie in [color]); [text] null = Kamera-Symbol.
+ *
+ * @param text Text, null = keiner
+ * @param description Beschreibung für Bedienungshilfen
+ * @param color Farbe
+ * @param modifier Compose-Modifier
+ * @param onClick wird beim Antippen aufgerufen
+ */
 @Composable
 internal fun RoundButton(text: String?, description: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier, onClick: () -> Unit) {
     Box(
@@ -75,6 +89,13 @@ internal fun RoundButton(text: String?, description: String, color: androidx.com
     }
 }
 
+/**
+ * Überschrift eines Abschnitts mit Wert rechts.
+ *
+ * @param title Titel
+ * @param right Wert rechts
+ * @param modifier Compose-Modifier
+ */
 @Composable
 internal fun Header(title: String, right: String, modifier: Modifier = Modifier) {
     Column(modifier) {
@@ -89,7 +110,18 @@ internal fun Header(title: String, right: String, modifier: Modifier = Modifier)
     }
 }
 
-/** Zeile mit eckigem Kästchen ([checked] null = keins), Titel und Hinweis. */
+/**
+ * Zeile mit eckigem Kästchen ([checked] null = keins), Titel und Hinweis.
+ *
+ * @param title Titel
+ * @param hint kurzer Hinweistext
+ * @param checked Häkchen, null = kein Kästchen
+ * @param hintColor Farbe des Hinweises
+ * @param action Text der Aktion, null = keine
+ * @param below zusätzlicher Inhalt unter der Zeile
+ * @param mark Marke am Rand
+ * @param onCheck wird beim Häkchen aufgerufen
+ */
 @Composable
 internal fun CheckRow(
     title: String,
@@ -124,7 +156,12 @@ internal fun CheckRow(
     }
 }
 
-/** Füllstand einer Standardsache gegenüber der Mindestmenge. */
+/**
+ * Füllstand einer Standardsache gegenüber der Mindestmenge.
+ *
+ * @param share Anteil
+ * @param low true = unter der Mindestmenge
+ */
 @Composable
 internal fun StockBar(share: Float, low: Boolean) {
     Box(Modifier.fillMaxWidth().padding(bottom = 10.dp).height(3.dp).background(Ink.Track)) {

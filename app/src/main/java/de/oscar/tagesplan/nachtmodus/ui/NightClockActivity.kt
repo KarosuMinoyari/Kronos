@@ -47,9 +47,20 @@ class NightClockActivity : Activity() {
     private var downY = 0f
 
     private val tick = object : BroadcastReceiver() {
+        /**
+         * Aktualisiert die Uhr jede Minute.
+         *
+         * @param context Android-Context
+         * @param intent auslösender Intent
+         */
         override fun onReceive(context: Context, intent: Intent) = update()
     }
 
+    /**
+     * Richtet die dunkle Vollbild-Uhr ein.
+     *
+     * @param savedInstanceState gesicherter Zustand der Activity
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         open = true
@@ -88,6 +99,7 @@ class NightClockActivity : Activity() {
         ContextCompat.registerReceiver(this, tick, IntentFilter(Intent.ACTION_TIME_TICK), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
+    /** Zeichnet die Uhrzeit oder beendet sich am Ende der Nacht. */
     private fun update() {
         val now = LocalTime.now()
         if (!inNight(now, NightStore(this).clockFrom, nightEnd(this))) return finish()
@@ -98,6 +110,7 @@ class NightClockActivity : Activity() {
         time.translationY = y * step
     }
 
+    /** Pausiert die Erfassung der Bildschirmzeit. */
     override fun onResume() {
         super.onResume()
         // Die Uhr ist kein Handy-Gebrauch: für die Schlaf-Wertung gilt der Bildschirm als aus.
@@ -106,30 +119,40 @@ class NightClockActivity : Activity() {
         update()
     }
 
+    /** Setzt die Erfassung fort. */
     override fun onPause() {
         visible = false
         if (getSystemService(PowerManager::class.java).isInteractive) ScreenLog.on(this)
         super.onPause()
     }
 
+    /** Beendet die Uhr, wenn sie bei eingeschaltetem Bildschirm verlassen wird. */
     override fun onStop() {
         // Bei eingeschaltetem Bildschirm verlassen (Home, andere App): Uhr ist weg. Power-Taste: bleibt.
         if (getSystemService(PowerManager::class.java).isInteractive && !isChangingConfigurations) finish()
         super.onStop()
     }
 
+    /** Meldet den Takt ab. */
     override fun onDestroy() {
         unregisterReceiver(tick)
         open = false
         super.onDestroy()
     }
 
+    /**
+     * Wischen schließt die Uhr.
+     *
+     * @param event Ereignis vom System
+     * @return true, Ereignis verbraucht
+     */
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.action == MotionEvent.ACTION_DOWN) { downX = event.x; downY = event.y }
         if (event.action == MotionEvent.ACTION_UP && hypot(event.x - downX, event.y - downY) > ViewConfiguration.get(this).scaledTouchSlop * 4) finish()
         return true
     }
 
+    /** Zustand für andere Teile der App. */
     companion object {
         /** Offen (auch bei ausgeschaltetem Bildschirm): dann legt sich die Sperrbildschirm-Karte nicht darüber. */
         var open = false

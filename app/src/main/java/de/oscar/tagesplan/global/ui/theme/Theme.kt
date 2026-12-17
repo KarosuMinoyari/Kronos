@@ -67,7 +67,11 @@ object Type {
     val Unit = TextStyle(fontFamily = Grotesk, fontWeight = FontWeight.Normal, fontSize = 15.sp)
 }
 
-/** Die App ist bewusst immer dunkel. */
+/**
+ * Die App ist bewusst immer dunkel.
+ *
+ * @param content Inhalt
+ */
 @Composable
 fun TagesplanTheme(content: @Composable () -> Unit) {
     MaterialTheme(
@@ -83,6 +87,12 @@ fun TagesplanTheme(content: @Composable () -> Unit) {
 }
 
 // Space Grotesk (variable): Text und Beschriftungen.
+/**
+ * Space Grotesk in einer Stärke.
+ *
+ * @param weight Schriftstärke
+ * @return Schriftschnitt
+ */
 @OptIn(ExperimentalTextApi::class)
 private fun grotesk(weight: Int) = Font(
     R.font.space_grotesk,
@@ -91,6 +101,12 @@ private fun grotesk(weight: Int) = Font(
 )
 
 // JetBrains Mono (variable): alle Uhrzeiten und Zahlen, feste Ziffernbreiten.
+/**
+ * JetBrains Mono in einer Stärke.
+ *
+ * @param weight Schriftstärke
+ * @return Schriftschnitt
+ */
 @OptIn(ExperimentalTextApi::class)
 private fun mono(weight: Int) = Font(
     R.font.jetbrains_mono,

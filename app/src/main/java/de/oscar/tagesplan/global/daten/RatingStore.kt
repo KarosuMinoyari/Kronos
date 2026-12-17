@@ -19,21 +19,40 @@ import java.time.LocalDate
 /** So lange bleiben Morgen-Werte und Tagespunkte gespeichert (reicht für den 30-Tage-Graphen). */
 const val RATING_HISTORY_DAYS = 40L
 
-/** Ein bewerteter Tag mit Aufschlüsselung. */
+/**
+ * Ein bewerteter Tag mit Aufschlüsselung.
+ *
+ * @property day betroffener Tag
+ * @property rating Tagesbewertung
+ */
 data class RatedDay(val day: LocalDate, val rating: DayRating)
 
 /**
  * Tages-Rating und Streak (SharedPreferences „rating“). Morgen-Werte des Weckers werden je Tag vermerkt;
  * bewertet wird jeder Tag nach seinem Ende, spätestens beim nächsten Öffnen von App oder Karte ([catchUp]).
+ *
+ * @property context Android-Context
  */
 class RatingStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("rating", Context.MODE_PRIVATE)
 
-    /** Vom Wecker beim ersten „Aufstehen“: Verspätung und Bildschirmzeit der letzten Schlafzeit, gehören zu [day]. */
+    /**
+     * Vom Wecker beim ersten „Aufstehen“: Verspätung und Bildschirmzeit der letzten Schlafzeit, gehören zu [day].
+     *
+     * @param day betroffener Tag
+     * @param minutesLate Minuten nach der Weckzeit
+     * @param screenMinutes Minuten mit eingeschaltetem Bildschirm
+     */
     fun recordMorning(day: LocalDate, minutesLate: Long, screenMinutes: Long) {
         prefs.edit().putString("m:$day", "$minutesLate,$screenMinutes").apply()
     }
 
+    /**
+     * Liest die Morgen-Daten eines Tages.
+     *
+     * @param day betroffener Tag
+     * @return Verspätung und Bildschirm-Minuten oder null
+     */
     private fun morning(day: LocalDate): Pair<Long, Long>? =
         prefs.getString("m:$day", null)?.split(',')?.let { p -> p.getOrNull(0)?.toLongOrNull()?.let { it to (p.getOrNull(1)?.toLongOrNull() ?: 0L) } }
 
@@ -57,6 +76,8 @@ class RatingStore(private val context: Context) {
     /**
      * Verlauf der Tagespunkte (seit 1.31.0 je bewertetem Tag gespeichert, [RATING_HISTORY_DAYS] Tage). Der vorher schon
      * gespeicherte letzte Tag zählt mit, ältere Tage vor 1.31.0 kennt die App nicht.
+     *
+     * @return Punkte je Datum
      */
     fun history(): Map<LocalDate, Int> {
         val days = prefs.all.mapNotNull { (k, v) ->
@@ -67,7 +88,16 @@ class RatingStore(private val context: Context) {
         return last?.let { mapOf(it.day to it.rating.total) + days } ?: days
     }
 
-    /** Rating von [day] nach dem jetzigen Stand (auch vorläufig für den laufenden Tag). */
+    /**
+     * Rating von [day] nach dem jetzigen Stand (auch vorläufig für den laufenden Tag).
+     *
+     * @param day betroffener Tag
+     * @param history erledigte Quest-IDs je Tag
+     * @param plans Speicher für den Tagesplan
+     * @param base normaler Tagesplan
+     * @param week Wochenplan
+     * @return Bewertung des Tages
+     */
     fun rate(
         day: LocalDate,
         history: Map<LocalDate, Set<String>> = QuestStore(context).history(),
@@ -95,7 +125,11 @@ class RatingStore(private val context: Context) {
         get() = prefs.getBoolean("nightOn", true)
         set(v) = prefs.edit().putBoolean("nightOn", v).apply()
 
-    /** Alle noch offenen Tage bis gestern bewerten (rückwirkend, auch wenn die App erst am nächsten Morgen geöffnet wird). */
+    /**
+     * Alle noch offenen Tage bis gestern bewerten (rückwirkend, auch wenn die App erst am nächsten Morgen geöffnet wird).
+     *
+     * @param today heutiges Datum
+     */
     fun catchUp(today: LocalDate = LocalDate.now()) {
         var streak = streak
         val days = daysToRate(streak.lastRated, today)

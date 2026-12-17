@@ -56,7 +56,15 @@ import de.oscar.tagesplan.kueche.logik.NutritionRules.nutrientsOf
 import de.oscar.tagesplan.kueche.logik.Pantry.adjustAmount
 import java.time.LocalDate
 
-/** Ein Eintrag zum Ändern (oder, mit [row] null, zum Nachtragen). Das Speichern rechnet Vorrat, Preis und Kalorien neu. */
+/**
+ * Ein Eintrag zum Ändern (oder, mit [row] null, zum Nachtragen). Das Speichern rechnet Vorrat, Preis und Kalorien neu.
+ *
+ * @param row Zeile
+ * @param store zugehöriger Speicher
+ * @param onDone wird nach Abschluss aufgerufen
+ * @param onCancel wird beim Abbrechen aufgerufen
+ * @param preset vorgewählter Tag und Mahlzeit
+ */
 @Composable
 internal fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Unit, onCancel: () -> Unit, preset: Pair<LocalDate, Meal>? = null) {
     val context = LocalContext.current
@@ -87,9 +95,19 @@ internal fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Uni
     var error by remember(row) { mutableStateOf<String?>(null) }
     var armed by remember(row) { mutableStateOf(false) }
 
+    /**
+     * Liest die Zutatenzeilen; unlesbare fallen weg.
+     *
+     * @param list Zeilen aus Name und Mengentext
+     * @return Zutaten
+     */
     fun parsed(list: List<Pair<String, String>>) = list.mapNotNull { (n, t) -> ingredientFrom(n, t) }
 
-    /** Selbst gekocht: Kalorien und Preis folgen den Mengen (danach von Hand änderbar). */
+    /**
+     * Selbst gekocht: Kalorien und Preis folgen den Mengen (danach von Hand änderbar).
+     *
+     * @param list Zeilen aus Name und Mengentext
+     */
     fun recalc(list: List<Pair<String, String>>) {
         lines = list
         val items = parsed(list)
@@ -108,6 +126,12 @@ internal fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Uni
         }
         if (kind != EntryKind.Snack && away) {
             NutritionSearch(name, onName = { name = it }) { f, grams ->
+                /**
+                 * Zahl als Feldtext, fehlend = leer.
+                 *
+                 * @param v Wert
+                 * @return Text
+                 */
                 fun text(v: Double?) = v?.let(::formatAmount).orEmpty()
                 kcalText = f.kcal?.let { Math.round(it).toString() }.orEmpty()
                 protein = text(f.nutrients[Nutrient.Protein]); fat = text(f.fat); carbs = text(f.carbs); fiber = text(f.nutrients[Nutrient.Fiber])
@@ -130,6 +154,11 @@ internal fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Uni
                 val item = ingredientFrom(name, text)
                 Row {
                     item?.amount?.let { amount ->
+                        /**
+                         * Ändert die Menge einer Zutat um Schritte.
+                         *
+                         * @param steps Anzahl Schritte, negativ = weniger
+                         */
                         fun set(steps: Int) = recalc(lines.toMutableList().also { it[i] = name to amountText(item.copy(amount = adjustAmount(amount, item.unit, steps))) })
                         TextAction("−", Ink.Secondary) { set(-1) }
                         Spacer(Modifier.width(24.dp))
@@ -187,6 +216,12 @@ internal fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Uni
                     } else {
                         val items = parsed(lines)
                         val cost = mealCost(items, store.prices)
+                        /**
+                         * Liest eine Zahl mit Komma oder Punkt.
+                         *
+                         * @param t Feldtext
+                         * @return Zahl oder null
+                         */
                         fun number(t: String) = t.replace(',', '.').toDoubleOrNull()
                         val typed = listOfNotNull(number(protein)?.let { Nutrient.Protein to it }, number(fiber)?.let { Nutrient.Fiber to it }).toMap()
                         // Auswärts auch nur Kalorien festhalten, damit die Online-Schätzung getippte Werte nicht überschreibt.
@@ -235,10 +270,28 @@ internal fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Uni
     }
 }
 
+/**
+ * Art eines Verlaufseintrags.
+ *
+ * @property label Beschriftung
+ * @property meal Mahlzeit
+ */
 private enum class EntryKind(val label: String, val meal: Meal?) {
     Breakfast("Frühstück", Meal.Breakfast), Lunch("Mittagessen", Meal.Lunch), Dinner("Abendessen", Meal.Dinner), Snack("Snack", null),
 }
 
+/**
+ * Lässt nur Ziffern und Trennzeichen zu.
+ *
+ * @param s Text
+ * @return bereinigter Text
+ */
 private fun decimalText(s: String) = s.filter { it.isDigit() || it == ',' || it == '.' }.take(7)
 
+/**
+ * Menge mit Einheit als Feldtext.
+ *
+ * @param i Zutat
+ * @return Text
+ */
 private fun amountText(i: Ingredient) = listOfNotNull(i.amount?.let(::formatAmount), i.unit.ifEmpty { null }).joinToString(" ")

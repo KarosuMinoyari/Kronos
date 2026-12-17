@@ -95,6 +95,28 @@ import kotlinx.coroutines.launch
 
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
 
+/**
+ * Die Karte über dem Sperrbildschirm mit Uhrzeit, Block, Restzeit und Rahmen.
+ *
+ * @param now aktueller Zeitpunkt
+ * @param plan Blöcke des Tagesplans
+ * @param frameId Shop-ID des Kartenrahmens
+ * @param paint Rahmenfarbe
+ * @param motion true, wenn Bewegung erlaubt ist
+ * @param fps Bilder pro Sekunde
+ * @param backgroundId Shop-ID des Hintergrunds, null = keiner
+ * @param backgroundLevel Stufe des Hintergrunds
+ * @param frameLevel Stufe des Kartenrahmens
+ * @param effect Sperrbildschirm-Effekt
+ * @param effectLevel Stufe des Effekts
+ * @param onDismiss wird beim Wegwischen aufgerufen
+ * @param evening Abend-Wahl des Tages
+ * @param eveningChoice gewählte Abend-Variante
+ * @param onEvening wird mit der gewählten Variante aufgerufen
+ * @param meals Zustand der Essens-Eingabe, null = keine Teller
+ * @param night Nacht-Rating, null = keines
+ * @param footer Fußzeile der Karte
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LockCard(
@@ -145,6 +167,13 @@ internal fun LockCard(
         val safe = WindowInsets.safeDrawing.asPaddingValues()
         val screenW = maxWidth.value
         val screenH = maxHeight.value
+        /**
+         * Abstand der Sanduhr vom Rand, passend zum Effektrahmen.
+         *
+         * @param base Grundwert
+         * @param edge Kante (0 oben, 1 rechts, 2 unten, 3 links)
+         * @return Abstand in dp
+         */
         fun inset(base: Float, edge: Dp) = barInset(effect, effectLevel, screenW, screenH, edge.value, base).dp
         val barStart by animateDpAsState(inset(maxOf(10f, frameDepthDp(frameLevel) + FRAME_BAR_GAP_DP), safe.calculateLeftPadding(LayoutDirection.Ltr)), tween(600), label = "barStart")
         val barTop by animateDpAsState(inset(24f, safe.calculateTopPadding()), tween(600), label = "barTop")

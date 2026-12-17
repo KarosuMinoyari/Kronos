@@ -57,7 +57,15 @@ import de.oscar.tagesplan.global.ui.theme.Ink
 import de.oscar.tagesplan.global.ui.theme.Type
 import java.time.LocalDate
 
-/** Shop: Punkte gegen Artikel tauschen, nach Kategorie gruppiert. Kauf mit zweitem Tipp bestätigt. */
+/**
+ * Shop: Punkte gegen Artikel tauschen, nach Kategorie gruppiert. Kauf mit zweitem Tipp bestätigt.
+ *
+ * @param points Punkte
+ * @param shop Käufe und Auswahl aus dem Shop
+ * @param streak aktueller Streak in Tagen
+ * @param onPreview wird für die Vollbild-Vorschau aufgerufen
+ * @param onBuy wird beim Kauf aufgerufen
+ */
 @Composable
 fun ShopScreen(points: Int, shop: ShopState, streak: Int, onPreview: (ShopItem) -> Unit, onBuy: (ShopItem) -> Unit) {
     val bgLevel = backgroundLevel(streak)
@@ -112,7 +120,20 @@ fun ShopScreen(points: Int, shop: ShopState, streak: Int, onPreview: (ShopItem) 
     }
 }
 
-/** Kleine Hochformat-Karte mit Rahmen und Farbe; in Listen statisch (Vorschau soll keinen Akku kosten). */
+/**
+ * Kleine Hochformat-Karte mit Rahmen und Farbe; in Listen statisch (Vorschau soll keinen Akku kosten).
+ *
+ * @param frameId Shop-ID des Kartenrahmens
+ * @param paint Rahmenfarbe
+ * @param motion true, wenn Bewegung erlaubt ist
+ * @param fps Bilder pro Sekunde
+ * @param width Breite
+ * @param height Höhe
+ * @param backgroundId Shop-ID des Hintergrunds, null = keiner
+ * @param backgroundLevel Stufe des Hintergrunds
+ * @param effect Sperrbildschirm-Effekt
+ * @param frameLevel Stufe des Kartenrahmens
+ */
 @Composable
 internal fun FramePreview(
     frameId: String,
@@ -138,6 +159,23 @@ internal fun FramePreview(
     )
 }
 
+/**
+ * Zeile eines Shop-Artikels mit Vorschau und Kauf.
+ *
+ * @param item Artikel aus dem Shop
+ * @param kicker kleine Zeile über dem Namen
+ * @param previewFrame Rahmen der Vorschau
+ * @param previewPaint Farbe der Vorschau
+ * @param previewBackground Hintergrund der Vorschau
+ * @param owned IDs der gekauften Artikel
+ * @param points Punkte
+ * @param status Statustext rechts
+ * @param previewEffect Effekt der Vorschau, null = keiner
+ * @param backgroundLevel Stufe des Hintergrunds
+ * @param frameLevel Stufe des Kartenrahmens
+ * @param onPreview wird für die Vollbild-Vorschau aufgerufen
+ * @param onBuy wird beim Kauf aufgerufen
+ */
 @Composable
 private fun ShopRow(
     item: ShopItem,

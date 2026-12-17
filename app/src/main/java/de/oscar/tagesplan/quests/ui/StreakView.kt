@@ -46,6 +46,9 @@ private val WEEKDAYS = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 /**
  * Streak-Ansicht (seit 1.31.0): Wochen Mo–So, je Tag eine Flamme, die ab Note B ([GRADE_B_MIN] Punkte) leuchtet;
  * darunter die Tagespunkte der letzten [RATING_GRAPH_DAYS] Tage mit einer Linie bei [STREAK_THRESHOLD]. Statisch (kein Takt).
+ *
+ * @param ratings Tagespunkte je Datum
+ * @param today heutiges Datum
  */
 @Composable
 internal fun StreakOverview(ratings: Map<LocalDate, Int>, today: LocalDate) {
@@ -78,6 +81,12 @@ internal fun StreakOverview(ratings: Map<LocalDate, Int>, today: LocalDate) {
     }
 }
 
+/**
+ * Zeichnet die Flamme eines Kalendertags.
+ *
+ * @param d Tag im Kalender
+ * @param flame Umriss der Flamme
+ */
 @Composable
 internal fun FlameMark(d: StreakDay, flame: Path) {
     val text = when {
@@ -99,12 +108,22 @@ internal fun FlameMark(d: StreakDay, flame: Path) {
     }
 }
 
-/** Linie der Tagespunkte (0–100), Lücken bei unbewerteten Tagen, gestrichelte Linie bei der Streak-Schwelle. */
+/**
+ * Linie der Tagespunkte (0–100), Lücken bei unbewerteten Tagen, gestrichelte Linie bei der Streak-Schwelle.
+ *
+ * @param series Punkte je Tag, null = unbewertet
+ */
 @Composable
 private fun RatingGraph(series: List<Int?>) {
     Canvas(Modifier.fillMaxWidth().height(120.dp)) {
         val n = series.size
         val dx = size.width / (n - 1).coerceAtLeast(1)
+        /**
+         * Höhe eines Punktwerts im Graph.
+         *
+         * @param v Wert
+         * @return y in px
+         */
         fun y(v: Int) = size.height * (1f - v / 100f)
         drawLine(Ink.Hairline, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
         val ty = y(STREAK_THRESHOLD)

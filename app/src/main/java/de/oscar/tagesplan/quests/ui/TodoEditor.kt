@@ -33,7 +33,15 @@ import de.oscar.tagesplan.global.ui.theme.BlockColors
 import de.oscar.tagesplan.global.ui.theme.Ink
 import de.oscar.tagesplan.global.ui.theme.Type
 
-/** Editor für einen Eintrag: Name, Uhrzeit (optional), Punkte 0–10, Löschen (nicht bei Frühstück, das braucht der Wecker). */
+/**
+ * Editor für einen Eintrag: Name, Uhrzeit (optional), Punkte 0–10, Löschen (nicht bei Frühstück, das braucht der Wecker).
+ *
+ * @param initial Ausgangswert beim Öffnen
+ * @param canDelete true = Löschen anbieten
+ * @param onSave wird mit dem Ergebnis beim Speichern aufgerufen
+ * @param onDelete wird beim Löschen aufgerufen
+ * @param onCancel wird beim Abbrechen aufgerufen
+ */
 @Composable
 internal fun TodoEditor(initial: TodoItem, canDelete: Boolean, onSave: (TodoItem) -> Unit, onDelete: () -> Unit, onCancel: () -> Unit) {
     var name by remember { mutableStateOf(initial.name) }

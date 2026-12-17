@@ -1,3 +1,4 @@
+/* Unit-Tests zu WeekTemplateFile. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.logik.WeekPlanParser.parseWeekPlan

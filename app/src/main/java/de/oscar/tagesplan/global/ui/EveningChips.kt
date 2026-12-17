@@ -13,7 +13,13 @@ import de.oscar.tagesplan.global.logik.PlanClock.formatClock
 import de.oscar.tagesplan.global.logik.PlanEditing.timeOf
 import de.oscar.tagesplan.global.logik.WeekRules.variantLabel
 
-/** Abend-Wahl vor „ab“: Varianten aus dem Wochenplan; markiert ist die Wahl des Tages, sonst „standard“. */
+/**
+ * Abend-Wahl vor „ab“: Varianten aus dem Wochenplan; markiert ist die Wahl des Tages, sonst „standard“.
+ *
+ * @param evening Abend-Wahl des Tages
+ * @param choice gewählte Variante
+ * @param onPick wird mit der Auswahl aufgerufen
+ */
 @Composable
 internal fun EveningChips(evening: Evening, choice: String?, onPick: (String) -> Unit) {
     Spacer(Modifier.height(20.dp))

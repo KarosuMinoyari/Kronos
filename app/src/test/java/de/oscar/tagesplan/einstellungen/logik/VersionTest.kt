@@ -1,3 +1,4 @@
+/* Unit-Tests zu Version. */
 package de.oscar.tagesplan.einstellungen.logik
 
 import de.oscar.tagesplan.einstellungen.logik.Versions.apkAssetName
@@ -9,6 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu Version; die Testnamen beschreiben den jeweiligen Fall. */
 class VersionTest {
     @Test
     fun lesen_mitPrefixUndBuildAnhang() {

@@ -20,6 +20,15 @@ private val GlitchCyan = Color(0xFF22D3EE)
  * Glitch: ruhige Bildzeilen am Rand plus wiederkehrende Störungen (je Stufe öfter und länger) mit Farbversatz rot/cyan,
  * verschobenen Zeilen und Randversatz; seit 1.27.0 zusätzlich viele kleine Störstreifen und kurze Mini-Störungen
  * zwischen den großen. Nur im oberen und unteren Teil und an den Seiten, die Mitte bleibt ruhig.
+ *
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @param u Größe eines dp in px
+ * @param band Breite des Randstreifens in px
+ * @param s Stärke der Stufe
+ * @param level Stufe (1 bis 3)
+ * @param animate true = bewegt zeichnen
+ * @return Zeichenfunktion je Bildzeit
  */
 internal fun glitch(w: Float, h: Float, u: Float, band: Float, s: EffectStrength, level: Int, animate: Boolean): DrawScope.(Float) -> Unit {
     val period = 2.6f - 0.4f * (level - 1)
@@ -29,6 +38,13 @@ internal fun glitch(w: Float, h: Float, u: Float, band: Float, s: EffectStrength
     val lineGap = 3 * u
     val scan = Color.White.copy(alpha = 0.06f * s.alpha)
     val zone = h * 0.24f
+    /**
+     * Viele kleine Störstreifen.
+     *
+     * @param r Zufallsgenerator
+     * @param count Anzahl
+     * @param a Deckkraft
+     */
     fun DrawScope.tinyStripes(r: Random, count: Int, a: Float) = repeat(count) {
         val side = r.nextInt(3) // oben, unten, Seite
         val sw = (8 + r.nextFloat() * 60) * u

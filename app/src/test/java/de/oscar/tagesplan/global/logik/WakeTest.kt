@@ -1,3 +1,4 @@
+/* Unit-Tests zu Wake. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.daten.DefaultPlan
@@ -14,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+/** Unit-Tests zu Wake; die Testnamen beschreiben den jeweiligen Fall. */
 class WakeTest {
     private val day = LocalDate.of(2026, 12, 14)
     private fun at(h: Int, m: Int, s: Int = 0, d: LocalDate = day) = d.atTime(h, m, s)

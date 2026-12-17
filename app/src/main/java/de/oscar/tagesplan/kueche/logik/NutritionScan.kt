@@ -13,6 +13,11 @@ import java.util.Locale
 /**
  * Eigene Nährwerte einer Zutat (je 100 g) oder einer auswärts gegessenen Mahlzeit (insgesamt). Was fehlt (null bzw. nicht
  * in [nutrients]), schätzt die App aus der eingebauten Tabelle bzw. aus den Kalorien.
+ *
+ * @property kcal Kalorien
+ * @property fat Fett
+ * @property carbs Kohlenhydrate
+ * @property nutrients Nährstoffe je Art
  */
 data class Facts(
     val kcal: Double? = null,
@@ -22,7 +27,12 @@ data class Facts(
 ) {
     val isEmpty get() = kcal == null && fat == null && carbs == null && nutrients.isEmpty()
 
-    /** Angaben je Portion von [grams] auf je 100 g umrechnen. */
+    /**
+     * Angaben je Portion von [grams] auf je 100 g umrechnen.
+     *
+     * @param grams Menge in Gramm
+     * @return Werte je 100 g
+     */
     fun per100(grams: Double): Facts = if (grams <= 0) this else (100 / grams).let { f ->
         Facts(kcal?.times(f), fat?.times(f), carbs?.times(f), nutrients.mapValues { it.value * f })
     }
@@ -49,13 +59,25 @@ object NutritionLabel {
 
     private val KjValue = Regex("(\\d+(?:[.,]\\d+)?)\\s*kj")
 
-    /** Liest Brennwert, Fett, Kohlenhydrate und die bekannten Nährstoffe aus dem erkannten Text (erste Spalte, meist je 100 g). */
+    /**
+     * Liest Brennwert, Fett, Kohlenhydrate und die bekannten Nährstoffe aus dem erkannten Text (erste Spalte, meist je 100 g).
+     *
+     * @param text Text
+     * @return gelesene Werte
+     */
     fun parseNutritionText(text: String): ScanResult {
         val lines = text.replace('μ', 'µ').lowercase(Locale.GERMAN).lines().map(String::trim).filter(String::isNotEmpty)
         val kcal = lines.firstNotNullOfOrNull { KcalValue.find(it)?.let { m -> number(m.groupValues[1]) } }
             ?: lines.firstNotNullOfOrNull { KjValue.find(it)?.let { m -> number(m.groupValues[1]) / KJ_PER_KCAL } }
 
-        /** Erster Wert mit Masseneinheit hinter dem Namen, umgerechnet in [unit]; „davon …“-Zeilen zählen nicht. */
+        /**
+         * Erster Wert mit Masseneinheit hinter dem Namen, umgerechnet in [unit]; „davon …“-Zeilen zählen nicht.
+         *
+         * @param label Beschriftung
+         * @param unit Einheit
+         * @param skip Muster für zu überspringende Zeilen
+         * @return Wert oder null
+         */
         fun find(label: Regex, unit: String, skip: Regex? = null): Double? = lines.firstNotNullOfOrNull { line ->
             if (line.startsWith("davon") || skip?.containsMatchIn(line) == true) return@firstNotNullOfOrNull null
             val at = label.find(line) ?: return@firstNotNullOfOrNull null
@@ -73,17 +95,35 @@ object NutritionLabel {
         )
     }
 
-    /** Namen der Werte, die für [name] aus der Tabelle geschätzt werden, weil keine eigenen Angaben da sind. */
+    /**
+     * Namen der Werte, die für [name] aus der Tabelle geschätzt werden, weil keine eigenen Angaben da sind.
+     *
+     * @param name Name
+     * @param table Nährwerttabelle
+     * @param facts eigene Nährwerte, null = keine
+     * @return Namen der geschätzten Werte
+     */
     fun estimatedNames(name: String, table: List<Food>, facts: Facts?): List<String> {
         findFood(table, name) ?: return emptyList()
         return listOfNotNull(if (facts?.kcal == null) "Kalorien" else null) +
             Nutrient.entries.filter { facts?.nutrients?.containsKey(it) != true }.map { it.title }
     }
 
-    /** „kcal|fett|kohlenhydrate|Nutrient=Wert,…“, leere Felder bleiben leer. */
+    /**
+     * „kcal|fett|kohlenhydrate|Nutrient=Wert,…“, leere Felder bleiben leer.
+     *
+     * @param f Nährwerte
+     * @return Speichertext
+     */
     fun encodeFact(f: Facts): String =
         listOf(f.kcal, f.fat, f.carbs).joinToString("|") { it?.toString().orEmpty() } + "|" + f.nutrients.entries.joinToString(",") { "${it.key.name}=${it.value}" }
 
+    /**
+     * Liest einen Nährwert-Eintrag.
+     *
+     * @param s Text
+     * @return Werte oder null
+     */
     fun decodeFact(s: String): Facts? = runCatching {
         val p = s.split('|')
         Facts(
@@ -96,17 +136,47 @@ object NutritionLabel {
         )
     }.getOrNull()
 
+    /**
+     * Vergleichsschlüssel einer Zutat.
+     *
+     * @param name Name
+     * @return Name klein
+     */
     fun factsKey(name: String) = name.trim().lowercase(Locale.GERMAN)
 
+    /**
+     * Alle eigenen Werte als Speichertext.
+     *
+     * @param all eigene Werte je Zutat
+     * @return Text
+     */
     fun encodeFacts(all: Map<String, Facts>) = all.entries.joinToString("\n") { "${clean(it.key)}\t${encodeFact(it.value)}" }
 
+    /**
+     * Liest alle eigenen Werte.
+     *
+     * @param text Text
+     * @return Werte je Zutat
+     */
     fun decodeFacts(text: String): Map<String, Facts> = text.lines().filter { it.isNotBlank() }.mapNotNull { line ->
         val (k, v) = line.split('\t').takeIf { it.size == 2 } ?: return@mapNotNull null
         decodeFact(v)?.let { k to it }
     }.toMap()
 
+    /**
+     * Zahl mit Komma oder Punkt lesen.
+     *
+     * @param s Text
+     * @return Zahl
+     */
     private fun number(s: String) = s.replace(',', '.').toDouble()
 
+    /**
+     * Umrechnung einer Einheit in Gramm.
+     *
+     * @param unit Einheit
+     * @return Faktor oder null
+     */
     private fun massFactor(unit: String): Double? = when (unit) {
         "g" -> 1.0
         "mg" -> 1e-3
@@ -114,7 +184,12 @@ object NutritionLabel {
         else -> null
     }
 
-    /** Suchmuster je Nährstoff; für neue Nährstoffe gilt ersatzweise ihr Name. */
+    /**
+     * Suchmuster je Nährstoff; für neue Nährstoffe gilt ersatzweise ihr Name.
+     *
+     * @param n Anzahl bzw. Wert
+     * @return Muster
+     */
     private fun labelOf(n: Nutrient): Regex = Regex(
         when (n) {
             Nutrient.Protein -> "eiwei(ß|ss)|protein"
@@ -130,5 +205,11 @@ object NutritionLabel {
         },
     )
 
+    /**
+     * Entfernt Trennzeichen aus einem Namen.
+     *
+     * @param s Text
+     * @return bereinigter Text
+     */
     private fun clean(s: String) = s.replace(Regex("[\t\n|=,]"), " ").trim()
 }

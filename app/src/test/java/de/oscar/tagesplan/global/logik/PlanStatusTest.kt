@@ -1,3 +1,4 @@
+/* Unit-Tests zu PlanStatus. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.daten.DefaultPlan
@@ -13,6 +14,7 @@ import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/** Unit-Tests zu PlanStatus; die Testnamen beschreiben den jeweiligen Fall. */
 class PlanStatusTest {
 
     private fun at(hour: Int, minute: Int, second: Int = 0): PlanStatus =

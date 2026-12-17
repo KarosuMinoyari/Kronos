@@ -75,12 +75,25 @@ internal sealed interface Drag {
     val color: Color
     val minutes: Int
 
+    /**
+     * Neuer Baustein aus der Palette.
+     *
+     * @property tpl Baustein aus der Palette
+     */
     data class New(val tpl: PaletteBlock) : Drag {
         override val title get() = tpl.title
         override val color get() = tpl.color
         override val minutes get() = tpl.minutes
     }
 
+    /**
+     * Vorhandener Block, der verschoben wird.
+     *
+     * @property index laufende Nummer (ab 0)
+     * @property block Block des Tagesplans
+     * @property minutes Länge in Minuten
+     * @property grab Abstand vom Blockanfang zum Finger
+     */
     data class Existing(val index: Int, val block: PlanBlock, override val minutes: Int, val grab: Float) : Drag {
         override val title get() = block.title
         override val color get() = block.color
@@ -94,17 +107,38 @@ internal class Areas {
     var viewport: LayoutCoordinates? = null
     var trash: LayoutCoordinates? = null
 
+    /**
+     * Rechnet einen Punkt ins Wurzel-Koordinatensystem um.
+     *
+     * @param c Lage der Fläche
+     * @param local Punkt im lokalen Koordinatensystem
+     * @return Punkt
+     */
     fun toRoot(c: LayoutCoordinates?, local: Offset): Offset {
         val r = root ?: return local
         return if (c != null && c.isAttached && r.isAttached) r.localPositionOf(c, local) else local
     }
 
+    /**
+     * Uhrzeit unter einem Punkt.
+     *
+     * @param p Punkt
+     * @param perMinutePx Höhe einer Minute in px
+     * @return Minuten
+     */
     fun minuteAt(p: Offset, perMinutePx: Float): Float {
         val r = root ?: return 0f
         val d = day?.takeIf { it.isAttached && r.isAttached } ?: return 0f
         return d.localPositionOf(r, p).y / perMinutePx
     }
 
+    /**
+     * Ob ein Punkt auf einer Fläche liegt.
+     *
+     * @param c Lage der Fläche
+     * @param p Punkt
+     * @return true bei Treffer
+     */
     fun contains(c: LayoutCoordinates?, p: Offset): Boolean {
         val r = root ?: return false
         return c != null && c.isAttached && r.isAttached && r.localBoundingBoxOf(c).contains(p)
@@ -116,6 +150,11 @@ internal class Areas {
  * Bausteine lange drücken und in den Tag ziehen (rastet in 5 Minuten ein), Blöcke lange drücken und verschieben,
  * Griffe links an jeder Grenze ziehen ändert die Länge beider Nachbarn, Antippen öffnet den Editor,
  * Ziehen auf „Löschen“ entfernt. Jede Änderung geht sofort an [onPlanChange].
+ *
+ * @param now aktueller Zeitpunkt
+ * @param plan Blöcke des Tagesplans
+ * @param onPlanChange wird mit dem geänderten Plan aufgerufen
+ * @param onDone wird nach Abschluss aufgerufen
  */
 @Composable
 fun PlanBuilder(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>) -> Unit, onDone: () -> Unit) {
@@ -137,7 +176,17 @@ fun PlanBuilder(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<P
     LaunchedEffect(notice) { if (notice != null) { delay(3500); notice = null } }
 
     // Als Funktionen: Gesten-Callbacks entstehen beim Start des Ziehens und müssen beim Loslassen den aktuellen Stand lesen.
+    /**
+     * Ob der gezogene Block über „Löschen“ liegt.
+     *
+     * @return true, wenn ja
+     */
     fun isOverTrash() = drag is Drag.Existing && areas.contains(areas.trash, pointer)
+    /**
+     * Zielzeit unter dem Finger.
+     *
+     * @return Minute oder null
+     */
     fun targetNow(): Int? {
         val d = drag ?: return null
         if (isOverTrash() || !areas.contains(areas.viewport, pointer)) return null
@@ -168,11 +217,18 @@ fun PlanBuilder(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<P
         }
     }
 
+    /**
+     * Übernimmt ein Ergebnis oder zeigt die Ablehnung.
+     *
+     * @param r Ergebnis der Änderung
+     * @param then wird nach Erfolg zusätzlich aufgerufen
+     */
     fun apply(r: EditResult, then: (List<PlanBlock>) -> Unit = {}) = when (r) {
         is EditResult.Ok -> { onPlanChange(r.plan); then(r.plan) }
         is EditResult.Rejected -> { notice = r.reason; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
     }
 
+    /** Führt das Loslassen aus. */
     fun drop() {
         val d = drag ?: return
         val t = targetNow()

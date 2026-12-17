@@ -21,6 +21,11 @@ import kotlin.math.roundToInt
 /**
  * Weiche Maske zur Mitte: innen alles löschen (DstOut), dazwischen Verläufe; an den inneren Ecken ein Kreisverlauf,
  * damit die Grenze rund und ohne Kerben um die Ecken läuft.
+ *
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @param rx waagerechte Reichweite in px
+ * @param ry senkrechte Reichweite in px
  */
 internal fun DrawScope.fadeToCenter(w: Float, h: Float, rx: Float, ry: Float) {
     val erase = Color.Black
@@ -39,7 +44,13 @@ internal fun DrawScope.fadeToCenter(w: Float, h: Float, rx: Float, ry: Float) {
     }
 }
 
-/** Äußeren Rand einer inneren Schicht weich einblenden: am Rand ganz gelöscht, nach [fade] nach innen unverändert. */
+/**
+ * Äußeren Rand einer inneren Schicht weich einblenden: am Rand ganz gelöscht, nach [fade] nach innen unverändert.
+ *
+ * @param fade Breite des weichen Übergangs in px
+ * @param w Breite in px
+ * @param h Höhe in px
+ */
 internal fun DrawScope.softenOuterEdge(fade: Float, w: Float, h: Float) {
     if (fade <= 0f) return
     val erase = Color.Black
@@ -50,7 +61,16 @@ internal fun DrawScope.softenOuterEdge(fade: Float, w: Float, h: Float) {
     drawRect(Brush.horizontalGradient(listOf(Color.Transparent, erase), w - fade, w), Offset(w - fade, 0f), Size(fade, h), blendMode = out)
 }
 
-/** Punkt am Rand: [edge] 0 oben, 1 rechts, 2 unten, 3 links (im Uhrzeigersinn); [along] entlang der Kante, [inward] nach innen. */
+/**
+ * Punkt am Rand: [edge] 0 oben, 1 rechts, 2 unten, 3 links (im Uhrzeigersinn); [along] entlang der Kante, [inward] nach innen.
+ *
+ * @param edge Kante (0 oben, 1 rechts, 2 unten, 3 links)
+ * @param along Stelle entlang der Kante in px
+ * @param inward Abstand nach innen in px
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @return Koordinaten
+ */
 internal fun edgePoint(edge: Int, along: Float, inward: Float, w: Float, h: Float) = when (edge) {
     0 -> Offset(along, inward)
     1 -> Offset(w - inward, along)
@@ -58,9 +78,24 @@ internal fun edgePoint(edge: Int, along: Float, inward: Float, w: Float, h: Floa
     else -> Offset(inward, h - along)
 }
 
+/**
+ * Länge einer Kante.
+ *
+ * @param edge Kante (0 oben, 1 rechts, 2 unten, 3 links)
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @return Länge in px
+ */
 internal fun edgeLength(edge: Int, w: Float, h: Float) = if (edge % 2 == 0) w else h
 
-/** Bogenlänge auf dem Rand, an der [edge] beginnt (im Uhrzeigersinn ab links oben). */
+/**
+ * Bogenlänge auf dem Rand, an der [edge] beginnt (im Uhrzeigersinn ab links oben).
+ *
+ * @param edge Kante (0 oben, 1 rechts, 2 unten, 3 links)
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @return Bogenlänge in px
+ */
 internal fun edgeStart(edge: Int, w: Float, h: Float) = when (edge) {
     0 -> 0f
     1 -> w
@@ -68,7 +103,14 @@ internal fun edgeStart(edge: Int, w: Float, h: Float) = when (edge) {
     else -> 2 * w + h
 }
 
-/** Kante und Stelle entlang der Kante bei Bogenlänge [s] rundherum (wiederholt sich nach dem Umfang). */
+/**
+ * Kante und Stelle entlang der Kante bei Bogenlänge [s] rundherum (wiederholt sich nach dem Umfang).
+ *
+ * @param s Bogenlänge auf dem Rand
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @return Kante und Stelle
+ */
 internal fun borderAt(s: Float, w: Float, h: Float): Pair<Int, Float> {
     val length = 2 * (w + h)
     var p = ((s % length) + length) % length
@@ -80,7 +122,15 @@ internal fun borderAt(s: Float, w: Float, h: Float): Pair<Int, Float> {
     return 3 to p
 }
 
-/** Weicher Randschein an allen vier Kanten, [depth] tief. */
+/**
+ * Weicher Randschein an allen vier Kanten, [depth] tief.
+ *
+ * @param color Farbe
+ * @param depth Tiefe in px
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @param blend Mischmodus
+ */
 internal fun DrawScope.edgeGlow(color: Color, depth: Float, w: Float, h: Float, blend: BlendMode = BlendMode.SrcOver) {
     drawRect(Brush.verticalGradient(listOf(color, Color.Transparent), 0f, depth), size = Size(w, depth), blendMode = blend)
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, color), h - depth, h), Offset(0f, h - depth), Size(w, depth), blendMode = blend)
@@ -91,6 +141,10 @@ internal fun DrawScope.edgeGlow(color: Color, depth: Float, w: Float, h: Float, 
 /**
  * Gehrung je Kante: Trapez von der Kante bis zu den Diagonalen aus den Ecken. Jede Kante zeichnet nur darin, so treffen
  * sich die Kanten an den Ecken sauber auf der Diagonalen (wie ein Bilderrahmen).
+ *
+ * @param w Breite in px
+ * @param h Höhe in px
+ * @return ein Pfad je Kante
  */
 internal fun miters(w: Float, h: Float): List<Path> {
     val m = min(w, h) / 2
@@ -107,7 +161,18 @@ internal fun miters(w: Float, h: Float): List<Path> {
     }
 }
 
-/** Ein Bild aus einem waagerechten Sheet mittig um [center] zeichnen, [dw] × [dh] groß. */
+/**
+ * Ein Bild aus einem waagerechten Sheet mittig um [center] zeichnen, [dw] × [dh] groß.
+ *
+ * @param sheet Bild mit mehreren Einzelbildern
+ * @param frame Kartenrahmen bzw. Bildnummer
+ * @param frames Anzahl Einzelbilder
+ * @param center Mittelpunkt
+ * @param dw Zielbreite in px
+ * @param dh Zielhöhe in px
+ * @param alpha Deckkraft (0 bis 1)
+ * @param tint Einfärbung
+ */
 internal fun DrawScope.sprite(sheet: ImageBitmap, frame: Int, frames: Int, center: Offset, dw: Float, dh: Float, alpha: Float, tint: ColorFilter?) {
     val fw = sheet.width / frames
     val iw = dw.roundToInt().coerceAtLeast(1)

@@ -51,6 +51,12 @@ private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GE
 /**
  * Der heutige Tag als Zeitleiste ([dayPlan]: Tagesplan plus Termine aus dem Wochenplan); Höhe der Zeilen folgt der Dauer.
  * „Bearbeiten“ öffnet den Baukasten für den Tagesplan [plan] (ohne Termine).
+ *
+ * @param now aktueller Zeitpunkt
+ * @param plan Blöcke des Tagesplans
+ * @param dayPlan Plan des heutigen Tages
+ * @param onPlanChange wird mit dem geänderten Plan aufgerufen
+ * @param cookHint Hinweis am Koch-Block
  */
 @Composable
 fun CalendarScreen(now: LocalDateTime, plan: List<PlanBlock>, dayPlan: List<PlanBlock>, onPlanChange: (List<PlanBlock>) -> Unit, cookHint: String? = null) {
@@ -89,6 +95,15 @@ fun CalendarScreen(now: LocalDateTime, plan: List<PlanBlock>, dayPlan: List<Plan
     }
 }
 
+/**
+ * Eine Zeile der Zeitleiste.
+ *
+ * @param s Stück des Tages
+ * @param fill Füllanteil (0 bis 1)
+ * @param current true = läuft gerade
+ * @param past true = schon vorbei
+ * @param cookHint Hinweis am Koch-Block
+ */
 @Composable
 private fun TimelineRow(s: DaySegment, fill: Float, current: Boolean, past: Boolean, cookHint: String? = null) {
     val hours = (s.endSec - s.startSec) / 3600f

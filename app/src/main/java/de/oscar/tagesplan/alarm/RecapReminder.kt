@@ -29,15 +29,31 @@ object RecapReminder {
     /** Extra für MainActivity: Küche mit geöffnetem Recap. */
     const val OPEN_RECAP = "recap"
 
+    /**
+     * Baut den PendingIntent des Rückblicks.
+     *
+     * @param context Android-Context
+     * @return PendingIntent an [RecapReceiver]
+     */
     private fun intent(context: Context) =
         PendingIntent.getBroadcast(context, 6, Intent(context, RecapReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+    /**
+     * Plant die nächste Benachrichtigung zum Wochen-Rückblick.
+     *
+     * @param context Android-Context
+     */
     fun sync(context: Context) {
         val am = context.getSystemService(AlarmManager::class.java)
         val at = nextRecap(LocalDateTime.now(), KitchenStore(context).recapAt)
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), intent(context))
     }
 
+    /**
+     * Zeigt die Benachrichtigung zum Rückblick.
+     *
+     * @param context Android-Context
+     */
     fun show(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         val records = MealStore(context).records
@@ -64,7 +80,14 @@ object RecapReminder {
     }
 }
 
+/** Empfängt den Rückblick-Termin. */
 class RecapReceiver : BroadcastReceiver() {
+    /**
+     * Zeigt die Benachrichtigung und plant die nächste.
+     *
+     * @param context Android-Context
+     * @param intent auslösender Intent
+     */
     override fun onReceive(context: Context, intent: Intent) {
         RecapReminder.show(context)
         RecapReminder.sync(context)

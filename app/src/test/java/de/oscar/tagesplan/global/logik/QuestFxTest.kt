@@ -1,3 +1,4 @@
+/* Unit-Tests zu QuestFx. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.logik.QuestFx.FX_BAR_MS
@@ -15,6 +16,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu QuestFx; die Testnamen beschreiben den jeweiligen Fall. */
 class QuestFxTest {
     @Test
     fun guthaben_fliegendeMuenzeKommtErstBeiAnkunftDazu() {

@@ -9,7 +9,12 @@ import android.provider.AlarmClock
 import android.telecom.TelecomManager
 import android.view.inputmethod.InputMethodManager
 
-/** Telefon, Wecker und Notruf: immer offen, in den Optionen aufgelistet. */
+/**
+ * Telefon, Wecker und Notruf: immer offen, in den Optionen aufgelistet.
+ *
+ * @param context Android-Context
+ * @return Paketnamen
+ */
 fun exceptionApps(context: Context): Set<String> {
     val pm = context.packageManager
     val known = listOf(
@@ -26,7 +31,12 @@ fun exceptionApps(context: Context): Set<String> {
     )).toSet()
 }
 
-/** Ausnahmen plus das, ohne das das Handy nicht bedienbar wäre: Kronos, Startbildschirm, Tastatur, Systemoberfläche. */
+/**
+ * Ausnahmen plus das, ohne das das Handy nicht bedienbar wäre: Kronos, Startbildschirm, Tastatur, Systemoberfläche.
+ *
+ * @param context Android-Context
+ * @return Paketnamen
+ */
 internal fun allowedApps(context: Context): Set<String> {
     val homes = context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
         .map { it.activityInfo.packageName }

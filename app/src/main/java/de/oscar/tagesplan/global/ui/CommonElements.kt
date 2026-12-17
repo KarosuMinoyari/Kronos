@@ -47,6 +47,9 @@ val DrainingBarWidth = 15.dp
 /**
  * Name der aktuellen Aktivität, groß. Lange Namen brechen an Wortgrenzen um (höchstens 3 Zeilen);
  * passt es so nicht oder müsste ein Wort getrennt werden, wird die Schrift schrittweise kleiner. Nie abgeschnitten.
+ *
+ * @param text Text
+ * @param modifier Compose-Modifier
  */
 @Composable
 internal fun ActivityTitle(text: String, modifier: Modifier = Modifier) {
@@ -68,12 +71,23 @@ internal fun ActivityTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * Kleine Beschriftung in Versalien.
+ *
+ * @param text Text
+ * @param color Farbe
+ */
 @Composable
 fun Label(text: String, color: Color = Ink.Tertiary) {
     Text(text.uppercase(), style = Type.Label, color = color)
 }
 
-/** "4 Std 18 Min" mit Mono-Ziffern und kleinen Einheiten. */
+/**
+ * "4 Std 18 Min" mit Mono-Ziffern und kleinen Einheiten.
+ *
+ * @param remaining verbleibende Zeit
+ * @return formatierter Text
+ */
 internal fun countdown(remaining: Duration): AnnotatedString {
     val minutes = remainingMinutes(remaining)
     val unit = Type.Unit.toSpanStyle().copy(color = Ink.Secondary)
@@ -89,6 +103,14 @@ internal fun countdown(remaining: Duration): AnnotatedString {
     }
 }
 
+/**
+ * Sanduhr-Leiste, die von oben nach unten abläuft.
+ *
+ * @param remainingFraction noch verbleibender Anteil (0 bis 1)
+ * @param color Farbe
+ * @param modifier Compose-Modifier
+ * @param brush Füllung
+ */
 @Composable
 internal fun DrainingBar(remainingFraction: Float, color: Color, modifier: Modifier, brush: Brush = SolidColor(color)) {
     val shape = RoundedCornerShape(50)

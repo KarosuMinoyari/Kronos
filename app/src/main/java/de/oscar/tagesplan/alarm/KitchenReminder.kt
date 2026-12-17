@@ -25,10 +25,20 @@ object KitchenReminder {
     private const val NOTIFICATION_ID = 3
     private const val LOW_ID = 4
 
+    /**
+     * Baut den PendingIntent der Erinnerung.
+     *
+     * @param context Android-Context
+     * @return PendingIntent an [KitchenReminderReceiver]
+     */
     private fun intent(context: Context) =
         PendingIntent.getBroadcast(context, 3, Intent(context, KitchenReminderReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    /** Nach Änderung von Schalter/Uhrzeit, nach Neustart und nach jeder Erinnerung. */
+    /**
+     * Nach Änderung von Schalter/Uhrzeit, nach Neustart und nach jeder Erinnerung.
+     *
+     * @param context Android-Context
+     */
     fun sync(context: Context) {
         val am = context.getSystemService(AlarmManager::class.java)
         am.cancel(intent(context))
@@ -43,6 +53,9 @@ object KitchenReminder {
     /**
      * Standardsachen sind gerade unter ihre Mindestmenge gefallen (nach Kochen oder Stand von Hand): sofort eine ruhige
      * Benachrichtigung, sie stehen schon auf der Einkaufsliste. Abschaltbar in Optionen → Küche.
+     *
+     * @param context Android-Context
+     * @param items Zutaten
      */
     fun notifyLow(context: Context, items: List<Ingredient>) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -62,6 +75,11 @@ object KitchenReminder {
         )
     }
 
+    /**
+     * Zeigt die Einkaufsliste als Benachrichtigung, wenn etwas draufsteht.
+     *
+     * @param context Android-Context
+     */
     fun show(context: Context) {
         val list = KitchenStore(context).shopping()
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -83,7 +101,14 @@ object KitchenReminder {
     }
 }
 
+/** Empfängt die tägliche Erinnerung. */
 class KitchenReminderReceiver : BroadcastReceiver() {
+    /**
+     * Zeigt die Liste und plant den nächsten Tag.
+     *
+     * @param context Android-Context
+     * @param intent auslösender Intent
+     */
     override fun onReceive(context: Context, intent: Intent) {
         KitchenReminder.show(context)
         KitchenReminder.sync(context)

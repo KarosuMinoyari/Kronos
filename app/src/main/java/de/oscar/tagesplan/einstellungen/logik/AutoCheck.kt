@@ -13,6 +13,13 @@ enum class AutoStep { Skip, NoToken, Check }
 class AutoCheckGate {
     private var used = false
 
+    /**
+     * Liest die Antwort von GitHub.
+     *
+     * @param enabled true = eingeschaltet bzw. bedienbar
+     * @param hasToken true = ein Token ist gespeichert
+     * @return Release
+     */
     fun next(enabled: Boolean, hasToken: Boolean): AutoStep {
         if (!enabled || used) return AutoStep.Skip
         used = true

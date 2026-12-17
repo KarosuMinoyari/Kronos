@@ -31,10 +31,21 @@ import de.oscar.tagesplan.quests.logik.StreakDay
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** Was die Karte nachts zeigt: vorläufiges Rating des Tages [day] und die Streak bis zum Vortag. */
+/**
+ * Was die Karte nachts zeigt: vorläufiges Rating des Tages [day] und die Streak bis zum Vortag.
+ *
+ * @property day betroffener Tag
+ * @property since Beginn
+ * @property rating Tagesbewertung
+ * @property streak aktueller Streak in Tagen
+ */
 data class NightRating(val day: LocalDate, val since: LocalTime, val rating: DayRating, val streak: Int)
 
-/** Gedimmt und ohne jede Bewegung: Note, Punkte, Flamme für diesen Tag, die drei Teile, Streak und Schwelle. */
+/**
+ * Gedimmt und ohne jede Bewegung: Note, Punkte, Flamme für diesen Tag, die drei Teile, Streak und Schwelle.
+ *
+ * @param night Nacht-Rating, null = keines
+ */
 @Composable
 internal fun NightPanel(night: NightRating) {
     val r = night.rating

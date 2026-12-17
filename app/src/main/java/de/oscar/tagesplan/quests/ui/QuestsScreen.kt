@@ -30,6 +30,18 @@ import java.time.LocalDate
 /**
  * Quests: Morgen-Wertung des Weckers und freiwillige Extra-Quests (sortierbar). Das Guthaben steht oben in der Kopfzeile.
  * Die tägliche To-do-Liste liegt seit 1.15.0 in der Küche ([todoSection]).
+ *
+ * @param doneToday IDs der heute erledigten Quests
+ * @param settledDone Erledigt-Stand für die Sortierung (nach der Animation)
+ * @param onToggle wird beim Ab- und Anwählen aufgerufen
+ * @param sort gewählte Sortierung
+ * @param onSort wird mit der neuen Sortierung aufgerufen
+ * @param morningSummary Morgen-Wertung des Weckers, null = keine
+ * @param rating Tagesbewertung
+ * @param streak aktueller Streak in Tagen
+ * @param ratings Tagespunkte je Datum
+ * @param today heutiges Datum
+ * @param todos Einträge der To-do-Liste
  */
 @Composable
 fun QuestsScreen(

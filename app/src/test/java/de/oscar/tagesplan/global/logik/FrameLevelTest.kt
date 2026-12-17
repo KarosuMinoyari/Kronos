@@ -1,3 +1,4 @@
+/* Unit-Tests zu FrameLevel. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.daten.Frames
@@ -14,6 +15,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu FrameLevel; die Testnamen beschreiben den jeweiligen Fall. */
 class FrameLevelTest {
     private val bevel = Frames.first { it.id == "frame_bevel" }
 

@@ -8,12 +8,24 @@
  */
 package de.oscar.tagesplan.global.logik
 
-/** Deckkraft-, Größen- und Anzahl-Faktor je Stufe (Stufe 1 = Grundwerte in ui/Backdrop.kt). */
+/**
+ * Deckkraft-, Größen- und Anzahl-Faktor je Stufe (Stufe 1 = Grundwerte in global/ui/Backdrop.kt).
+ *
+ * @property alpha Deckkraft (0 bis 1)
+ * @property size Größe
+ * @property count Anzahl-Faktor
+ */
 data class BackdropStrength(val alpha: Float, val size: Float, val count: Float)
 
 /**
  * Eine Schicht des Hintergrunds: [speed] Tempo-, [size] Größen-, [alpha] Deckkraft-, [count] Anzahl-Faktor, eigene Saat.
  * Schicht 0 = Grundschicht; weitere liegen „weiter hinten“ (langsamer, kleiner, blasser) oder „vorn“ (schneller, größer, zarter).
+ *
+ * @property speed Tempo
+ * @property size Größe
+ * @property alpha Deckkraft (0 bis 1)
+ * @property count Anzahl-Faktor
+ * @property seed Startwert, damit der Zufall wiederholbar ist
  */
 data class BackdropLayer(val speed: Float, val size: Float, val alpha: Float, val count: Float, val seed: Int)
 
@@ -59,31 +71,71 @@ object Backdrops {
     /** So weit muss in der Stufen-Vorschau gewischt werden (dp), damit die Stufe wechselt. */
     const val BG_PREVIEW_SWIPE_DP = 40f
 
-    /** Stufe der Hintergründe bei aktueller Streak [streak]. */
+    /**
+     * Stufe der Hintergründe bei aktueller Streak [streak].
+     *
+     * @param streak aktueller Streak in Tagen
+     * @return Stufe 1 bis 3
+     */
     fun backgroundLevel(streak: Int) = when {
         streak >= BG_LEVEL3_STREAK -> 3
         streak >= BG_LEVEL2_STREAK -> 2
         else -> 1
     }
 
-    /** Ab welcher Streak Stufe [level] gilt (Stufe 1: sofort ab Kauf). */
+    /**
+     * Ab welcher Streak Stufe [level] gilt (Stufe 1: sofort ab Kauf).
+     *
+     * @param level Stufe (1 bis 3)
+     * @return nötige Streak in Tagen
+     */
     fun backgroundLevelStreak(level: Int) = when (level.coerceIn(1, BG_MAX_LEVEL)) {
         3 -> BG_LEVEL3_STREAK
         2 -> BG_LEVEL2_STREAK
         else -> 0
     }
 
-    /** Stufe 1/2/3 = 1/2/3 Schichten. */
+    /**
+     * Stufe 1/2/3 = 1/2/3 Schichten.
+     *
+     * @param level Stufe (1 bis 3)
+     * @return Anzahl Schichten
+     */
     fun backgroundLayers(level: Int) = level.coerceIn(1, BG_MAX_LEVEL)
 
+    /**
+     * Faktoren der Stufe.
+     *
+     * @param level Stufe (1 bis 3)
+     * @return Deckkraft, Größe und Anzahl
+     */
     fun backdropStrength(level: Int) = BG_STRENGTHS[level.coerceIn(1, BG_MAX_LEVEL) - 1]
 
+    /**
+     * Schichten der Stufe.
+     *
+     * @param level Stufe (1 bis 3)
+     * @return Liste der Schichten
+     */
     fun backdropLayers(level: Int) = BG_LAYERS.take(backgroundLayers(level))
 
-    /** Deckkraft einer Grundstärke [base] auf [level] in Schicht [layer], gedeckelt. */
+    /**
+     * Deckkraft einer Grundstärke [base] auf [level] in Schicht [layer], gedeckelt.
+     *
+     * @param base Grundwert
+     * @param level Stufe (1 bis 3)
+     * @param layer Schicht
+     * @return Deckkraft von 0 bis 1
+     */
     fun backdropAlpha(base: Float, level: Int, layer: BackdropLayer) = (base * backdropStrength(level).alpha * layer.alpha).coerceAtMost(BG_MAX_ALPHA)
 
-    /** Stufe nach einem Wisch um [dragDp] (nach links = höhere Stufe), in 1..[BG_MAX_LEVEL]. Nur Ansicht. */
+    /**
+     * Stufe nach einem Wisch um [dragDp] (nach links = höhere Stufe), in 1..[BG_MAX_LEVEL]. Nur Ansicht.
+     *
+     * @param level Stufe (1 bis 3)
+     * @param dragDp Wischweg in dp
+     * @return neue Stufe
+     */
     fun previewLevelAfterSwipe(level: Int, dragDp: Float) = when {
         dragDp <= -BG_PREVIEW_SWIPE_DP -> level + 1
         dragDp >= BG_PREVIEW_SWIPE_DP -> level - 1

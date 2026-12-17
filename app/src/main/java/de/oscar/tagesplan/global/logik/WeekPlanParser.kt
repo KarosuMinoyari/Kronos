@@ -17,11 +17,27 @@ import java.time.DayOfWeek
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Ergebnis beim Lesen eines Wochenplans. */
 sealed interface WeekImport {
+    /**
+     * Datei gelesen.
+     *
+     * @property week Wochenplan
+     */
     data class Ok(val week: WeekPlan) : WeekImport
+    /**
+     * Datei abgelehnt.
+     *
+     * @property message Meldungstext
+     */
     data class Error(val message: String) : WeekImport
 }
 
+/**
+ * Interner Abbruch mit Fehlermeldung.
+ *
+ * @param message Meldungstext
+ */
 private class Invalid(message: String) : Exception(message)
 
 /** Liest die Wochenplan-JSON-Datei und meldet Fehler. */
@@ -42,7 +58,12 @@ object WeekPlanParser {
         "magenta" to BlockColors.Magenta, "rose" to BlockColors.Rose, "red" to BlockColors.Red,
     )
 
-    /** Liest eine Wochenplan-Datei. Nie eine Ausnahme: Fehler kommen als [WeekImport.Error] mit klarem Text. */
+    /**
+     * Liest eine Wochenplan-Datei. Nie eine Ausnahme: Fehler kommen als [WeekImport.Error] mit klarem Text.
+     *
+     * @param text Text
+     * @return Wochenplan oder Fehlertext
+     */
     fun parseWeekPlan(text: String): WeekImport = try {
         WeekImport.Ok(readWeek(text))
     } catch (e: Invalid) {
@@ -51,6 +72,12 @@ object WeekPlanParser {
         WeekImport.Error("Die Datei ist kein gültiges JSON. Bitte Klammern, Kommas und Anführungszeichen prüfen.")
     }
 
+    /**
+     * Prüft die Datei und baut den Wochenplan.
+     *
+     * @param text Text
+     * @return Wochenplan
+     */
     private fun readWeek(text: String): WeekPlan {
         if (text.isBlank()) throw Invalid("Die Datei ist leer.")
         val root = runCatching { JSONObject(text.trim().removePrefix("﻿")) }.getOrNull()
@@ -84,12 +111,28 @@ object WeekPlanParser {
         }
     }
 
+    /**
+     * Liest ein Listenfeld, fehlend = leer.
+     *
+     * @param o Objekt aus der Datei
+     * @param field Name des JSON-Felds
+     * @param day betroffener Tag
+     * @return Liste
+     */
     private fun listOrEmpty(o: JSONObject, field: String, day: String): JSONArray = when (val v = o.opt(field)) {
         null, JSONObject.NULL -> JSONArray()
         is JSONArray -> v
         else -> throw Invalid("$day: „$field“ muss eine Liste [ … ] sein.")
     }
 
+    /**
+     * Liest und prüft die Termine eines Tages.
+     *
+     * @param list Liste aus der Datei
+     * @param day betroffener Tag
+     * @param strictTypes true = Termin-Art ist Pflicht (Format 2)
+     * @return Termine nach Beginn sortiert
+     */
     private fun readEntries(list: JSONArray, day: String, strictTypes: Boolean): List<WeekEntry> {
         val entries = (0 until list.length()).map { i ->
             val where = "$day, Termin ${i + 1}"
@@ -113,7 +156,13 @@ object WeekPlanParser {
         return entries
     }
 
-    /** „abend“: { "ab": "19:00", "standard": "zuhause", "varianten": { "zuhause": [ … ], "mensa": [ … ] } }. */
+    /**
+     * „abend“: { "ab": "19:00", "standard": "zuhause", "varianten": { "zuhause": [ … ], "mensa": [ … ] } }.
+     *
+     * @param o Objekt aus der Datei
+     * @param day betroffener Tag
+     * @return Abend-Wahl
+     */
     private fun readEvening(o: JSONObject, day: String): Evening {
         val where = "$day, Abend"
         o.keys().forEach { k -> if (k !in setOf("ab", "standard", "varianten")) throw Invalid("$where: unbekanntes Feld „$k“. Erlaubt: ab, standard, varianten.") }
@@ -139,7 +188,14 @@ object WeekPlanParser {
         return Evening(from, default, variants)
     }
 
-    /** Vorlage = Tagesplan wie im Editor: Blöcke mit Startzeit, jeder läuft bis zum nächsten (auch über Mitternacht). */
+    /**
+     * Vorlage = Tagesplan wie im Editor: Blöcke mit Startzeit, jeder läuft bis zum nächsten (auch über Mitternacht).
+     *
+     * @param list Liste aus der Datei
+     * @param label Beschriftung
+     * @param whereOf liefert die Ortsangabe zu einem Block
+     * @return Blöcke
+     */
     private fun readTemplate(list: JSONArray, label: String, whereOf: (Int) -> String): List<PlanBlock> {
         val blocks = (0 until list.length()).map { i ->
             val where = whereOf(i + 1)
@@ -166,7 +222,15 @@ object WeekPlanParser {
         return blocks.sortedBy { it.start }
     }
 
-    /** "HH:MM" streng; "24:00" bzw. "00:00" nur als Ende (= Mitternacht, 1440). */
+    /**
+     * "HH:MM" streng; "24:00" bzw. "00:00" nur als Ende (= Mitternacht, 1440).
+     *
+     * @param o Objekt aus der Datei
+     * @param field Name des JSON-Felds
+     * @param where Ortsangabe für Fehlermeldungen
+     * @param allowMidnightEnd true = „24:00“ als Ende erlaubt
+     * @return Minuten seit Mitternacht
+     */
     private fun readClock(o: JSONObject, field: String, where: String, allowMidnightEnd: Boolean): Int {
         val raw = o.opt(field) as? String ?: throw Invalid("$where: „$field“ fehlt (Uhrzeit wie \"08:00\").")
         val match = Regex("""(\d{1,2}):(\d{2})""").matchEntire(raw.trim())
@@ -178,11 +242,25 @@ object WeekPlanParser {
         return h * 60 + m
     }
 
+    /**
+     * Liest ein Textfeld ohne Zeilenumbrüche.
+     *
+     * @param o Objekt aus der Datei
+     * @param field Name des JSON-Felds
+     * @param where Ortsangabe für Fehlermeldungen
+     * @return Text, leer wenn nicht vorhanden
+     */
     private fun readText(o: JSONObject, field: String, where: String): String = when (val v = o.opt(field)) {
         null, JSONObject.NULL -> ""
         is String -> v.replace(Regex("\\s+"), " ").trim()
         else -> throw Invalid("$where: „$field“ muss Text in Anführungszeichen sein.")
     }
 
+    /**
+     * Minute als Uhrzeit-Text, Tagesende als „24:00“.
+     *
+     * @param minute Minute seit Mitternacht
+     * @return Text
+     */
     private fun clock(minute: Int) = if (minute == DAY_MINUTES) "24:00" else formatClock(timeOf(minute))
 }

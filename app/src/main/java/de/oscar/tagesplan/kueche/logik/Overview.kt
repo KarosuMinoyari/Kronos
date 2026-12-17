@@ -18,12 +18,36 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/**
+ * Durchschnitt einer Mahlzeitenart.
+ *
+ * @property kcal Kalorien
+ * @property cents Betrag in Cent
+ */
 data class MealAverage(val kcal: Int?, val cents: Int?)
 
-/** Preisvergleich einer Mahlzeitenart: auswärts gegen zuhause (Cent). */
+/**
+ * Preisvergleich einer Mahlzeitenart: auswärts gegen zuhause (Cent).
+ *
+ * @property meal Mahlzeit
+ * @property away true = auswärts gegessen
+ * @property home Preis zu Hause in Cent
+ */
 data class MealCompare(val meal: Meal, val away: Int?, val home: Int?)
 
-/** [saved] null = noch nicht berechenbar; [uncompared] selbst gekochte Mahlzeiten ohne Preis oder ohne Vergleich. */
+/**
+ * [saved] null = noch nicht berechenbar; [uncompared] selbst gekochte Mahlzeiten ohne Preis oder ohne Vergleich.
+ *
+ * @property monday Montag der Woche
+ * @property away true = auswärts gegessen
+ * @property cooked gekochte Mahlzeiten
+ * @property incomplete Zahl unvollständiger Einträge
+ * @property compare Preisvergleich je Mahlzeitenart
+ * @property saved gespeicherter Wert
+ * @property uncompared selbst Gekochtes ohne Vergleichspreis
+ * @property Cent Betrag in Cent
+ * @property snacks eingetragene Snacks
+ */
 data class WeekRecap(
     val monday: LocalDate,
     val away: Int,
@@ -56,7 +80,14 @@ object OverviewStats {
     /** Das Wochen-Recap kommt sonntags, die Uhrzeit ist einstellbar. */
     val DefaultRecapTime: LocalTime = LocalTime.of(20, 0)
 
-    /** Häufig gebrauchte Zutaten, bei denen Mangel herrscht: unter Mindestmenge, leer oder unter zwei üblichen Portionen. */
+    /**
+     * Häufig gebrauchte Zutaten, bei denen Mangel herrscht: unter Mindestmenge, leer oder unter zwei üblichen Portionen.
+     *
+     * @param pantry Vorrat
+     * @param cooked gekochte Mahlzeiten
+     * @param today heutiges Datum
+     * @return Namen der knappen Zutaten
+     */
     fun shortages(pantry: List<Ingredient>, cooked: List<CookedMeal>, today: LocalDate): List<String> =
         cooked.filter { !it.day.isAfter(today) && it.day.isAfter(today.minusDays(FREQUENT_DAYS)) }
             .flatMap { m -> m.used.filter { it.amount == null || it.amount > 0 }.distinctBy { key(it.name) } }
@@ -70,19 +101,50 @@ object OverviewStats {
                 have.name.takeIf { short }
             }
 
+    /**
+     * Hinweis zum Mangel.
+     *
+     * @param names Namen der Zutaten
+     * @return Text oder null
+     */
     fun shortageText(names: List<String>): String? = names.takeIf { it.isNotEmpty() }?.let {
         "Wenig " + it.take(SHORTAGE_NAMES).joinToString(", ") + (if (it.size > SHORTAGE_NAMES) " und weitere" else "") + ": Einkauf empfohlen"
     }
 
-    /** Durchschnitt einer Mahlzeitenart über die letzten [days] Tage; ohne Daten null. */
+    /**
+     * Durchschnitt einer Mahlzeitenart über die letzten [days] Tage; ohne Daten null.
+     *
+     * @param records eingetragene Mahlzeiten
+     * @param meal Mahlzeit
+     * @param today heutiges Datum
+     * @param days Anzahl Tage
+     * @return Durchschnitt
+     */
     fun mealAverage(records: List<MealRecord>, meal: Meal, today: LocalDate, days: Int): MealAverage {
         val own = lastDays(records, today, days).filter { it.meal == meal }
         return MealAverage(averageOf(own.mapNotNull { it.kcal }), averageOf(own.mapNotNull { it.cents }))
     }
 
+    /**
+     * Montag der Woche eines Tages.
+     *
+     * @param day betroffener Tag
+     * @return Datum
+     */
     fun weekStart(day: LocalDate): LocalDate = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
-    /** Anteile am Wochenziel für die Kalenderwoche (Montag bis Sonntag) von [day]; am Montag beginnt sie bei null. */
+    /**
+     * Anteile am Wochenziel für die Kalenderwoche (Montag bis Sonntag) von [day]; am Montag beginnt sie bei null.
+     *
+     * @param meals gekochte Mahlzeiten
+     * @param day betroffener Tag
+     * @param table Nährwerttabelle
+     * @param daily Tagesrichtwerte je Nährstoff
+     * @param facts eigene Werte je Zutat
+     * @param away true = auswärts gegessen
+     * @param kcalGoal Kalorienziel pro Tag
+     * @return Anteil je Nährstoff
+     */
     fun calendarWeekShares(
         meals: List<CookedMeal>,
         day: LocalDate,
@@ -93,12 +155,33 @@ object OverviewStats {
         kcalGoal: Int = DEFAULT_KCAL_GOAL,
     ): Map<Nutrient, Double> = weekShares(meals, weekStart(day).plusDays(6), table, daily, facts, away, kcalGoal)
 
-    /** Recap einer Woche. Fehlt eine Seite des Vergleichs in der Woche, gilt der Durchschnitt der letzten [days] Tage. */
+    /**
+     * Recap einer Woche. Fehlt eine Seite des Vergleichs in der Woche, gilt der Durchschnitt der letzten [days] Tage.
+     *
+     * @param records eingetragene Mahlzeiten
+     * @param monday Montag der Woche
+     * @param days Anzahl Tage
+     * @param snacks eingetragene Snacks
+     * @return Rückblick der Woche
+     */
     fun weekRecap(records: List<MealRecord>, monday: LocalDate, days: Int, snacks: List<Snack> = emptyList()): WeekRecap {
         val end = monday.plusDays(6)
         val week = lastDays(records, end, 7)
         val past = lastDays(records, end, days)
+        /**
+         * Durchschnittspreis: aus der Woche, sonst aus früheren.
+         *
+         * @param meal Mahlzeit
+         * @param away true = auswärts gegessen
+         * @return Cent oder null
+         */
         fun average(meal: Meal, away: Boolean): Int? {
+            /**
+             * Durchschnittspreis einer Auswahl.
+             *
+             * @param list auszuwertende Einträge
+             * @return Cent oder null
+             */
             fun of(list: List<MealRecord>) = averageOf(list.filter { it.meal == meal && it.away == away }.mapNotNull { it.cents })
             return of(week) ?: of(past)
         }
@@ -120,25 +203,69 @@ object OverviewStats {
         )
     }
 
-    /** Nächster Sonntag um [time], echt nach [now]. */
+    /**
+     * Nächster Sonntag um [time], echt nach [now].
+     *
+     * @param now aktueller Zeitpunkt
+     * @param time Uhrzeit
+     * @return Zeitpunkt
+     */
     fun nextRecap(now: LocalDateTime, time: LocalTime): LocalDateTime {
         val sunday = now.toLocalDate().with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)).atTime(time)
         return if (sunday.isAfter(now)) sunday else sunday.plusWeeks(1)
     }
 
-    /** Ältere gekochte Einträge ohne Kalorien aus den abgezogenen Mengen ergänzen. */
+    /**
+     * Ältere gekochte Einträge ohne Kalorien aus den abgezogenen Mengen ergänzen.
+     *
+     * @param records eingetragene Mahlzeiten
+     * @param table Nährwerttabelle
+     * @param facts eigene Werte je Zutat
+     * @return ergänzte Einträge
+     */
     fun fillKcal(records: List<MealRecord>, table: List<Food>, facts: Map<String, Facts> = emptyMap()): List<MealRecord> =
         records.map { if (it.kcal == null && !it.away && (it.eaten.isNotEmpty() || it.used.isNotEmpty())) it.copy(kcal = cookedKcal(it.eaten.ifEmpty { it.used }, table, facts)) else it }
 
-    /** Preisfelder rechnen bei Gramm und Milliliter je 100, sonst je Einheit. */
+    /**
+     * Preisfelder rechnen bei Gramm und Milliliter je 100, sonst je Einheit.
+     *
+     * @param unit Einheit
+     * @return 100 oder 1
+     */
     fun priceAmount(unit: String): Double = if (unit.trim().lowercase() in setOf("g", "ml")) 100.0 else 1.0
 
+    /**
+     * Beschriftung eines Preisfelds.
+     *
+     * @param unit Einheit
+     * @return Text
+     */
     fun priceLabel(unit: String): String = "Preis pro " + if (priceAmount(unit) > 1) "100 ${unit.trim()}" else unit.trim().ifEmpty { "Stück" }
 
+    /**
+     * Vergleichsschlüssel eines Namens.
+     *
+     * @param name Name
+     * @return Name klein
+     */
     private fun key(name: String) = name.trim().lowercase(Locale.GERMAN)
 
+    /**
+     * Gerundeter Mittelwert.
+     *
+     * @param values Werte
+     * @return Wert oder null
+     */
     private fun averageOf(values: List<Int>): Int? = if (values.isEmpty()) null else values.average().roundToInt()
 
+    /**
+     * Einträge der letzten Tage.
+     *
+     * @param records eingetragene Mahlzeiten
+     * @param end letzter Tag
+     * @param days Anzahl Tage
+     * @return gefilterte Liste
+     */
     private fun lastDays(records: List<MealRecord>, end: LocalDate, days: Int) =
         records.filter { !it.day.isAfter(end) && it.day.isAfter(end.minusDays(days.toLong())) }
 }

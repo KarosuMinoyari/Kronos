@@ -1,3 +1,4 @@
+/* Unit-Tests zu Transition. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.daten.Quest
@@ -16,6 +17,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu Transition; die Testnamen beschreiben den jeweiligen Fall. */
 class TransitionTest {
     private val day = LocalDate.of(2026, 12, 14)
     private val gym = Quest("gym", "Gym", 30)

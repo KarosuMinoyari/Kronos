@@ -22,7 +22,7 @@ val ShopItems: List<ShopItem> = listOf(
     ShopItem("frame_sparks", "Funken", 800, ShopCategory.Frame, "Lichtpunkte wandern, Ecken pulsieren"),
     ShopItem("frame_spectrum", "Spektrum", 1100, ShopCategory.Frame, "Glanz im Verlauf zur Nachbarfarbe"),
     ShopItem("frame_holo", "Hologramm", 1500, ShopCategory.Frame, "Baut sich auf, Scanlinie, leichtes Flimmern"),
-    // Rahmenfarben: Farbtöne stehen in ui/CardPaint.kt (gleiche IDs). Einfarbig günstig, Verläufe teurer, Regenbogen zuletzt.
+    // Rahmenfarben: Farbtöne stehen in global/ui/CardPaint.kt (gleiche IDs). Einfarbig günstig, Verläufe teurer, Regenbogen zuletzt.
     ShopItem(DefaultColorId, "Cyan", 0, ShopCategory.Color, "Einfarbig, Standard"),
     ShopItem("color_white", "Weiß", 30, ShopCategory.Color, "Einfarbig"),
     ShopItem("color_violet", "Violett", 30, ShopCategory.Color, "Einfarbig"),
@@ -36,13 +36,13 @@ val ShopItems: List<ShopItem> = listOf(
     ShopItem("grad_spring", "Frühling", 160, ShopCategory.Color, "Verlauf Grün – Gelb"),
     ShopItem("grad_chrome", "Chrom", 200, ShopCategory.Color, "Verlauf Silber – Weiß"),
     ShopItem("grad_rainbow", "Regenbogen", 350, ShopCategory.Color, "Alle Farben, läuft mit dem Glanz"),
-    // Hintergründe für Heute und Karte: gezeichnet in ui/Backdrop.kt (gleiche IDs). Sehr gedimmt, rieseln langsam.
+    // Hintergründe für Heute und Karte: gezeichnet in global/ui/Backdrop.kt (gleiche IDs). Sehr gedimmt, rieseln langsam.
     ShopItem(DefaultBackgroundId, "Schlicht", 0, ShopCategory.Background, "Ruhiger Verlauf von oben"),
     ShopItem("bg_rain", "Regen", 60, ShopCategory.Background, "Feine Linien fallen langsam"),
     ShopItem("bg_particles", "Partikel", 100, ShopCategory.Background, "Lichtpunkte sinken und funkeln"),
     ShopItem("bg_grid", "Raster", 150, ShopCategory.Background, "Punktraster, ein heller Streifen wandert"),
     ShopItem("bg_aurora", "Aurora", 250, ShopCategory.Background, "Weiche Lichtbänder ziehen vorbei"),
-    // Effekte auf der Karte (gezeichnet in ui/LockEffectFx.kt, IDs = LockEffect.id): immer kaufbar, gelten 3 Tage.
+    // Effekte auf der Karte (gezeichnet in global/ui/effects, IDs = LockEffect.id): immer kaufbar, gelten 3 Tage.
     ShopItem("fx_frost", "Frost", EFFECT_RENT_PRICE, ShopCategory.Effect, "Eiskristalle an den Rändern"),
     ShopItem("fx_flames", "Wellen", EFFECT_RENT_PRICE, ShopCategory.Effect, "Weiche Wellen rund um den Rand"),
     ShopItem("fx_lightning", "Blitze", EFFECT_RENT_PRICE, ShopCategory.Effect, "Zuckende Blitze ziehen um den Rand"),
@@ -59,7 +59,20 @@ val CardColors: List<ShopItem> = ShopItems.filter { it.category == ShopCategory.
 
 val Backgrounds: List<ShopItem> = ShopItems.filter { it.category == ShopCategory.Background }
 
+/**
+ * Kategorien im Shop.
+ *
+ * @property title Titel
+ */
 enum class ShopCategory(val title: String) { Frame("Kartenrahmen"), Color("Rahmenfarben"), Background("Hintergründe"), Effect("Sperrbildschirm-Effekte") }
 
-/** Artikel im Shop. Die [id] nie ändern (gespeichert). Preis 0 = gratis, gilt immer als gekauft. */
+/**
+ * Artikel im Shop. Die [id] nie ändern (gespeichert). Preis 0 = gratis, gilt immer als gekauft.
+ *
+ * @property id eindeutige ID
+ * @property name Name
+ * @property price Preis in Cent
+ * @property category Kategorie
+ * @property hint kurzer Hinweistext
+ */
 data class ShopItem(val id: String, val name: String, val price: Int, val category: ShopCategory, val hint: String? = null)

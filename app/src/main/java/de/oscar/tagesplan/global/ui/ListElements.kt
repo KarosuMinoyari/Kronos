@@ -32,6 +32,10 @@ import kotlinx.coroutines.delay
 /**
  * Erledigt-Stand, der Änderungen erst nach der Abhak-Animation übernimmt. Zum Sortieren, damit Zeilen nicht
  * unter dem Finger wegspringen.
+ *
+ * @param done IDs der erledigten Quests
+ * @param motion true, wenn Bewegung erlaubt ist
+ * @return Menge für die Sortierung
  */
 @Composable
 internal fun rememberSettled(done: Set<String>, motion: Boolean): Set<String> =
@@ -40,7 +44,14 @@ internal fun rememberSettled(done: Set<String>, motion: Boolean): Set<String> =
         value = done
     }.value
 
-/** Überschrift eines Bereichs mit Wert rechts und Haarlinie; [action] optional (z. B. „Bearbeiten“). */
+/**
+ * Überschrift eines Bereichs mit Wert rechts und Haarlinie; [action] optional (z. B. „Bearbeiten“).
+ *
+ * @param title Titel
+ * @param right Wert rechts
+ * @param action Text der Aktion, null = keine
+ * @param onAction wird bei der Aktion aufgerufen
+ */
 @Composable
 internal fun SectionHeader(title: String, right: String, action: String? = null, onAction: () -> Unit = {}) {
     Spacer(Modifier.height(40.dp))
@@ -57,7 +68,15 @@ internal fun SectionHeader(title: String, right: String, action: String? = null,
     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
 }
 
-/** Sortier-Auswahl: kleine Beschriftungen nebeneinander, die gewählte hell mit Strich darunter. */
+/**
+ * Sortier-Auswahl: kleine Beschriftungen nebeneinander, die gewählte hell mit Strich darunter.
+ *
+ * @param options Auswahlmöglichkeiten
+ * @param selected aktuell gewählter Eintrag
+ * @param label liefert die Beschriftung zu einer Auswahl
+ * @param title Titel
+ * @param onSelect wird mit der Auswahl aufgerufen
+ */
 @Composable
 internal fun <T> SortChips(options: List<T>, selected: T, label: (T) -> String, title: String = "Sortierung", onSelect: (T) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {

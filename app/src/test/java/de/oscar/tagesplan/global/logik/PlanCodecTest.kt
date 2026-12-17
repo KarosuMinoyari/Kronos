@@ -1,3 +1,4 @@
+/* Unit-Tests zu PlanCodec. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.daten.DefaultPlan
@@ -12,6 +13,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+/** Unit-Tests zu PlanCodec; die Testnamen beschreiben den jeweiligen Fall. */
 class PlanCodecTest {
 
     @Test

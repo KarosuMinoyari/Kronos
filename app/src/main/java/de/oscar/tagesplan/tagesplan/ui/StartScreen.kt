@@ -61,6 +61,20 @@ import java.time.LocalTime
 /**
  * Heute: was jetzt dran ist, wie lange noch, was danach kommt. Darunter „Erledigt“ für begonnene Blöcke mit Punkten.
  * [backgroundId] null = kein Hintergrund; [animate] nur, solange die App sichtbar ist und Bewegung erlaubt.
+ *
+ * @param now aktueller Zeitpunkt
+ * @param plan Blöcke des Tagesplans
+ * @param doneToday IDs der heute erledigten Quests
+ * @param onToggleBlock wird beim Abhaken eines Blocks aufgerufen
+ * @param backgroundId Shop-ID des Hintergrunds, null = keiner
+ * @param backgroundLevel Stufe des Hintergrunds
+ * @param animate true = bewegt zeichnen
+ * @param fps Bilder pro Sekunde
+ * @param cookHint Hinweis am Koch-Block
+ * @param evening Abend-Wahl des Tages
+ * @param eveningChoice gewählte Abend-Variante
+ * @param onEvening wird mit der gewählten Variante aufgerufen
+ * @param mealSlot Essens-Auswahl, die die App-Schale einsetzt
  */
 @Composable
 fun StartScreen(
@@ -149,7 +163,13 @@ fun StartScreen(
     }
 }
 
-/** „Erledigt“ für einen begonnenen Block: Kästchen in Blockfarbe, Startzeit, Punkte. Nochmal tippen nimmt zurück. */
+/**
+ * „Erledigt“ für einen begonnenen Block: Kästchen in Blockfarbe, Startzeit, Punkte. Nochmal tippen nimmt zurück.
+ *
+ * @param block Block des Tagesplans
+ * @param done true = bereits erledigt
+ * @param onToggle wird beim Ab- und Anwählen aufgerufen
+ */
 @Composable
 private fun DoneRow(block: PlanBlock, done: Boolean, onToggle: () -> Unit) {
     Row(
@@ -177,7 +197,12 @@ private fun DoneRow(block: PlanBlock, done: Boolean, onToggle: () -> Unit) {
     }
 }
 
-/** Der ganze Tag als Band in Blockfarben; Vergangenes gedimmt, Strich bei jetzt. */
+/**
+ * Der ganze Tag als Band in Blockfarben; Vergangenes gedimmt, Strich bei jetzt.
+ *
+ * @param now aktueller Zeitpunkt
+ * @param plan Blöcke des Tagesplans
+ */
 @Composable
 private fun DayStrip(now: LocalTime, plan: List<PlanBlock>) {
     val nowSec = now.toSecondOfDay()
@@ -200,6 +225,7 @@ private fun DayStrip(now: LocalTime, plan: List<PlanBlock>) {
     }
 }
 
+/** Vorschau in Android Studio. */
 @Preview(showBackground = true, backgroundColor = 0xFF0A0C10, heightDp = 780)
 @Composable
 private fun StartScreenPreview() {

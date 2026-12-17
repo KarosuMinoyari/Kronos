@@ -14,9 +14,23 @@ import de.oscar.tagesplan.kueche.logik.NutritionLabel.decodeFact
 import de.oscar.tagesplan.kueche.logik.NutritionLabel.encodeFact
 import org.json.JSONObject
 
+/** Was gerade eingegeben wird. */
 enum class InputKind { None, Meal, Snack }
 
-/** Felder werden mit dem Namen des Eingabefelds („Price“, „Kcal“ …) angesprochen. */
+/**
+ * Felder werden mit dem Namen des Eingabefelds („Price“, „Kcal“ …) angesprochen.
+ *
+ * @property kind Art
+ * @property meal Mahlzeit
+ * @property away true = auswärts gegessen
+ * @property typed getippte Werte je Feld
+ * @property target Name des gewählten Feldes
+ * @property read vom Foto gelesene Felder
+ * @property extras weitere Nährstoffe
+ * @property dishId ID des Rezepts
+ * @property amounts Mengen der Zutaten
+ * @property snackId ID des Snacks, der geändert wird
+ */
 data class MealInput(
     val kind: InputKind = InputKind.None,
     val meal: Meal? = null,
@@ -32,6 +46,11 @@ data class MealInput(
 ) {
     val active get() = kind != InputKind.None
 
+    /**
+     * Eingabestand als Text.
+     *
+     * @return JSON-Text
+     */
     fun encode(): String = JSONObject()
         .put("kind", kind.name).put("meal", meal?.name).put("away", away)
         .put("typed", JSONObject(typed)).put("target", target).put("read", read.joinToString(","))
@@ -39,8 +58,14 @@ data class MealInput(
         .put("snack", snackId ?: JSONObject.NULL)
         .toString()
 
+    /** Liest den Eingabestand. */
     companion object {
-        /** Unlesbarer oder fehlender Text = leere Eingabe, nie ein Absturz. */
+        /**
+         * Unlesbarer oder fehlender Text = leere Eingabe, nie ein Absturz.
+         *
+         * @param text Text, null = keiner
+         * @return Eingabestand
+         */
         fun decode(text: String?): MealInput = runCatching {
             val o = JSONObject(text!!)
             val typed = o.getJSONObject("typed")

@@ -17,11 +17,27 @@ import java.time.ZoneId
 /** Was der nächste gesetzte Wecker ist. */
 enum class AlarmKind { Wake, Repeat, Test, BlockEnd }
 
-/** Zustand des Weckers (SharedPreferences „alarm“). Zeiten als Text, nur lokal. */
+/**
+ * Zustand des Weckers (SharedPreferences „alarm“). Zeiten als Text, nur lokal.
+ *
+ * @param context Android-Context
+ */
 class AlarmStore(context: Context) {
     private val prefs = context.getSharedPreferences("alarm", Context.MODE_PRIVATE)
 
+    /**
+     * Liest einen gespeicherten Zeitpunkt.
+     *
+     * @param key Schlüssel
+     * @return Zeitpunkt oder null
+     */
     private fun time(key: String) = prefs.getString(key, null)?.let(LocalDateTime::parse)
+    /**
+     * Speichert einen Wert als Text; null löscht ihn.
+     *
+     * @param key Schlüssel
+     * @param value zu speichernder Wert
+     */
     private fun put(key: String, value: Any?) = prefs.edit().putString(key, value?.toString()).apply()
 
     /** Notbremse: aus = kein Wecker, keine Wiederholung, keine Schlaf-Erfassung. Standard aus. */
@@ -67,9 +83,26 @@ class AlarmStore(context: Context) {
  */
 object ScreenLog {
     private const val KEEP_HOURS = 36L
+    /**
+     * Öffnet die Preferences des Protokolls.
+     *
+     * @param context Android-Context
+     * @return SharedPreferences „screen“
+     */
     private fun prefs(context: Context) = context.getSharedPreferences("screen", Context.MODE_PRIVATE)
+    /**
+     * Wandelt Millisekunden in lokale Zeit.
+     *
+     * @param ms Zeit in Millisekunden
+     * @return Zeitpunkt
+     */
     private fun toTime(ms: Long) = LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), ZoneId.systemDefault())
 
+    /**
+     * Vermerkt „Bildschirm an“.
+     *
+     * @param context Android-Context
+     */
     fun on(context: Context) {
         val p = prefs(context)
         // Die Nachtuhr hält den Bildschirm an, ohne dass jemand am Handy ist.
@@ -77,6 +110,11 @@ object ScreenLog {
         p.edit().putLong("onSince", System.currentTimeMillis()).apply()
     }
 
+    /**
+     * Schließt den offenen Zeitraum bei „Bildschirm aus“.
+     *
+     * @param context Android-Context
+     */
     fun off(context: Context) {
         val p = prefs(context)
         val since = p.getLong("onSince", 0)
@@ -87,10 +125,19 @@ object ScreenLog {
         p.edit().putLong("onSince", 0).putString("sessions", kept.joinToString(";") { "${it.first},${it.second}" }).apply()
     }
 
-    /** Dienst neu gestartet, Bildschirm ist aus: ein offenes „an“ wurde verpasst und wird verworfen, nicht gezählt. */
+    /**
+     * Dienst neu gestartet, Bildschirm ist aus: ein offenes „an“ wurde verpasst und wird verworfen, nicht gezählt.
+     *
+     * @param context Android-Context
+     */
     fun dropOpen(context: Context) = prefs(context).edit().putLong("onSince", 0).apply()
 
-    /** Alle Sitzungen; eine noch offene zählt bis jetzt. */
+    /**
+     * Alle Sitzungen; eine noch offene zählt bis jetzt.
+     *
+     * @param context Android-Context
+     * @return Zeiträume mit Beginn und Ende
+     */
     fun sessions(context: Context): List<ScreenSession> {
         val p = prefs(context)
         val since = p.getLong("onSince", 0)
@@ -98,6 +145,12 @@ object ScreenLog {
         return all.map { ScreenSession(toTime(it.first), toTime(it.second)) }
     }
 
+    /**
+     * Zerlegt den gespeicherten Text.
+     *
+     * @param text Text, null = keiner
+     * @return Paare aus an und aus in Millisekunden
+     */
     private fun raw(text: String?): List<Pair<Long, Long>> =
         text.orEmpty().split(';').mapNotNull { s -> s.split(',').takeIf { it.size == 2 }?.let { (a, b) -> a.toLongOrNull()?.let { x -> b.toLongOrNull()?.let { x to it } } } }
 }

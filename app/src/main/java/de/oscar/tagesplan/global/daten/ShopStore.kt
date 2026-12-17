@@ -10,10 +10,19 @@ import de.oscar.tagesplan.global.logik.ShopOptions.validFps
 import de.oscar.tagesplan.global.logik.ShopState
 import java.time.LocalDate
 
-/** Gekaufte Artikel, gewählter Rahmen, gewählte Rahmenfarbe, Bewegungs-Schalter und Bildrate, lokal gespeichert. */
+/**
+ * Gekaufte Artikel, gewählter Rahmen, gewählte Rahmenfarbe, Bewegungs-Schalter und Bildrate, lokal gespeichert.
+ *
+ * @param context Android-Context
+ */
 class ShopStore(context: Context) {
     private val prefs = context.getSharedPreferences("shop", Context.MODE_PRIVATE)
 
+    /**
+     * Lädt Käufe und Auswahl.
+     *
+     * @return Shop-Stand
+     */
     fun load() = ShopState(
         owned = prefs.getStringSet("owned", null).orEmpty().toSet(),
         frame = prefs.getString("frame", null) ?: DefaultFrameId,
@@ -29,9 +38,20 @@ class ShopStore(context: Context) {
     )
 
     // Gespeichert als Menge "id=wert".
+    /**
+     * Liest Einträge der Form „ID=Wert“.
+     *
+     * @param key Schlüssel
+     * @return Liste aus Paaren
+     */
     private fun pairs(key: String) =
         prefs.getStringSet(key, null).orEmpty().mapNotNull { e -> e.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }
 
+    /**
+     * Speichert Käufe und Auswahl.
+     *
+     * @param state Shop-Stand, der gespeichert wird
+     */
     fun save(state: ShopState) {
         prefs.edit()
             .putStringSet("owned", state.owned)

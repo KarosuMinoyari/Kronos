@@ -15,7 +15,12 @@ import org.json.JSONObject
 /** Bekannte JSON-Formate. Neues Format: hier eintragen und in [detectImport] am Inhalt erkennen. */
 enum class ImportKind { WeekPlan, Unknown }
 
-/** Meldung für die Oberfläche nach einem Import. */
+/**
+ * Meldung für die Oberfläche nach einem Import.
+ *
+ * @property text Text
+ * @property error true = Fehlermeldung
+ */
 data class ImportNotice(val text: String, val error: Boolean)
 
 /** Erkennt und übernimmt geteilte Importe. */
@@ -23,12 +28,20 @@ object ShareImport {
     /** Größere Dateien werden abgelehnt (gilt auch für „Wochenplan laden“ in den Optionen). */
     const val MAX_IMPORT_BYTES = 1024 * 1024
 
-    /** Nur lokale Inhalte sind erlaubt; Web-Adressen (http/https) und alles andere werden nie geöffnet. */
+    /**
+     * Nur lokale Inhalte sind erlaubt; Web-Adressen (http/https) und alles andere werden nie geöffnet.
+     *
+     * @param scheme Schema der Adresse
+     * @return true nur für content://
+     */
     fun importSchemeAllowed(scheme: String?): Boolean = scheme == "content"
 
     /**
      * JSON-Objekt aus geteiltem Text: eine KI-Antwort bringt oft ```json-Zäune und Sätze davor oder danach mit.
      * Ist der Text selbst kein Objekt, gilt der Teil von der ersten „{“ bis zur letzten „}“.
+     *
+     * @param text Text
+     * @return JSON-Text
      */
     fun extractJson(text: String): String {
         val t = text.trim().removePrefix("﻿").trim()
@@ -38,7 +51,12 @@ object ShareImport {
         return if (from >= 0 && to > from) t.substring(from, to + 1) else t
     }
 
-    /** Format am Inhalt erkennen: ein JSON-Objekt mit Feld „wochenplan“ ist ein Wochenplan (Version 1 und 2). */
+    /**
+     * Format am Inhalt erkennen: ein JSON-Objekt mit Feld „wochenplan“ ist ein Wochenplan (Version 1 und 2).
+     *
+     * @param text Text
+     * @return erkanntes Format
+     */
     fun detectImport(text: String): ImportKind {
         val root = runCatching { JSONObject(extractJson(text)) }.getOrNull() ?: return ImportKind.Unknown
         return if (root.has("wochenplan")) ImportKind.WeekPlan else ImportKind.Unknown
@@ -47,6 +65,11 @@ object ShareImport {
     /**
      * Geteilten Inhalt übernehmen. [bytes] null = nicht lesbar. [hadWeek]: es gab schon einen Wochenplan (wird ersetzt).
      * [importWeek] ist der vorhandene Wochenplan-Import (prüft und speichert nur bei Erfolg). Fehler ändern nichts.
+     *
+     * @param bytes Rohdaten
+     * @param hadWeek true = es gab schon einen Wochenplan
+     * @param importWeek prüft und speichert den Wochenplan
+     * @return Meldung
      */
     fun importShared(bytes: ByteArray?, hadWeek: Boolean, importWeek: (String) -> WeekImport): ImportNotice {
         if (bytes == null) return ImportNotice("Die geteilte Datei ließ sich nicht öffnen.", error = true)

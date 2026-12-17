@@ -34,7 +34,14 @@ import de.oscar.tagesplan.kueche.logik.Dish
 import de.oscar.tagesplan.kueche.logik.Ingredients.formatAmount
 import de.oscar.tagesplan.kueche.logik.Ingredients.ingredientFrom
 
-/** Rezept bearbeiten: Name, Kochzeit, Zutaten mit Richtwert-Mengen (je ein Feld für Zutat und Menge). */
+/**
+ * Rezept bearbeiten: Name, Kochzeit, Zutaten mit Richtwert-Mengen (je ein Feld für Zutat und Menge).
+ *
+ * @param initial Ausgangswert beim Öffnen
+ * @param onSave wird mit dem Ergebnis beim Speichern aufgerufen
+ * @param onDelete wird beim Löschen aufgerufen
+ * @param onCancel wird beim Abbrechen aufgerufen
+ */
 @Composable
 internal fun DishEditor(initial: Dish, onSave: (Dish) -> Unit, onDelete: () -> Unit, onCancel: () -> Unit) {
     var name by remember { mutableStateOf(initial.name) }
@@ -57,6 +64,11 @@ internal fun DishEditor(initial: Dish, onSave: (Dish) -> Unit, onDelete: () -> U
         Label("Zutaten · Menge z. B. „250 g“, „2“, „1 EL“")
         Spacer(Modifier.height(12.dp))
         rows.forEachIndexed { i, (ing, amount) ->
+            /**
+             * Ersetzt eine Zutatenzeile.
+             *
+             * @param row Zeile
+             */
             fun set(row: Pair<String, String>) { rows = rows.toMutableList().also { it[i] = row } }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f)) { Field("Zutat", ing, { set(it to amount) }) }

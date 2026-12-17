@@ -32,7 +32,13 @@ import de.oscar.tagesplan.tagesplan.daten.ImportReader.readImport
 import de.oscar.tagesplan.tagesplan.logik.ShareImport.MAX_IMPORT_BYTES
 import java.time.DayOfWeek
 
-/** Wochenplan als JSON-Datei laden (Format: docs/wochenplan-format.md), Übersicht je Tag, entfernen. */
+/**
+ * Wochenplan als JSON-Datei laden (Format: docs/wochenplan-format.md), Übersicht je Tag, entfernen.
+ *
+ * @param week Wochenplan
+ * @param onImport wird mit dem Dateitext aufgerufen
+ * @param onClear wird beim Entfernen aufgerufen
+ */
 @Composable
 internal fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport, onClear: () -> Unit) {
     val context = LocalContext.current

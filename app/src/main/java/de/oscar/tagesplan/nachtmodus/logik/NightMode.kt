@@ -15,20 +15,38 @@ object NightMode {
     /** Ende der Nacht ohne Block „Aufstehen“ im Plan. */
     val NIGHT_END_FALLBACK: LocalTime = LocalTime.of(6, 0)
 
-    /** Liegt [now] in [from, to), auch über Mitternacht? Gleiche Zeiten = nie. */
+    /**
+     * Liegt [now] in [from, to), auch über Mitternacht? Gleiche Zeiten = nie.
+     *
+     * @param now aktueller Zeitpunkt
+     * @param from Anfang bzw. Ausgangswert
+     * @param to Ende bzw. Zielwert
+     * @return true, wenn in der Nacht
+     */
     fun inNight(now: LocalTime, from: LocalTime, to: LocalTime): Boolean = when {
         from == to -> false
         from < to -> now >= from && now < to
         else -> now >= from || now < to
     }
 
-    /** Nächstes [from] echt nach [now]. */
+    /**
+     * Nächstes [from] echt nach [now].
+     *
+     * @param now aktueller Zeitpunkt
+     * @param from Anfang bzw. Ausgangswert
+     * @return Zeitpunkt
+     */
     fun nextStart(now: LocalDateTime, from: LocalTime): LocalDateTime {
         val today = now.toLocalDate().atTime(from)
         return if (today.isAfter(now)) today else today.plusDays(1)
     }
 
-    /** Versatz gegen Einbrennen in Schritten (je -2..2), wechselt alle 3 Minuten. */
+    /**
+     * Versatz gegen Einbrennen in Schritten (je -2..2), wechselt alle 3 Minuten.
+     *
+     * @param minute Minute seit Mitternacht
+     * @return Versatz (x, y)
+     */
     fun burnInStep(minute: Long): Pair<Int, Int> {
         val k = minute / 3
         return (k % 5 - 2).toInt() to (k / 5 % 5 - 2).toInt()

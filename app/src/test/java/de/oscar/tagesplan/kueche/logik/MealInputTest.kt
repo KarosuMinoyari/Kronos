@@ -1,3 +1,4 @@
+/* Unit-Tests zu MealInput. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.global.logik.Meal
@@ -6,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu MealInput; die Testnamen beschreiben den jeweiligen Fall. */
 class MealInputTest {
     private val input = MealInput(
         InputKind.Meal, Meal.Lunch, away = true,

@@ -43,6 +43,11 @@ import kotlinx.coroutines.launch
 /**
  * Name eines Auswärts-Gerichts mit „Nährwerte suchen“: Treffer antippen, Menge eingeben, [onApply] bekommt die
  * umgerechneten Werte und die Gramm. Netz nur auf den Knopf.
+ *
+ * @param name Name
+ * @param onName wird bei Änderung des Namens aufgerufen
+ * @param onSearched wird beim Start einer Suche aufgerufen
+ * @param onApply wird mit den Werten und den Gramm aufgerufen
  */
 @Composable
 internal fun NutritionSearch(name: String, onName: (String) -> Unit, onSearched: () -> Unit = {}, onApply: (Facts, Double) -> Unit) {

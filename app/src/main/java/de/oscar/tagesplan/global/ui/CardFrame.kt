@@ -59,6 +59,15 @@ private val MovingFrames = setOf("frame_segment", "frame_prism", "frame_counter"
  * [rebuildKey]: wechselt er (z. B. neuer Block), baut sich das Hologramm neu auf.
  * Animiert nur, solange [motion] true ist (Karte sichtbar und in den Optionen erlaubt), mit [fps] Bildern pro Sekunde (15/30/60).
  * [scale] verkleinert Linien und Abstände für Vorschauen.
+ *
+ * @param frameId Shop-ID des Kartenrahmens
+ * @param paint Rahmenfarbe
+ * @param motion true, wenn Bewegung erlaubt ist
+ * @param fps Bilder pro Sekunde
+ * @param scale Vergrößerungsfaktor der Linien
+ * @param rebuildKey bei Änderung baut sich der Rahmen neu auf
+ * @param level Stufe (1 bis 3)
+ * @return Modifier mit Rahmen
  */
 @Composable
 fun Modifier.cardFrame(
@@ -94,8 +103,19 @@ fun Modifier.cardFrame(
     // Pfade werden nur bei Größenwechsel neu gebaut; time/build werden erst beim Zeichnen gelesen (kein Neuaufbau).
     return drawWithCache {
         val u = density * scale
+        /**
+         * Strichbreite in px, mindestens 1.
+         *
+         * @param dp Länge in dp
+         * @return Breite in px
+         */
         fun w(dp: Float) = max(1f, dp * u)
-        /** Lage 0..1 in einem Zyklus von [seconds] (muss 60 teilen). Nur beim Zeichnen aufrufen. */
+        /**
+         * Lage 0..1 in einem Zyklus von [seconds] (muss 60 teilen). Nur beim Zeichnen aufrufen.
+         *
+         * @param seconds Dauer eines Zyklus in Sekunden
+         * @return Lage 0 bis 1
+         */
         fun cycle(seconds: Float) = (time % seconds) / seconds
         val tau = 2 * PI.toFloat()
         val bright = lerp(color, Color.White, 0.55f)
@@ -103,9 +123,20 @@ fun Modifier.cardFrame(
         val stops = (paint.stops + paint.stops.first()).map { it.toArgb() }.toIntArray() // geschlossen, ohne Naht
         val rotation = android.graphics.Matrix()
         val layer = Paint()
-        /** Ein Rahmen (Stufe 1 = nur dieser) mit der Außenkante [outer]. */
+        /**
+         * Ein Rahmen (Stufe 1 = nur dieser) mit der Außenkante [outer].
+         *
+         * @param outer Außenkante
+         * @return Zeichenfunktion eines Rahmens
+         */
         fun ring(outer: Rect): DrawScope.() -> Unit {
             val inner = outer.deflate(w(FRAME_INNER_DP))
+            /**
+             * Fasst einen Zeichenblock als Wert.
+             *
+             * @param block Block des Tagesplans
+             * @return derselbe Block
+             */
             fun draw(block: DrawScope.() -> Unit) = block
             return when (frameId) {
                 "frame_bevel" -> {
@@ -258,6 +289,7 @@ fun Modifier.cardFrame(
         // Stufe 2/3: derselbe Rahmen nochmal, gestaffelt nach innen und blasser.
         val rings = (0 until level.coerceIn(1, FRAME_MAX_LEVEL)).map { ring(Rect(Offset.Zero, size).deflate(w(FRAME_EDGE_DP) + it * w(FRAME_RING_GAP_DP))) }
         val ringPaints = rings.indices.map { Paint().apply { alpha = FRAME_RING_ALPHAS[it] } }
+        /** Zeichnet alle Rahmen der Stufe, innere blasser. */
         fun DrawScope.drawRings() = rings.forEachIndexed { i, draw ->
             if (i == 0) draw() else {
                 drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), ringPaints[i]) }
@@ -291,6 +323,9 @@ fun Modifier.cardFrame(
  * Ruft [tick] etwa [fps]-mal pro Sekunde auf, jeweils im nächsten Display-Bild (kein Ruckeln durch Versatz).
  * Dazwischen schläft die Coroutine; bei 15 fps wird also nur jedes vierte Display-Bild neu gezeichnet.
  * Endet, wenn [tick] false liefert oder die Karte unsichtbar wird (LaunchedEffect bricht ab).
+ *
+ * @param fps Bilder pro Sekunde
+ * @param tick wird je Bild aufgerufen; false beendet den Takt
  */
 internal suspend fun ticker(fps: Int, tick: (now: Long) -> Boolean) {
     val interval = frameIntervalMs(fps)
@@ -303,14 +338,27 @@ internal suspend fun ticker(fps: Int, tick: (now: Long) -> Boolean) {
     }
 }
 
-/** Rechteck mit abgeschrägten Ecken (Fase [c]). */
+/**
+ * Rechteck mit abgeschrägten Ecken (Fase [c]).
+ *
+ * @param r Rechteck
+ * @param c Größe der Fase
+ * @return Pfad
+ */
 private fun chamfer(r: Rect, c: Float) = Path().apply {
     moveTo(r.left + c, r.top); lineTo(r.right - c, r.top); lineTo(r.right, r.top + c)
     lineTo(r.right, r.bottom - c); lineTo(r.right - c, r.bottom); lineTo(r.left + c, r.bottom)
     lineTo(r.left, r.bottom - c); lineTo(r.left, r.top + c); close()
 }
 
-/** Vier Eckwinkel der Schenkellänge [len]; mit [cut] folgen sie einer abgeschrägten Ecke. */
+/**
+ * Vier Eckwinkel der Schenkellänge [len]; mit [cut] folgen sie einer abgeschrägten Ecke.
+ *
+ * @param r Rechteck
+ * @param len Länge
+ * @param cut Größe der Fase
+ * @return Pfad
+ */
 private fun brackets(r: Rect, len: Float, cut: Float = 0f) = Path().apply {
     val corners = listOf(
         Triple(r.topLeft, 1f, 1f), Triple(r.topRight, -1f, 1f),
@@ -324,7 +372,14 @@ private fun brackets(r: Rect, len: Float, cut: Float = 0f) = Path().apply {
     }
 }
 
-/** Teilstück der geschlossenen Kontur von [from] bis [to]; über den Startpunkt hinweg zusammengesetzt (in beide Richtungen). */
+/**
+ * Teilstück der geschlossenen Kontur von [from] bis [to]; über den Startpunkt hinweg zusammengesetzt (in beide Richtungen).
+ *
+ * @param m Messung der Kontur
+ * @param from Anfang bzw. Ausgangswert
+ * @param to Ende bzw. Zielwert
+ * @return Pfad des Teilstücks
+ */
 private fun segment(m: PathMeasure, from: Float, to: Float) = Path().apply {
     val len = m.length
     when {
@@ -340,11 +395,25 @@ private fun segment(m: PathMeasure, from: Float, to: Float) = Path().apply {
     }
 }
 
+/**
+ * Misst eine geschlossene Kontur.
+ *
+ * @param path Pfad
+ * @return Messung
+ */
 private fun measureOf(path: Path) = PathMeasure().apply { setPath(path, true) }
 
 /**
  * Glanz als Komet an Position [at] (0..1 der Kontur): Kopf hell, Schweif blasser.
  * [reverse] legt den Schweif auf die andere Seite (für Lauf gegen den Uhrzeigersinn).
+ *
+ * @param m Messung der Kontur
+ * @param at Position auf der Kontur (0 bis 1)
+ * @param color Farbe
+ * @param width Breite
+ * @param length Länge
+ * @param strength Stärke (0 bis 1)
+ * @param reverse true = gegen den Uhrzeigersinn
  */
 private fun DrawScope.sheen(
     m: PathMeasure, at: Float, color: Color, width: Float,
@@ -359,7 +428,14 @@ private fun DrawScope.sheen(
     }
 }
 
-/** Weicher Schein ohne Unschärfe-Filter: zwei breite, sehr blasse Striche unter der Linie. */
+/**
+ * Weicher Schein ohne Unschärfe-Filter: zwei breite, sehr blasse Striche unter der Linie.
+ *
+ * @param path Pfad
+ * @param color Farbe
+ * @param width Breite
+ * @param strength Stärke (0 bis 1)
+ */
 private fun DrawScope.glow(path: Path, color: Color, width: Float, strength: Float) {
     drawPath(path, color.copy(alpha = 0.07f * strength), style = Stroke(width * 8))
     drawPath(path, color.copy(alpha = 0.14f * strength), style = Stroke(width * 3.5f))

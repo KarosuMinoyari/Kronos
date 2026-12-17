@@ -1,3 +1,4 @@
+/* Unit-Tests zu ShopState. */
 package de.oscar.tagesplan.global.logik
 
 import de.oscar.tagesplan.global.daten.Backgrounds
@@ -16,6 +17,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit-Tests zu ShopState; die Testnamen beschreiben den jeweiligen Fall. */
 class ShopStateTest {
     private val free = Frames.first { it.id == DefaultFrameId }
     private val bevel = Frames.first { it.id == "frame_bevel" } // 40 P

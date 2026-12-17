@@ -30,6 +30,11 @@ import java.time.LocalDate
 /**
  * Wahl des Effekts (Automatisch, Aus oder ein gekaufter), je Effekt Restlaufzeit und Stufe mit Schichtzahl, dazu
  * Upgrade auf eine stärkere Stufe gegen Punkte. Seit 1.31.0 gibt es Effekte nur im Shop (keine Streak-Freischaltung).
+ *
+ * @param shop Käufe und Auswahl aus dem Shop
+ * @param points Punkte
+ * @param onShopChange wird mit dem geänderten Shop-Stand aufgerufen
+ * @param onUpgrade wird zum Aufwerten aufgerufen
  */
 @Composable
 internal fun EffectSettings(shop: ShopState, points: Int, onShopChange: (ShopState) -> Unit, onUpgrade: (LockEffect) -> Unit) {

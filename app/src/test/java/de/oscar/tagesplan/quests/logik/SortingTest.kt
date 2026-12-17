@@ -1,3 +1,4 @@
+/* Unit-Tests zu Sorting. */
 package de.oscar.tagesplan.quests.logik
 
 import de.oscar.tagesplan.global.daten.Quest
@@ -16,6 +17,7 @@ import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/** Unit-Tests zu Sorting; die Testnamen beschreiben den jeweiligen Fall. */
 class SortingTest {
     private val late = TodoItem("late", "Abend", LocalTime.of(18, 30))
     private val none = TodoItem("none", "Ohne")

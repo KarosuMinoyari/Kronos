@@ -41,7 +41,15 @@ import de.oscar.tagesplan.global.ui.theme.BlockColors
 import de.oscar.tagesplan.global.ui.theme.Ink
 import de.oscar.tagesplan.global.ui.theme.Type
 
-/** Aufgeklappter Editor für einen Block. [onSave] gibt einen Fehlertext zurück oder null. */
+/**
+ * Aufgeklappter Editor für einen Block. [onSave] gibt einen Fehlertext zurück oder null.
+ *
+ * @param initial Ausgangswert beim Öffnen
+ * @param canDelete true = Löschen anbieten
+ * @param onSave wird mit dem Ergebnis beim Speichern aufgerufen
+ * @param onDelete wird beim Löschen aufgerufen
+ * @param onCancel wird beim Abbrechen aufgerufen
+ */
 @Composable
 internal fun BlockEditor(
     initial: PlanBlock,
