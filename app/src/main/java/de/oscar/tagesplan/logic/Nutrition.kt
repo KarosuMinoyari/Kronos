@@ -127,7 +127,7 @@ fun weekShares(
 ): Map<Nutrient, Double> {
     val total = Nutrient.entries.associateWith { 0.0 }.toMutableMap()
     recentMeals(meals, today).forEach { m -> nutrientsOf(m.used, table, facts).forEach { (n, v) -> total[n] = total.getValue(n) + v } }
-    away.filter { it.away && !it.day.isAfter(today) && it.day.isAfter(today.minusDays(NUTRITION_DAYS.toLong())) }
+    away.filter { (it.away || it.facts != null) && !it.day.isAfter(today) && it.day.isAfter(today.minusDays(NUTRITION_DAYS.toLong())) }
         .forEach { r -> awayNutrients(r)?.forEach { (n, v) -> total[n] = total.getValue(n) + v } }
     return Nutrient.entries.associateWith { n -> total.getValue(n) / ((daily[n] ?: n.dailyDefault) * NUTRITION_DAYS * NUTRITION_MEAL_SHARE) }
 }

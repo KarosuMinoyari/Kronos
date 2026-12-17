@@ -17,8 +17,9 @@ class PantryTest {
         assertEquals(Ingredient("Salz"), pantry[1]) // ohne Zahl: unverändert
         pantry = cook(pantry, listOf(Ingredient("reis", 900.0, "g")))
         assertEquals(0.0, pantry[0].amount!!, 1e-9) // nie negativ
-        // andere Einheit wird nicht abgezogen
-        assertEquals(500.0, cook(listOf(rice), listOf(Ingredient("Reis", 1.0, "kg")))[0].amount!!, 1e-9)
+        // kg wird in g umgerechnet, unvereinbare Einheit nicht abgezogen
+        assertEquals(0.0, cook(listOf(rice), listOf(Ingredient("Reis", 1.0, "kg")))[0].amount!!, 1e-9)
+        assertEquals(500.0, cook(listOf(rice), listOf(Ingredient("Reis", 1.0, "Dose")))[0].amount!!, 1e-9)
     }
 
     @Test fun stapleBelowMinimumGoesOnShoppingListOnce() {

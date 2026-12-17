@@ -138,6 +138,8 @@ data class MealRecord(
     val edited: Boolean = false,
     /** Auswärts: Gewicht der Portion in g (optional); der Name des Gerichts steht in [dish]. */
     val grams: Int? = null,
+    /** Gegessene Zutaten (seit 1.45.0); [used] ist nur, was davon wirklich vom Vorrat abging. */
+    val eaten: List<Ingredient> = emptyList(),
 )
 
 /** Was [cook] wirklich abgezogen hat (Vorrat vorher minus nachher). */

@@ -32,9 +32,45 @@ data class DinnerChoice(val dishId: String, val day: LocalDate)
 const val DEFAULT_READY_THRESHOLD = 2
 val DefaultKitchenReminder: LocalTime = LocalTime.of(16, 0)
 
-private val Units = listOf("g", "kg", "ml", "l", "EL", "TL", "Stk", "Prise", "Dose", "Dosen", "Pck", "Bund", "Glas")
+private val Units = listOf("g", "kg", "ml", "l", "EL", "TL", "Stk", "Scheibe", "Scheiben", "Prise", "Dose", "Dosen", "Pck", "Bund", "Glas")
 
 private fun key(name: String) = name.trim().lowercase(Locale.GERMAN)
+
+/** Grundeinheit und Faktor: Stück und Scheiben zählen gleich, kg→g, l→ml. */
+private fun countUnit(unit: String): Pair<String, Double> = when (val u = unit.trim().lowercase(Locale.GERMAN)) {
+    "kg" -> "g" to 1000.0
+    "l" -> "ml" to 1000.0
+    "", "stk", "scheibe", "scheiben" -> "stk" to 1.0
+    "dosen" -> "dose" to 1.0
+    else -> u to 1.0
+}
+
+/** [amount] in [from] umgerechnet nach [to]; null, wenn die Einheiten nicht zusammenpassen (z. B. Pck und Scheiben). */
+fun convertAmount(amount: Double, from: String, to: String): Double? {
+    val (a, fa) = countUnit(from)
+    val (b, fb) = countUnit(to)
+    return if (a == b) Math.round(amount * fa / fb * 1000) / 1000.0 else null
+}
+
+private val ToastNames = setOf("toastbrot", "buttertoast", "sandwichtoast")
+
+/** Name zum Abgleichen: ohne vorangestelltes „Scheiben“ (ältere Einträge) und mit „Toastbrot“ = „Toast“. */
+private fun stockName(name: String) = key(name).removePrefix("scheiben ").removePrefix("scheibe ").let { if (it in ToastNames) "toast" else it }
+
+/** Stelle der Zutat im Vorrat: erst der genaue Name, sonst der angeglichene; -1 = nicht da. */
+fun pantryIndex(pantry: List<Ingredient>, name: String): Int =
+    pantry.indexOfFirst { key(it.name) == key(name) }.takeIf { it >= 0 } ?: pantry.indexOfFirst { stockName(it.name) == stockName(name) }
+
+/** Verwendete Zutaten, die sich nicht abbuchen lassen, mit Grund (für den Hinweis beim Eintragen). */
+fun notDeductible(pantry: List<Ingredient>, used: List<Ingredient>): List<String> = used.mapNotNull { u ->
+    val amount = u.amount?.takeIf { it > 0 } ?: return@mapNotNull null
+    val have = pantry.getOrNull(pantryIndex(pantry, u.name)) ?: return@mapNotNull "${u.name} (nicht im Vorrat)"
+    when {
+        have.amount == null -> "${u.name} (Vorrat ohne Menge)"
+        convertAmount(amount, u.unit, have.unit) == null -> "${u.name} (Vorrat in ${have.unit.ifEmpty { "Stück" }})"
+        else -> null
+    }
+}
 
 /** „250 g Nudeln“, „3 Eier“, „Milch“, „0,5 l Milch“ → Zutat. null bei leerem Text. */
 fun parseIngredient(text: String): Ingredient? {
@@ -105,13 +141,15 @@ fun replaceInPantry(pantry: List<Ingredient>, oldName: String, item: Ingredient)
     pantry.map { if (key(it.name) == key(oldName)) item else it }
 
 /**
- * Gekocht: die verwendeten Mengen vom Vorrat abziehen (gleiche Zutat und Einheit), nie unter 0. Zutaten ohne Zahl im
- * Vorrat oder in anderer Einheit bleiben unverändert (der Stand lässt sich von Hand setzen).
+ * Gekocht: die verwendeten Mengen vom Vorrat abziehen (passende Zutat, Einheit umgerechnet), nie unter 0. Zutaten ohne
+ * Zahl im Vorrat oder in unvereinbarer Einheit bleiben unverändert ([notDeductible] nennt sie).
  */
-fun cook(pantry: List<Ingredient>, used: List<Ingredient>): List<Ingredient> = pantry.map { have ->
-    val use = used.firstOrNull { key(it.name) == key(have.name) && it.unit == have.unit && it.amount != null } ?: return@map have
-    if (have.amount == null || have.stock == Stock.Empty) return@map have
-    have.copy(amount = (have.amount - use.amount!!).coerceAtLeast(0.0))
+fun cook(pantry: List<Ingredient>, used: List<Ingredient>): List<Ingredient> = used.fold(pantry) { acc, use ->
+    val i = pantryIndex(acc, use.name)
+    val have = acc.getOrNull(i) ?: return@fold acc
+    if (use.amount == null || have.amount == null || have.stock == Stock.Empty) return@fold acc
+    val minus = convertAmount(use.amount, use.unit, have.unit) ?: return@fold acc
+    acc.toMutableList().also { it[i] = have.copy(amount = (Math.round((have.amount - minus) * 1000) / 1000.0).coerceAtLeast(0.0)) }
 }
 
 /** Schrittweite für Plus/Minus beim Anpassen einer Menge. */
@@ -174,10 +212,12 @@ private fun addTo(list: List<Ingredient>, item: Ingredient, max: Boolean = false
  * (ein „leer“ zählt als 0); der von Hand gesetzte Stand gilt danach nicht mehr, Standardsache und Mindestmenge bleiben.
  * Vorbereitet für den Kassenbon-Scan: die geprüften Posten des Prüf-Bildschirms gehen ebenfalls hierüber.
  */
-fun addToPantry(pantry: List<Ingredient>, items: List<Ingredient>): List<Ingredient> = items.fold(pantry) { acc, item ->
-    val i = acc.indexOfFirst { key(it.name) == key(item.name) }
-    if (i < 0) return@fold acc + item.copy(stock = null)
+fun addToPantry(pantry: List<Ingredient>, items: List<Ingredient>): List<Ingredient> = items.fold(pantry) { acc, bought ->
+    val i = pantryIndex(acc, bought.name)
+    if (i < 0) return@fold acc + bought.copy(stock = null)
     val old = acc[i]
+    val converted = bought.amount?.let { convertAmount(it, bought.unit, old.unit) }
+    val item = if (converted == null) bought else bought.copy(amount = converted, unit = old.unit)
     val base = if (old.stock == Stock.Empty) 0.0 else old.amount
     val merged = when {
         item.amount == null -> old.copy(stock = null)

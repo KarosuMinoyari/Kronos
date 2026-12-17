@@ -119,7 +119,7 @@ fun nextRecap(now: LocalDateTime, time: LocalTime): LocalDateTime {
 
 /** Ältere gekochte Einträge ohne Kalorien aus den abgezogenen Mengen ergänzen. */
 fun fillKcal(records: List<MealRecord>, table: List<Food>, facts: Map<String, Facts> = emptyMap()): List<MealRecord> =
-    records.map { if (it.kcal == null && !it.away && it.used.isNotEmpty()) it.copy(kcal = cookedKcal(it.used, table, facts)) else it }
+    records.map { if (it.kcal == null && !it.away && (it.eaten.isNotEmpty() || it.used.isNotEmpty())) it.copy(kcal = cookedKcal(it.eaten.ifEmpty { it.used }, table, facts)) else it }
 
 /** Preisfelder rechnen bei Gramm und Milliliter je 100, sonst je Einheit. */
 fun priceAmount(unit: String): Double = if (unit.trim().lowercase() in setOf("g", "ml")) 100.0 else 1.0

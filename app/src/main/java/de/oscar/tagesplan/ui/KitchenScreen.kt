@@ -340,6 +340,7 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
                                 } else {
                                     PantryRow(
                                         item,
+                                        store.dayStart.firstOrNull { it.name == item.name },
                                         onStep = { steps ->
                                             val next = adjustAmount(item.amount ?: 0.0, item.unit, steps)
                                             setPantry(replaceInPantry(pantry, item.name, item.copy(amount = next, stock = null)))
@@ -538,7 +539,7 @@ private fun QuickAdd(onSave: (Ingredient, Int?) -> Unit, onClose: () -> Unit) {
 
 /** Zeile im Vorrat: Menge, Status, Plus und Minus; Antippen öffnet den Editor. */
 @Composable
-private fun PantryRow(item: Ingredient, onStep: (Int) -> Unit, onOpen: () -> Unit) {
+private fun PantryRow(item: Ingredient, start: Ingredient?, onStep: (Int) -> Unit, onOpen: () -> Unit) {
     val low = isLow(item)
     Column(Modifier.clickable(role = Role.Button, onClick = onOpen)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -550,6 +551,7 @@ private fun PantryRow(item: Ingredient, onStep: (Int) -> Unit, onOpen: () -> Uni
                 Text(formatIngredient(item), style = Type.RowTitle, color = Ink.Primary)
                 val state = listOfNotNull(
                     item.stock?.let { "Stand: ${it.label}" },
+                    start?.amount?.takeIf { it != item.amount }?.let { "heute früh ${formatAmount(it)} ${start.unit}".trimEnd() },
                     if (item.staple) "Standard" + (item.minimum?.let { " ab ${formatAmount(it)} ${item.unit}".trimEnd() } ?: "") else null,
                     if (low) "knapp" else null,
                 ).joinToString(" · ")

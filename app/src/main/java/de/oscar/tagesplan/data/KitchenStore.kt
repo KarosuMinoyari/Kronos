@@ -42,7 +42,20 @@ class KitchenStore(context: Context) {
 
     var pantry: List<Ingredient>
         get() = prefs.getString("pantry", null)?.let(::decodePantry).orEmpty()
-        set(v) = prefs.edit().putString("pantry", encodePantry(v)).apply()
+        set(v) {
+            val edit = prefs.edit()
+            // Erste Änderung des Tages: den Stand davor als „heute früh“ festhalten.
+            val today = LocalDate.now().toString()
+            if (prefs.getString("dayStartDay", null) != today) {
+                edit.putString("dayStartDay", today).putString("dayStart", prefs.getString("pantry", ""))
+            }
+            edit.putString("pantry", encodePantry(v)).apply()
+        }
+
+    /** Vorrat, wie er am Anfang des Tages war (ohne Änderung heute: der jetzige). */
+    val dayStart: List<Ingredient>
+        get() = if (prefs.getString("dayStartDay", null) != LocalDate.now().toString()) pantry
+        else prefs.getString("dayStart", null)?.let(::decodePantry).orEmpty()
 
     var dishes: List<Dish>
         get() = prefs.getString("dishes", null)?.let(::decodeDishes).orEmpty()

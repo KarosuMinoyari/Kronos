@@ -92,6 +92,8 @@ class NutritionScanTest {
         assertNull(awayNutrients(MealRecord(day, Meal.Lunch, true, 450, kcal = 700)))
         val shares = weekShares(emptyList(), day, table, refs, away = listOf(read))
         assertEquals(30.0 / (Nutrient.Protein.dailyDefault * NUTRITION_DAYS * NUTRITION_MEAL_SHARE), shares.getValue(Nutrient.Protein), 1e-9)
-        assertEquals(0.0, weekShares(emptyList(), day, table, refs, away = listOf(read.copy(away = false))).getValue(Nutrient.Protein), 0.0)
+        // Selbst gekocht mit eigenen Werten (von Hand, seit 1.45.0) zählt über den Eintrag, ohne eigene Werte nicht.
+        assertEquals(shares, weekShares(emptyList(), day, table, refs, away = listOf(read.copy(away = false))))
+        assertEquals(0.0, weekShares(emptyList(), day, table, refs, away = listOf(read.copy(away = false, facts = null))).getValue(Nutrient.Protein), 0.0)
     }
 }

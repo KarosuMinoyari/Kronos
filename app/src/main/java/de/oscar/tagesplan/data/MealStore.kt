@@ -60,6 +60,7 @@ class MealStore(private val context: Context) {
                     o.optString("time").takeIf { it.isNotEmpty() }?.let { runCatching { LocalTime.parse(it) }.getOrNull() },
                     o.optBoolean("edited"),
                     if (o.has("grams")) o.getInt("grams") else null,
+                    decodePantry(o.optString("eaten")).orEmpty(),
                 )
             }
         }.getOrDefault(emptyList())
@@ -68,7 +69,7 @@ class MealStore(private val context: Context) {
             v.forEach { r ->
                 a.put(
                     JSONObject().put("day", r.day.toString()).put("meal", r.meal.name).put("away", r.away).put("cents", r.cents)
-                        .put("unknown", r.unknown).put("dish", r.dish).put("used", encodePantry(r.used)).put("kcal", r.kcal).put("facts", r.facts?.let(::encodeFact)).put("time", r.time?.toString()).put("edited", r.edited).put("grams", r.grams),
+                        .put("unknown", r.unknown).put("dish", r.dish).put("used", encodePantry(r.used)).put("kcal", r.kcal).put("facts", r.facts?.let(::encodeFact)).put("time", r.time?.toString()).put("edited", r.edited).put("grams", r.grams).put("eaten", encodePantry(r.eaten)),
                 )
             }
             prefs.edit().putString("records", a.toString()).apply()
@@ -107,25 +108,66 @@ class MealStore(private val context: Context) {
 
     // ---- Verlauf: Mahlzeiten nachträglich ändern, nachtragen, löschen ----
 
+    /** Gegessene Mengen eines gekochten Eintrags; ältere haben nur den Nährwert-Eintrag bzw. das Abgebuchte. */
+    fun eatenOf(r: MealRecord): List<Ingredient> = r.eaten.ifEmpty {
+        KitchenStore(context).cookedMeals.firstOrNull { it.day == r.day && it.name == cookedName(r) }?.used ?: r.used
+    }
+
+    private fun cookedName(r: MealRecord) = r.dish ?: "Eigenes Gericht"
+
+    /** Einträge mit eigenen Nährwerten haben keinen Nährwert-Eintrag (siehe weekShares). */
+    private fun cookedWithout(cooked: List<CookedMeal>, r: MealRecord) =
+        if (r.away || r.facts != null) cooked else removeCooked(cooked, r.day, cookedName(r))
+
     /**
-     * [old] durch [draft] ersetzen (null = Nachtrag). Selbst gekocht: die alte Menge geht zurück in den Vorrat, die neuen
-     * [amounts] werden abgezogen (nie unter null), der Nährwert-Eintrag wird ersetzt. Haken und Punkte der Mahlzeit bleiben
-     * unberührt, damit Tages-Rating und Streak nicht rückwirkend kippen.
+     * [old] durch [draft] ersetzen (null = Nachtrag). Selbst gekocht: gebucht wird nur der Unterschied zum alten Stand
+     * (alte Menge zurück, [amounts] abziehen, nie unter null); bei gleichen Mengen bleibt der Vorrat unberührt.
+     * Haken und Punkte bleiben, damit Tages-Rating und Streak nicht rückwirkend kippen.
      */
     fun saveRecord(old: MealRecord?, draft: MealRecord, amounts: List<Ingredient>?) {
         val kitchen = KitchenStore(context)
         val fresh = if (draft.away) null else amounts
-        val redo = recook(kitchen.pantry, old?.takeIf { !it.away }?.used.orEmpty(), fresh)
-        if (old != null || fresh != null) kitchen.pantry = redo.pantry
-        var cooked = if (old != null && !old.away) removeCooked(kitchen.cookedMeals, old.day, old.dish) else kitchen.cookedMeals
-        if (fresh != null) cooked = cooked + CookedMeal(draft.day, draft.dish ?: "Eigenes Gericht", fresh)
+        val oldUsed = old?.takeIf { !it.away }?.used.orEmpty()
+        val same = old != null && !old.away && fresh != null && fresh == eatenOf(old)
+        var cooked = if (old != null) cookedWithout(kitchen.cookedMeals, old) else kitchen.cookedMeals
+        var used = oldUsed
+        if (!same) {
+            val redo = recook(kitchen.pantry, oldUsed, fresh)
+            if (redo.pantry != kitchen.pantry) {
+                KitchenReminder.notifyLow(context, newlyLow(kitchen.pantry, redo.pantry))
+                kitchen.pantry = redo.pantry
+            }
+            used = redo.used
+        }
+        val record = draft.copy(used = used.takeIf { fresh != null }.orEmpty(), eaten = fresh.orEmpty(), edited = old != null)
+        if (fresh != null && record.facts == null) cooked = cooked + CookedMeal(record.day, cookedName(record), fresh)
         kitchen.cookedMeals = cooked
-        val record = draft.copy(used = redo.used.takeIf { fresh != null }.orEmpty(), edited = old != null)
         val list = records.toMutableList()
         val i = if (old == null) -1 else list.indexOf(old)
         if (i >= 0) list[i] = record else list.add(record)
         records = list
+        unskip(record.day, record.meal)
         BudgetAlert.check(context)
+    }
+
+    // ---- „Nicht gegessen“ ----
+
+    private fun skipKey(day: LocalDate, meal: Meal) = "$day|${meal.name}"
+
+    fun skipped(day: LocalDate, meal: Meal) = skipKey(day, meal) in prefs.getStringSet("skipped", null).orEmpty()
+
+    private fun unskip(day: LocalDate, meal: Meal) =
+        prefs.edit().putStringSet("skipped", prefs.getStringSet("skipped", null).orEmpty() - skipKey(day, meal)).apply()
+
+    /** Mahlzeit nicht gegessen: alle Einträge dieses Tages dazu weg, Zutaten zurück; heute auch der Haken. */
+    fun skip(day: LocalDate, meal: Meal) {
+        records.filter { it.day == day && it.meal == meal }.forEach(::deleteRecord)
+        prefs.edit().putStringSet("skipped", prefs.getStringSet("skipped", null).orEmpty() + skipKey(day, meal)).apply()
+        if (day == LocalDate.now() && done(meal, day)) {
+            val quests = QuestStore(context)
+            quests.save(completeTodo(quests.load(), todo(meal), day))
+            if (meal == Meal.Breakfast) Alarm.sync(context)
+        }
     }
 
     /** Online geschätzte Nährwerte an einen Eintrag hängen (ohne „bearbeitet“-Markierung). */
@@ -137,7 +179,7 @@ class MealStore(private val context: Context) {
         val kitchen = KitchenStore(context)
         if (!old.away) {
             kitchen.pantry = recook(kitchen.pantry, old.used, null).pantry
-            kitchen.cookedMeals = removeCooked(kitchen.cookedMeals, old.day, old.dish)
+            kitchen.cookedMeals = cookedWithout(kitchen.cookedMeals, old)
         }
         records = records.toMutableList().also { it.remove(old) }
     }
@@ -156,6 +198,8 @@ class MealStore(private val context: Context) {
         if (done(meal, today)) return // z. B. Doppeltipp
         val quests = QuestStore(context)
         quests.save(completeTodo(quests.load(), todo(meal), today))
+        records.filter { it.day == today && it.meal == meal }.forEach(::deleteRecord)
+        unskip(today, meal)
         var record = MealRecord(today, meal, away, cents, time = nowMinute(), kcal = awayFacts?.kcal?.let { Math.round(it).toInt() }.takeIf { away }, facts = awayFacts.takeIf { away }, dish = name?.trim()?.takeIf { away && it.isNotEmpty() }, grams = grams.takeIf { away })
         if (!away && dish != null) {
             val kitchen = KitchenStore(context)
@@ -166,9 +210,9 @@ class MealStore(private val context: Context) {
             kitchen.addCooked(CookedMeal(today, dish.name, amounts))
             kitchen.lastCooked = dish.name to today
             val cost = mealCost(amounts, prices)
-            record = record.copy(cents = cost.cents, unknown = cost.unknown.size, dish = dish.name, used = deducted(before, after), kcal = cookedKcal(amounts, loadNutritionTable(context), kitchen.facts))
+            record = record.copy(cents = cost.cents, unknown = cost.unknown.size, dish = dish.name, used = deducted(before, after), eaten = amounts, kcal = cookedKcal(amounts, loadNutritionTable(context), kitchen.facts))
         }
-        records = records.filterNot { it.day == today && it.meal == meal } + record
+        records = records + record
         BudgetAlert.check(context)
         if (meal == Meal.Breakfast) stopMorningAlarm()
     }
@@ -182,11 +226,7 @@ class MealStore(private val context: Context) {
         records.firstOrNull { it.day == today && it.meal == meal }?.let { r ->
             val kitchen = KitchenStore(context)
             if (r.used.isNotEmpty()) kitchen.pantry = addToPantry(kitchen.pantry, r.used)
-            r.dish?.takeIf { !r.away }?.let { name ->
-                val cooked = kitchen.cookedMeals
-                val i = cooked.indexOfLast { it.day == today && it.name == name }
-                if (i >= 0) kitchen.cookedMeals = cooked.filterIndexed { k, _ -> k != i }
-            }
+            kitchen.cookedMeals = cookedWithout(kitchen.cookedMeals, r)
             records = records - r
         }
         if (meal == Meal.Breakfast) Alarm.sync(context)

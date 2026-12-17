@@ -62,6 +62,8 @@ import de.oscar.tagesplan.logic.REPEAT_LIMIT_MINUTES
 import de.oscar.tagesplan.logic.ScanResult
 import de.oscar.tagesplan.logic.Snack
 import de.oscar.tagesplan.logic.adjustAmount
+import de.oscar.tagesplan.logic.notDeductible
+import de.oscar.tagesplan.logic.Ingredient
 import de.oscar.tagesplan.logic.dinnerOn
 import de.oscar.tagesplan.logic.formatAmount
 import de.oscar.tagesplan.logic.formatClock
@@ -375,6 +377,7 @@ private fun MealBody(ui: MealUi, scanner: Scanner, store: MealStore, kitchen: Ki
                 }
             }
         }
+        NotDeducted(kitchen.pantry, input.amounts)
         if (dish != null) {
             val cost = remember(input.amounts) { mealCost(input.amounts, store.prices) }
             Text(
@@ -451,6 +454,14 @@ private fun SnackBody(ui: MealUi, scanner: Scanner, store: MealStore) {
         contentAlignment = Alignment.Center,
     ) { Label(if (old != null) "Speichern" else "Eintragen", color = Ink.Background) }
     if (old != null) TextAction("Löschen", BlockColors.Red) { store.replaceSnack(old, null); ui.close(); ui.changed() }
+}
+
+@Composable
+internal fun NotDeducted(pantry: List<Ingredient>, amounts: List<Ingredient>) {
+    val names = notDeductible(pantry, amounts)
+    if (names.isNotEmpty()) {
+        Text("Wird nicht vom Vorrat abgezogen: ${names.joinToString(", ")}", style = Type.RowHint, color = BlockColors.Orange, modifier = Modifier.padding(top = 8.dp))
+    }
 }
 
 @Composable
