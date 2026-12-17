@@ -12,6 +12,6 @@ class WeekTemplateFileTest {
         val text = File("src/main/res/raw/wochenplan_vorlage.json").readText()
         val r = parseWeekPlan(text)
         assertTrue(r.toString(), r is WeekImport.Ok)
-        assertTrue((r as WeekImport.Ok).week.values.any { d -> d.template.orEmpty().any { it.alarm } })
+        assertTrue((r as WeekImport.Ok).week.days.values.any { d -> d.template.orEmpty().any { it.alarm } })
     }
 }

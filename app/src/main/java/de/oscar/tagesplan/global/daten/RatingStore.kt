@@ -107,7 +107,7 @@ class RatingStore(private val context: Context) {
     ): DayRating {
         val done = history[day].orEmpty()
         // shortcut: nimmt den heutigen Tages- und Wochenplan auch für vergangene Tage; wurde der Plan seitdem geändert, zählt der neue.
-        val checkable = week.planFor(base, day.dayOfWeek, plans.eveningChoice(day)).filter { it.points > 0 && !isAutoScored(it) }
+        val checkable = week.planFor(base, day, plans.eveningChoice(day)).filter { it.points > 0 && !isAutoScored(it) }
         val morning = morning(day)
         return rateDay(
             DayInput(

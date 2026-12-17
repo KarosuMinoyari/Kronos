@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "wochenplan": {
     "mo": {
       "vorlage": [
@@ -27,5 +27,14 @@
     "fr": [],
     "sa": [],
     "so": []
+  },
+  "daten": {
+    "2027-01-01": { "modus": "ersetzen", "notiz": "Neujahr" },
+    "2027-02-15": {
+      "notiz": "Prüfung",
+      "termine": [
+        { "von": "09:00", "bis": "11:00", "titel": "Prüfung A", "ort": "Halle 1", "typ": "uni" }
+      ]
+    }
   }
 }

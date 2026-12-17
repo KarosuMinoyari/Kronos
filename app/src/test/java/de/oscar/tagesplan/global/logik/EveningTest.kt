@@ -30,24 +30,24 @@ class EveningTest {
     private val monday = LocalDate.of(2026, 12, 14)
 
     @Test fun readsVariantsInFileOrder() {
-        val e = week.getValue(DayOfWeek.MONDAY).evening!!
+        val e = week.days.getValue(DayOfWeek.MONDAY).evening!!
         assertEquals(19 * 60, e.fromMin)
         assertEquals("zuhause", e.default)
         assertEquals(listOf("zuhause", "mensa"), e.variants.keys.toList())
         assertEquals("Zuhause", variantLabel("zuhause"))
         // Ältere Dateien ohne „abend“ unverändert.
-        assertNull(ok(mo("""{"vorlage":[{"start":"07:00","titel":"A"}]}""")).getValue(DayOfWeek.MONDAY).evening)
+        assertNull(ok(mo("""{"vorlage":[{"start":"07:00","titel":"A"}]}""")).days.getValue(DayOfWeek.MONDAY).evening)
     }
 
     @Test fun choiceReplacesBlocksFromAb() {
         val base = listOf(PlanBlock("Normal", LocalTime.of(5, 0)))
-        fun titles(choice: String?) = week.planFor(base, DayOfWeek.MONDAY, choice).map { it.title }
+        fun titles(choice: String?) = week.planFor(base, dateOf(DayOfWeek.MONDAY), choice).map { it.title }
         assertEquals(listOf("Aufstehen", "Lernen", "Kochen", "Frei", "Schlafen"), titles(null)) // standard
         assertEquals(listOf("Aufstehen", "Lernen", "Weg zur Mensa", "Mensa", "Schlafen"), titles("mensa"))
         assertEquals(titles(null), titles("gibtsnicht")) // ungültige Wahl → standard
         // Ohne eigene Vorlage gilt der normale Tagesplan bis „ab“.
         val noTemplate = ok(mo("{$abend}"))
-        assertEquals(listOf("Normal", "Kochen", "Frei", "Schlafen"), noTemplate.planFor(base, DayOfWeek.MONDAY).map { it.title })
+        assertEquals(listOf("Normal", "Kochen", "Frei", "Schlafen"), noTemplate.planFor(base, dateOf(DayOfWeek.MONDAY)).map { it.title })
     }
 
     @Test fun chipsOnlyBeforeAb() {

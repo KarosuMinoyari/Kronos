@@ -57,9 +57,10 @@ private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GE
  * @param dayPlan Plan des heutigen Tages
  * @param onPlanChange wird mit dem geänderten Plan aufgerufen
  * @param cookHint Hinweis am Koch-Block
+ * @param dayNote Notiz des Datums aus dem Wochenplan
  */
 @Composable
-fun CalendarScreen(now: LocalDateTime, plan: List<PlanBlock>, dayPlan: List<PlanBlock>, onPlanChange: (List<PlanBlock>) -> Unit, cookHint: String? = null) {
+fun CalendarScreen(now: LocalDateTime, plan: List<PlanBlock>, dayPlan: List<PlanBlock>, onPlanChange: (List<PlanBlock>) -> Unit, cookHint: String? = null, dayNote: String? = null) {
     var building by rememberSaveable { mutableStateOf(false) }
     if (building) {
         PlanBuilder(now, plan, onPlanChange, onDone = { building = false })
@@ -82,6 +83,8 @@ fun CalendarScreen(now: LocalDateTime, plan: List<PlanBlock>, dayPlan: List<Plan
             }
             Spacer(Modifier.height(8.dp))
             Text(now.format(DATE_FORMAT), style = Type.NextTitle, color = Ink.Primary)
+            // Notiz aus dem Wochenplan („daten“, z. B. „Prüfung“), nur wenn eine da ist.
+            dayNote?.takeIf { it.isNotBlank() }?.let { Text(it, style = Type.RowHint, color = Ink.Secondary, modifier = Modifier.padding(top = 4.dp)) }
             Spacer(Modifier.height(32.dp))
         }
         itemsIndexed(segments) { i, s ->

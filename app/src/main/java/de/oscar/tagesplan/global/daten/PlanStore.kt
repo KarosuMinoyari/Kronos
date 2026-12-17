@@ -3,6 +3,9 @@
  */
 package de.oscar.tagesplan.global.daten
 
+import de.oscar.tagesplan.global.logik.WeekPlanMerge.removeDateJson
+import de.oscar.tagesplan.global.logik.WeekPlanMerge.removeAllDatesJson
+import de.oscar.tagesplan.global.logik.WeekPlanMerge.mergeWeekJson
 import android.content.Context
 import de.oscar.tagesplan.global.logik.PlanCodec.decodePlan
 import de.oscar.tagesplan.global.logik.PlanCodec.encodePlan
@@ -59,13 +62,24 @@ class PlanStore(context: Context) {
     fun week(): WeekPlan? = prefs.getString("week", null)?.let { (parseWeekPlan(it) as? WeekImport.Ok)?.week }
 
     /**
-     * Prüft und speichert [json]; bei Fehler bleibt der bisherige Wochenplan.
+     * Prüft [json] und führt es mit dem Gespeicherten zusammen ([mergeWeekJson]: „wochenplan“ ersetzt die Wochentage,
+     * „daten“ kommen dazu). Bei Fehler bleibt alles, wie es war.
      *
-     * @param json JSON-Text
-     * @return Ergebnis der Prüfung
+     * @param json Inhalt der Datei
+     * @param today heutiges Datum (alte Einträge fallen weg)
+     * @return neuer Wochenplan oder Fehlertext
      */
-    fun importWeek(json: String): WeekImport = parseWeekPlan(json).also {
-        if (it is WeekImport.Ok) prefs.edit().putString("week", json).apply()
+    fun importWeek(json: String, today: LocalDate = LocalDate.now()): WeekImport {
+        val alone = parseWeekPlan(json) as? WeekImport.Ok ?: return parseWeekPlan(json)
+        val merged = runCatching { mergeWeekJson(prefs.getString("week", null), json, today) }.getOrNull()
+            ?: return WeekImport.Error("Die Datei ließ sich nicht mit dem bisherigen Wochenplan zusammenführen.")
+        return when (val r = parseWeekPlan(merged)) {
+            is WeekImport.Ok -> {
+                prefs.edit().putString("week", merged).apply()
+                WeekImport.Ok(r.week, hasWeek = alone.hasWeek, newDates = alone.newDates)
+            }
+            is WeekImport.Error -> WeekImport.Error("Zusammen mit dem bisherigen Wochenplan: ${r.message}")
+        }
     }
 
     /** Entfernt den Wochenplan. */
@@ -74,12 +88,33 @@ class PlanStore(context: Context) {
     }
 
     /**
+     * Entfernt einen Eintrag unter „daten“.
+     *
+     * @param key Schlüssel wie in der Datei
+     */
+    fun removeDate(key: String) = rewrite { removeDateJson(it, key) }
+
+    /** Entfernt alle Einträge unter „daten“, die Wochentage bleiben. */
+    fun removeAllDates() = rewrite(::removeAllDatesJson)
+
+    /**
+     * Ändert den gespeicherten Text; scheitert die Änderung, bleibt er.
+     *
+     * @param change liefert den neuen Text, null = Wochenplan löschen
+     */
+    private fun rewrite(change: (String) -> String?) {
+        val stored = prefs.getString("week", null) ?: return
+        val next = runCatching { change(stored) }.getOrElse { return }
+        prefs.edit().apply { if (next == null) remove("week") else putString("week", next) }.apply()
+    }
+
+    /**
      * Plan für [date]: Vorlage des Wochentags (sonst Tagesplan, Abend nach der Wahl des Tages) plus Termine aus dem Wochenplan.
      *
      * @param date Datum
      * @return Blöcke des Tages
      */
-    fun forDay(date: LocalDate = LocalDate.now()): List<PlanBlock> = week().planFor(load(), date.dayOfWeek, eveningChoice(date))
+    fun forDay(date: LocalDate = LocalDate.now()): List<PlanBlock> = week().planFor(load(), date, eveningChoice(date))
 
     /**
      * Abend-Wahl je Datum (nur dieser Tag; 35 Tage aufbewahrt, damit das Rating vergangene Tage richtig bewertet).

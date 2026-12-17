@@ -8,6 +8,8 @@
  */
 package de.oscar.tagesplan.global.logik
 
+import java.time.temporal.ChronoUnit
+import java.time.format.DateTimeFormatter
 import androidx.compose.ui.graphics.Color
 import de.oscar.tagesplan.global.daten.PlanBlock
 import de.oscar.tagesplan.global.logik.PlanEditing.DAY_MINUTES
@@ -57,7 +59,126 @@ data class Evening(val fromMin: Int, val default: String, val variants: Map<Stri
     fun pick(choice: String?): String = choice?.takeIf { it in variants } ?: default
 }
 
-typealias WeekPlan = Map<DayOfWeek, WeekDay>
+/**
+ * Wie ein Eintrag unter „daten“ mit dem Wochentag umgeht.
+ *
+ * @property key Wert in der Datei
+ */
+enum class DateMode(val key: String) {
+    /** Termine kommen zum Wochentag dazu (überschneidende Termine des Wochentags fallen weg), Vorlage/Abend ersetzen nur, wenn angegeben. */
+    Add("ergaenzen"),
+    /** Der Wochentag gilt an diesem Datum nicht; nur was der Eintrag selbst hat (leer = normaler Tagesplan). */
+    Replace("ersetzen");
+
+    /** Zugriff über den Wert aus der Datei. */
+    companion object {
+        /**
+         * Sucht den Modus zu einem Wert; „ergänzen“ geht auch mit Umlaut.
+         *
+         * @param key Wert aus der Datei
+         * @return Modus oder null
+         */
+        fun of(key: String) = entries.firstOrNull { it.key == key.trim().lowercase().replace("ä", "ae") }
+    }
+}
+
+/**
+ * Eintrag unter „daten“: gilt von [from] bis [to] (ein einzelner Tag: beide gleich).
+ *
+ * @property key Schlüssel aus der Datei
+ * @property from erster Tag
+ * @property to letzter Tag
+ * @property day Termine, Vorlage und Abend-Wahl des Eintrags
+ * @property mode ergänzen oder ersetzen
+ * @property like statt des eigenen Wochentags gilt dieser (z. B. Feiertag wie Sonntag)
+ * @property note Notiz für den Kalender
+ */
+data class DateEntry(
+    val key: String,
+    val from: LocalDate,
+    val to: LocalDate,
+    val day: WeekDay = WeekDay(),
+    val mode: DateMode = DateMode.Add,
+    val like: DayOfWeek? = null,
+    val note: String = "",
+) {
+    /** Länge in Tagen, 0 = ein Tag. */
+    val span: Long get() = ChronoUnit.DAYS.between(from, to)
+
+    /**
+     * Ob der Eintrag an einem Datum gilt.
+     *
+     * @param date Datum
+     * @return true, wenn im Zeitraum
+     */
+    fun covers(date: LocalDate) = !date.isBefore(from) && !date.isAfter(to)
+
+    /**
+     * Ob sich zwei Einträge überschneiden.
+     *
+     * @param o anderer Eintrag
+     * @return true bei gemeinsamen Tagen
+     */
+    fun overlaps(o: DateEntry) = !to.isBefore(o.from) && !o.to.isBefore(from)
+
+    /**
+     * Ob dieser Eintrag ganz in [o] liegt und kürzer ist: dann gilt er vor [o].
+     *
+     * @param o längerer Eintrag
+     * @return true, wenn verschachtelt
+     */
+    fun nestedIn(o: DateEntry) = span < o.span && !from.isBefore(o.from) && !to.isAfter(o.to)
+}
+
+/**
+ * Wochenplan: Wochentage, dazu einzelne Daten. Ein Datum geht dem Wochentag vor; liegen zwei Einträge übereinander,
+ * gilt der kürzere.
+ *
+ * @property days je Wochentag
+ * @property dates Einträge unter „daten“
+ * @property validFrom Wochentage gelten erst ab hier (null = immer)
+ * @property validTo Wochentage gelten bis hier (null = immer)
+ */
+data class WeekPlan(
+    val days: Map<DayOfWeek, WeekDay> = emptyMap(),
+    val dates: List<DateEntry> = emptyList(),
+    val validFrom: LocalDate? = null,
+    val validTo: LocalDate? = null,
+) {
+    /**
+     * Ob die Wochentage an einem Datum gelten.
+     *
+     * @param date Datum
+     * @return true im Gültigkeitszeitraum
+     */
+    fun inPeriod(date: LocalDate) = (validFrom == null || !date.isBefore(validFrom)) && (validTo == null || !date.isAfter(validTo))
+
+    /**
+     * Eintrag unter „daten“, der an einem Datum gilt (der kürzeste, falls mehrere).
+     *
+     * @param date Datum
+     * @return Eintrag oder null
+     */
+    fun dateEntry(date: LocalDate): DateEntry? = dates.filter { it.covers(date) }.minByOrNull { it.span }
+
+    /**
+     * Was an einem Datum gilt: Datum vor Wochentag.
+     *
+     * @param date Datum
+     * @return Tag, null = normaler Tagesplan ohne Termine
+     */
+    fun dayOn(date: LocalDate): WeekDay? {
+        val weekday = days[date.dayOfWeek]?.takeIf { inPeriod(date) }
+        val e = dateEntry(date) ?: return weekday
+        if (e.mode == DateMode.Replace) return e.day
+        val base = e.like?.let { days[it] } ?: weekday ?: return e.day
+        return WeekDay(
+            entries = (base.entries.filter { b -> e.day.entries.none { it.fromMin < b.toMin && b.fromMin < it.toMin } } + e.day.entries).sortedBy { it.fromMin },
+            template = e.day.template ?: base.template,
+            evening = e.day.evening ?: base.evening,
+        )
+    }
+}
 
 /**
  * Feste Termin-Arten (ab Format-Version 2 Pflicht), jede mit eigener Farbe und Beschriftung.
@@ -110,16 +231,40 @@ object WeekRules {
      */
     fun dayName(day: DayOfWeek): String = DayNames.getValue(day)
 
+    private val ShortDay = mapOf(
+        DayOfWeek.MONDAY to "Mo", DayOfWeek.TUESDAY to "Di", DayOfWeek.WEDNESDAY to "Mi", DayOfWeek.THURSDAY to "Do",
+        DayOfWeek.FRIDAY to "Fr", DayOfWeek.SATURDAY to "Sa", DayOfWeek.SUNDAY to "So",
+    )
+    private val DateFmt = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
     /**
-     * Plan für einen Wochentag: Vorlage des Tages (sonst [base], Abend nach [choice]) mit den Terminen darüber. Ohne Wochenplan = [base].
+     * Datum oder Zeitraum als Text, z. B. „Do 17.12.2026“ oder „Mo 21.12.2026 – Mi 06.01.2027“.
+     *
+     * @param from erster Tag
+     * @param to letzter Tag
+     * @return Beschriftung
+     */
+    fun dateLabel(from: LocalDate, to: LocalDate = from): String {
+        /**
+         * Ein Datum mit Wochentagskürzel.
+         *
+         * @param d Datum
+         * @return Text
+         */
+        fun one(d: LocalDate) = ShortDay.getValue(d.dayOfWeek) + " " + d.format(DateFmt)
+        return if (from == to) one(from) else one(from) + " – " + one(to)
+    }
+
+    /**
+     * Plan für ein Datum: Vorlage des Tages (sonst [base], Abend nach [choice]) mit den Terminen darüber. Ohne Wochenplan = [base].
      *
      * @param base normaler Tagesplan
-     * @param day betroffener Tag
+     * @param date Datum
      * @param choice gewählte Variante
      * @return Blöcke des Tages
      */
-    fun WeekPlan?.planFor(base: List<PlanBlock>, day: DayOfWeek, choice: String? = null): List<PlanBlock> {
-        val d = this?.get(day) ?: return base
+    fun WeekPlan?.planFor(base: List<PlanBlock>, date: LocalDate, choice: String? = null): List<PlanBlock> {
+        val d = this?.dayOn(date) ?: return base
         return planForDay(d.templateFor(base, choice), d.entries)
     }
 
@@ -144,7 +289,7 @@ object WeekRules {
      * @return offene Abend-Wahl oder null
      */
     fun WeekPlan?.openEvening(date: LocalDate, now: LocalTime): Evening? =
-        this?.get(date.dayOfWeek)?.evening?.takeIf { minuteOf(now) < it.fromMin }
+        this?.dayOn(date)?.evening?.takeIf { minuteOf(now) < it.fromMin }
 
     /**
      * Nächste Frage „Wo isst du heute?“: [EVENING_ASK_MINUTES] vor „ab“, nur an Tagen mit Abend-Wahl und noch ohne Wahl.
@@ -156,7 +301,7 @@ object WeekRules {
      */
     fun nextEveningAsk(week: WeekPlan?, now: LocalDateTime, chosen: (LocalDate) -> Boolean): Pair<LocalDateTime, LocalDate>? = week?.let {
         (0L..7L).map { now.toLocalDate().plusDays(it) }.firstNotNullOfOrNull { date ->
-            val e = week[date.dayOfWeek]?.evening ?: return@firstNotNullOfOrNull null
+            val e = week.dayOn(date)?.evening ?: return@firstNotNullOfOrNull null
             val at = date.atStartOfDay().plusMinutes((e.fromMin - EVENING_ASK_MINUTES).toLong())
             (at to date).takeIf { at.isAfter(now) && !chosen(date) }
         }
@@ -212,7 +357,7 @@ object WeekRules {
 
     /**
      * Nächster Block-Wecker nach [now]: Ende (= Start des nächsten Blocks) jedes Vorlage-Blocks mit „wecker“,
-     * nur an dem Wochentag, dessen Vorlage den Block hat. Der letzte Block endet am Folgetag beim ersten.
+     * nur an dem Tag, dessen Vorlage (Wochentag oder Datum) den Block hat. Der letzte Block endet am Folgetag beim ersten.
      *
      * @param week Wochenplan
      * @param now aktueller Zeitpunkt
@@ -229,7 +374,7 @@ object WeekRules {
         (-1L..7L).flatMap { offset ->
             val date = now.toLocalDate().plusDays(offset)
             // Mit Abend-Wahl zählen die Blöcke der gewählten Variante dieses Tages.
-            val blocks = week[date.dayOfWeek]?.templateFor(base, choiceOn(date)).orEmpty()
+            val blocks = week.dayOn(date)?.templateFor(base, choiceOn(date)).orEmpty()
             blocks.indices.filter { blocks[it].alarm }.map { i ->
                 val end = blocks[(i + 1) % blocks.size].start
                 date.atTime(end).let { if (end <= blocks[i].start) it.plusDays(1) else it }

@@ -81,6 +81,7 @@ enum class SettingsPage(val title: String, val hint: String, internal val icon: 
  * @param week Wochenplan
  * @param onImportWeek wird mit dem Text eines Wochenplans aufgerufen
  * @param onClearWeek wird zum Entfernen des Wochenplans aufgerufen
+ * @param onRemoveDate entfernt einen Eintrag unter „daten“, null = alle
  * @param points Punkte
  * @param streak aktueller Streak in Tagen
  * @param onUpgradeEffect wird zum Aufwerten eines Effekts aufgerufen
@@ -106,6 +107,7 @@ fun SettingsScreen(
     week: WeekPlan?,
     onImportWeek: (String) -> WeekImport,
     onClearWeek: () -> Unit,
+    onRemoveDate: (String?) -> Unit,
     points: Int,
     streak: Int,
     onUpgradeEffect: (LockEffect) -> Unit,
@@ -152,7 +154,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(44.dp))
                 Section("Wochenplan")
                 val kitchenOff = !features.isOn(Feature.Kitchen)
-                WeekImportSection(week, onImportWeek, onClearWeek, eveningAsk = if (kitchenOff) ({ EveningAskRow() }) else null)
+                WeekImportSection(week, onImportWeek, onClearWeek, onRemoveDate, eveningAsk = if (kitchenOff) ({ EveningAskRow() }) else null)
             }
             SettingsPage.Kitchen -> {
                 KitchenSettings()
