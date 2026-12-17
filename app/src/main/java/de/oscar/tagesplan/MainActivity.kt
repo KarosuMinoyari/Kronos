@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
         de.oscar.tagesplan.alarm.KitchenReminder.sync(this)
         de.oscar.tagesplan.alarm.EveningReminder.sync(this)
         de.oscar.tagesplan.alarm.RecapReminder.sync(this)
+        de.oscar.tagesplan.night.NightClock.sync(this)
         // Nur beim ersten Start mit diesem Intent: nach Drehen (savedInstanceState) nicht nochmal importieren.
         if (savedInstanceState == null) {
             handleShare(intent)

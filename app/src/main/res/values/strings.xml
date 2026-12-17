@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Kronos</string>
+    <string name="app_lock_description">Sperrt nachts alle Apps außer Telefon, Wecker und Notruf. Kronos sieht dafür nur, welche App gerade vorn ist; es liest keine Inhalte und sendet nichts.</string>
 </resources>

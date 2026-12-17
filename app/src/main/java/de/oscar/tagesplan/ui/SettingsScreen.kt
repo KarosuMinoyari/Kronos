@@ -106,6 +106,7 @@ enum class SettingsPage(val title: String, val hint: String, internal val icon: 
     Lock("Sperrbildschirm", "Karte, Erlaubnisse, Xiaomi", LineIcon.Lock),
     Plan("Tagesplan", "Blöcke, Punkte, Standard", LineIcon.Calendar),
     Kitchen("Küche", "Essenszeiten, Einkauf, Kosten", LineIcon.Kitchen),
+    Night("Nachtmodus", "Nachtuhr, App-Sperre", LineIcon.Moon),
     App("App", "Quests, Punkte, Update, Version", LineIcon.Info),
 }
 
@@ -159,6 +160,7 @@ fun SettingsScreen(
             }
             SettingsPage.Alarm -> AlarmSection(active, plan)
             SettingsPage.Lock -> LockCardSection(active)
+            SettingsPage.Night -> NightSection(active)
             SettingsPage.Plan -> {
                 PlanEditor(plan, onPlanChange)
                 Spacer(Modifier.height(44.dp))

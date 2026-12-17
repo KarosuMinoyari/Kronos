@@ -101,6 +101,8 @@ class LockCardService : Service() {
     private fun showCard() {
         // Ohne "Über anderen Apps anzeigen" blockiert Android den Start aus dem Hintergrund.
         if (!Settings.canDrawOverlays(this)) return
+        // Die Nachtuhr bleibt oben, bis sie weggewischt wird.
+        if (de.oscar.tagesplan.night.NightClockActivity.open) return
         // Nicht über ein laufendes Telefonat legen (Näherungssensor schaltet den Bildschirm aus).
         val mode = getSystemService(AudioManager::class.java).mode
         if (mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_RINGTONE) return
@@ -169,5 +171,6 @@ class BootReceiver : BroadcastReceiver() {
         de.oscar.tagesplan.alarm.KitchenReminder.sync(context)
         de.oscar.tagesplan.alarm.EveningReminder.sync(context)
         de.oscar.tagesplan.alarm.RecapReminder.sync(context)
+        de.oscar.tagesplan.night.NightClock.sync(context)
     }
 }

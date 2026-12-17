@@ -18,6 +18,13 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- App-Sperre: muss erkennen, ob ein Fenster zu einer App gehört (Activity-Abfrage). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+        </intent>
+    </queries>
+
     <application
         android:name=".KronosApplication"
         android:allowBackup="false"
@@ -101,6 +108,40 @@
         <receiver
             android:name=".alarm.EveningReceiver"
             android:exported="false" />
+
+        <activity
+            android:name=".night.NightClockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="de.oscar.tagesplan.night"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
+        <receiver
+            android:name=".night.NightClockReceiver"
+            android:exported="false" />
+
+        <activity
+            android:name=".night.BlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="de.oscar.tagesplan.block"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <service
+            android:name=".night.AppLockService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/app_lock" />
+        </service>
 
         <!-- Gibt die heruntergeladene Update-APK an den System-Installer. -->
         <provider

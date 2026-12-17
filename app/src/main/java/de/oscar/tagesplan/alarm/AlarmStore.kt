@@ -68,7 +68,8 @@ object ScreenLog {
 
     fun on(context: Context) {
         val p = prefs(context)
-        if (!AlarmStore(context).enabled || p.getLong("onSince", 0) > 0) return
+        // Die Nachtuhr hält den Bildschirm an, ohne dass jemand am Handy ist.
+        if (de.oscar.tagesplan.night.NightClockActivity.visible || !AlarmStore(context).enabled || p.getLong("onSince", 0) > 0) return
         p.edit().putLong("onSince", System.currentTimeMillis()).apply()
     }
 

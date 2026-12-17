@@ -37,6 +37,7 @@ internal enum class LineIcon(val path: String) {
     Alarm("M4.5 13 A7.5 7.5 0 1 0 19.5 13 A7.5 7.5 0 1 0 4.5 13 Z M12 9 V13 L14.5 15 M3.5 6 L6.5 3.5 M20.5 6 L17.5 3.5"),
     Lock("M5 10.5 H19 V20.5 H5 Z M8 10.5 V7.5 A4 4 0 0 1 16 7.5 V10.5 M12 14 V17"),
     Graphics("M6 3.5 H20.5 V18 L18 20.5 H3.5 V6 Z M8 8 H16 V16 H8 Z"),
+    Moon("M14.5 3.5 A8.5 8.5 0 1 0 20.5 15 A7 7 0 0 1 14.5 3.5 Z"),
     Info("M4 4 H20 V20 H4 Z M12 10.5 V16.5 M12 7 V8"),
 }
 
