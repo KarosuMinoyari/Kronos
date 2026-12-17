@@ -336,8 +336,26 @@ private fun MealBody(ui: MealUi, scanner: Scanner, store: MealStore, kitchen: Ki
     Label(if (input.away) "Auswärts essen" else "Selber kochen", color = BlockColors.Yellow)
     Spacer(Modifier.height(18.dp))
     if (input.away) {
-        // Nur Name, Preis und Gewicht; die Nährwerte kommen allein vom Foto (oder später per Online-Schätzung in der Küche).
-        Field("Name des Gerichts", input.typed["Name"].orEmpty(), { v -> ui.update { it.copy(typed = it.typed + ("Name" to v.take(60))) } })
+        // Nährwerte vom Foto, aus der Suche oder von Hand (Felder erscheinen dann darunter).
+        NutritionSearch(
+            input.typed["Name"].orEmpty(),
+            onName = { v -> ui.update { it.copy(typed = it.typed + ("Name" to v)) } },
+            onSearched = { ui.update { it.copy(typed = it.typed + ("Searched" to "1")) } },
+        ) { f, grams ->
+            val values = mapOf(
+                AwayField.Kcal to f.kcal?.let { Math.round(it).toDouble() }, AwayField.Protein to f.nutrients[Nutrient.Protein],
+                AwayField.Fat to f.fat, AwayField.Carbs to f.carbs, AwayField.Fiber to f.nutrients[Nutrient.Fiber],
+            )
+            ui.update { input ->
+                input.copy(
+                    typed = input.typed - values.keys.map { it.name }.toSet() +
+                        values.entries.mapNotNull { (k, v) -> v?.let { k.name to formatAmount(it) } } +
+                        (AwayField.Grams.name to Math.round(grams).toString()),
+                    read = input.read - values.keys.map { it.name }.toSet(),
+                    extras = f.nutrients - Nutrient.Protein - Nutrient.Fiber,
+                )
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FieldBox(ui, AwayField.Price, Modifier.weight(1f))
             FieldBox(ui, AwayField.Grams, Modifier.weight(1f))
@@ -349,10 +367,18 @@ private fun MealBody(ui: MealUi, scanner: Scanner, store: MealStore, kitchen: Ki
         scanner.message?.let { Text(it, style = Type.RowHint, color = BlockColors.Red) }
         val got = awayFacts(input.typed, input.extras)
         Text(
-            if (got == null) "Ohne Foto werden nur Name, Gewicht und Preis gespeichert."
-            else "Vom Foto gelesen: " + listOfNotNull(got.kcal?.let { "${Math.round(it)} kcal" }, got.nutrients.size.takeIf { it > 0 }?.let { "$it Nährwerte" }).joinToString(", "),
+            if (got == null) "Ohne Foto oder Suche werden nur Name, Gewicht und Preis gespeichert."
+            else "Nährwerte: " + listOfNotNull(got.kcal?.let { "${Math.round(it)} kcal" }, got.nutrients.size.takeIf { it > 0 }?.let { "$it Nährwerte" }).joinToString(", "),
             style = Type.RowHint, color = if (got == null) Ink.Tertiary else BlockColors.Green,
         )
+        if (got != null || input.typed["Searched"] != null) {
+            listOf(AwayField.Kcal, AwayField.Protein, AwayField.Fat, AwayField.Carbs, AwayField.Fiber).chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { FieldBox(ui, it, Modifier.weight(1f)) }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
         Spacer(Modifier.height(10.dp))
         NumPad { typeKey(ui, it) }
     } else if (dishes.isEmpty()) {

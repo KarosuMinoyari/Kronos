@@ -203,8 +203,9 @@ internal fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Uni
     var away by remember(row) { mutableStateOf(old?.away ?: false) }
     var dayText by remember(row) { mutableStateOf(formatDay(row?.day ?: preset?.first ?: LocalDate.now())) }
     var timeText by remember(row) { mutableStateOf(row?.time?.let(::formatClock).orEmpty()) }
-    var dishName by remember(row) { mutableStateOf(old?.dish.takeIf { old?.away != true }.orEmpty()) }
-    var awayName by remember(row) { mutableStateOf(old?.dish.takeIf { old?.away == true }.orEmpty()) }
+    // Ein Name für beide Arten: beim Umschalten geht nichts verloren.
+    var name by remember(row) { mutableStateOf(old?.dish.orEmpty()) }
+    var extras by remember(row) { mutableStateOf(old?.takeIf { it.away }?.facts?.nutrients.orEmpty()) }
     var gramsText by remember(row) { mutableStateOf(old?.grams?.toString().orEmpty()) }
     // Zutaten als (Name, Menge mit Einheit) zum Tippen, wie im Rezept-Editor.
     var lines by remember(row) { mutableStateOf(old?.takeIf { !it.away }?.let(store::eatenOf).orEmpty().map { it.name to amountText(it) }) }
@@ -238,12 +239,21 @@ internal fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Uni
         if (kind != EntryKind.Snack) {
             SortChips(listOf(false, true), away, { if (it) "Auswärts" else "Selbst gekocht" }, title = "Wo") { away = it }
         }
+        if (kind != EntryKind.Snack && away) {
+            NutritionSearch(name, onName = { name = it }) { f, grams ->
+                fun text(v: Double?) = v?.let(::formatAmount).orEmpty()
+                kcalText = f.kcal?.let { Math.round(it).toString() }.orEmpty()
+                protein = text(f.nutrients[Nutrient.Protein]); fat = text(f.fat); carbs = text(f.carbs); fiber = text(f.nutrients[Nutrient.Fiber])
+                gramsText = Math.round(grams).toString()
+                extras = f.nutrients
+            }
+        }
         if (kind != EntryKind.Snack && !away) {
-            Field("Name", dishName, { dishName = it.take(60) })
+            Field("Name", name, { name = it.take(60) })
             Label("Rezept übernehmen")
             dishes.forEach { d ->
-                Choice(d.name, d.name == dishName, Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    dishName = d.name
+                Choice(d.name, d.name == name, Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    name = d.name
                     recalc(d.ingredients.map { it.name to amountText(it) })
                 }
             }
@@ -284,7 +294,6 @@ internal fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Uni
             Field("Ballaststoffe (g)", fiber, { fiber = decimalText(it) }, KeyboardType.Decimal, mono = true)
         }
         if (kind != EntryKind.Snack && away) {
-            Field("Name des Gerichts", awayName, { awayName = it.take(60) })
             Field("Gewicht (g, optional)", gramsText, { gramsText = it.filter(Char::isDigit).take(4) }, KeyboardType.Number, mono = true)
         }
         error?.let { Text(it, style = Type.RowHint, color = BlockColors.Red, modifier = Modifier.padding(top = 8.dp)) }
@@ -313,17 +322,18 @@ internal fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Uni
                         val cost = mealCost(items, store.prices)
                         fun number(t: String) = t.replace(',', '.').toDoubleOrNull()
                         val typed = listOfNotNull(number(protein)?.let { Nutrient.Protein to it }, number(fiber)?.let { Nutrient.Fiber to it }).toMap()
-                        val manual = typed.isNotEmpty() || number(fat) != null || number(carbs) != null
-                        val base = if (away) old?.facts?.nutrients.orEmpty() else nutrientsOf(items, table, facts)
+                        // Auswärts auch nur Kalorien festhalten, damit die Online-Schätzung getippte Werte nicht überschreibt.
+                        val manual = typed.isNotEmpty() || number(fat) != null || number(carbs) != null || (away && (kcal != null || extras.isNotEmpty()))
+                        val base = if (away) extras - Nutrient.Protein - Nutrient.Fiber else nutrientsOf(items, table, facts)
                         val own = Facts(kcal?.toDouble(), number(fat), number(carbs), base + typed)
                         store.saveRecord(
                             old,
                             MealRecord(
                                 day, kind.meal!!, away, cents,
                                 unknown = if (!away && cents == cost.cents) cost.unknown.size else 0,
-                                dish = (if (away) awayName else dishName).trim().ifEmpty { null },
+                                dish = name.trim().ifEmpty { null },
                                 kcal = kcal,
-                                facts = if (manual || (away && old?.facts != null)) own else null,
+                                facts = own.takeIf { manual && !it.isEmpty },
                                 grams = if (away) gramsText.toIntOrNull() else null,
                                 time = time,
                             ),

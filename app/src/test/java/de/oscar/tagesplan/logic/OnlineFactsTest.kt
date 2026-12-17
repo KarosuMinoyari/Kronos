@@ -35,3 +35,36 @@ class OnlineFactsTest {
         Currency.symbol = "€"
     }
 }
+
+class OffSearchTest {
+    private val json = """{"hits":[
+        {"product_name":"Pizza","brands":["xx:Aldi"],"serving_quantity":350,"nutriments":{"energy-kcal_100g":200,"proteins_100g":10,"fat_100g":8}},
+        {"product_name":"Riegel","serving_size":"40 g","nutriments":{"energy-kcal_serving":180,"carbohydrates_serving":20,"iron_serving":0.001}},
+        {"product_name":"Ohne Kalorien","nutriments":{}},
+        {"nutriments":{"energy-kcal_100g":100}}]}"""
+
+    @Test fun readsServingAndPer100() {
+        val (pizza, bar) = parseOffHits(json)!!
+        assertEquals("Aldi", pizza.brand)
+        assertEquals(350.0, pizza.servingGrams!!, 1e-9)
+        assertEquals(40.0, bar.servingGrams!!, 1e-9)
+        assertEquals(450.0, bar.per100.kcal!!, 1e-9) // 180 je 40 g
+        assertEquals(50.0, bar.per100.carbs!!, 1e-9)
+        assertEquals(2.5, bar.per100.nutrients.getValue(Nutrient.Iron), 1e-9) // mg
+        assertNull(parseOffHits("<html>503</html>"))
+        assertEquals(0, parseOffHits("""{"hits":[]}""")!!.size)
+    }
+
+    @Test fun scalesByPortionsOrGrams() {
+        val pizza = parseOffHits(json)!!.first()
+        assertEquals(175.0, eatenGrams("0,5", true, pizza.servingGrams)!!, 1e-9)
+        assertEquals(120.0, eatenGrams("120", false, pizza.servingGrams)!!, 1e-9)
+        assertNull(eatenGrams("1", true, null))
+        assertNull(eatenGrams("0", false, null))
+        val half = scaleFacts(pizza.per100, 175.0)
+        assertEquals(350.0, half.kcal!!, 1e-9)
+        assertEquals(17.5, half.nutrients.getValue(Nutrient.Protein), 1e-9)
+        assertEquals(14.0, half.fat!!, 1e-9)
+        assertNull(half.carbs)
+    }
+}
