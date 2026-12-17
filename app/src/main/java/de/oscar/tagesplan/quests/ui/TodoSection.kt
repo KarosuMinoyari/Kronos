@@ -1,8 +1,18 @@
 /*
- * To-do-Liste als Listenabschnitt.
+ * Eigene Aufgaben als Listenabschnitt im Quests-Tab: heute fällige Tagesaufgaben, darunter die längeren
+ * (LongTasks.kt). Editor in TodoEditor.kt; die Mahlzeiten stehen unter Heute und in Optionen → Küche.
  */
 package de.oscar.tagesplan.quests.ui
 
+import java.time.LocalDate
+import de.oscar.tagesplan.global.logik.TaskRules.planLabel
+import de.oscar.tagesplan.global.logik.TaskRules.isOver
+import de.oscar.tagesplan.global.logik.TaskRules.isDueOn
+import de.oscar.tagesplan.global.logik.XpRules.budgetLeft
+import de.oscar.tagesplan.global.logik.XpKind
+import de.oscar.tagesplan.global.logik.TaskPlan
+import de.oscar.tagesplan.global.logik.QuestState
+import de.oscar.tagesplan.global.logik.OWN_DAILY_BUDGET
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -37,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import de.oscar.tagesplan.global.daten.BreakfastId
 import de.oscar.tagesplan.global.daten.TodoItem
-import de.oscar.tagesplan.global.logik.Meal
 import de.oscar.tagesplan.global.logik.PlanClock.formatClock
 import de.oscar.tagesplan.global.logik.TodoRules.moveTodo
 import de.oscar.tagesplan.global.logik.TodoRules.newTodoId
@@ -66,12 +75,16 @@ internal class TodoUi(sort: TodoSort) {
 }
 
 /**
- * Tägliche To-do-Liste (Mahlzeiten und mehr) als Abschnitt einer LazyColumn. Griff nur in eigener Reihenfolge
- * und beim Bearbeiten (dann immer eigene Reihenfolge). [onTodosChange] bekommt die ganze geänderte Liste.
+ * Eigene Aufgaben als Abschnitt einer LazyColumn: die heute fälligen mit dem Tagesbudget, darunter die längeren.
+ * Beim Bearbeiten alle Aufgaben in eigener Reihenfolge. Griff nur in eigener Reihenfolge und beim Bearbeiten.
+ * [onTodosChange] bekommt die ganze geänderte Liste.
  *
  * @param ui Zustand der Eingabe
  * @param todos Einträge der To-do-Liste
- * @param doneToday IDs der heute erledigten Quests
+ * @param quests Punktestand, XP und erledigte Quests
+ * @param today heutiges Datum
+ * @param progress Fortschritt längerer Aufgaben
+ * @param onLongStep wird mit Aufgabe und +1/−1 aufgerufen
  * @param settledDone Erledigt-Stand für die Sortierung (nach der Animation)
  * @param onToggleTodo wird beim Abhaken eines To-dos aufgerufen
  * @param onTodosChange wird mit der geänderten To-do-Liste aufgerufen
@@ -80,25 +93,33 @@ internal class TodoUi(sort: TodoSort) {
 internal fun LazyListScope.todoSection(
     ui: TodoUi,
     todos: List<TodoItem>,
-    doneToday: Set<String>,
+    quests: QuestState,
+    today: LocalDate,
     settledDone: Set<String>,
+    progress: Map<String, Pair<Int, LocalDate>>,
+    onLongStep: (TodoItem, Int) -> Unit,
     onToggleTodo: (TodoItem) -> Unit,
     onTodosChange: (List<TodoItem>) -> Unit,
     onSort: (TodoSort) -> Unit,
 ) {
+    val doneToday = quests.doneOn(today)
     val own = ui.editing || ui.draft != null
-    // Die Mahlzeiten werden seit 1.36.0 unter Heute und auf der Karte abgehakt; Name, Zeit und Punkte stehen in Optionen → Küche.
-    val mealIds = Meal.entries.map { it.todoId }
-    val others = todos.filter { it.id !in mealIds }
-    val shown = (if (own) ui.draft ?: todos else sortTodos(todos, ui.sort) { todoQuest(it).id in settledDone }).filter { it.id !in mealIds }
+    val others = todos.filter { !it.isMeal }
+    // Heute fällig; längere Aufgaben nie (die haben ihren eigenen Abschnitt).
+    val due = others.filter { isDueOn(it, today) }
+    val shown = if (ui.editing) (ui.draft ?: todos).filter { !it.isMeal }
+    else (ui.draft ?: sortTodos(todos, ui.sort) { todoQuest(it).id in settledDone }).filter { t -> due.any { it.id == t.id } }
     val draggable = own || ui.sort == TodoSort.Own
     item {
         SectionHeader(
-            "To-do · täglich",
-            "heute ${others.count { todoQuest(it).id in doneToday }}/${others.size}",
+            "Eigene Aufgaben",
+            if (ui.editing) "${others.size}" else "heute ${due.count { todoQuest(it).id in doneToday }}/${due.size}",
             action = if (ui.editing) "FERTIG" else "BEARBEITEN",
         ) { ui.editing = !ui.editing; ui.edited = null }
-        if (!ui.editing) SortChips(TodoSort.entries, ui.sort, { it.label }, onSelect = onSort)
+        if (!ui.editing) {
+            BudgetLine("Tagesbudget, Blöcke zählen mit", OWN_DAILY_BUDGET - budgetLeft(quests.awards, XpKind.Own, today), OWN_DAILY_BUDGET)
+            if (due.size > 1) SortChips(TodoSort.entries, ui.sort, { it.label }, onSelect = onSort)
+        }
     }
     items(shown, key = { "todo:" + it.id }) { item ->
         val haptic = LocalHapticFeedback.current
@@ -137,51 +158,73 @@ internal fun LazyListScope.todoSection(
                 ui.edited?.id == item.id -> TodoEditor(
                     initial = item,
                     canDelete = item.id != BreakfastId,
+                    today = today,
                     onSave = { changed -> onTodosChange(todos.map { if (it.id == changed.id) changed else it }); ui.edited = null },
                     onDelete = { onTodosChange(todos.filter { it.id != item.id }); ui.edited = null },
                     onCancel = { ui.edited = null },
                 )
-                ui.editing -> TodoEditRow(item, grip ?: {}) { ui.edited = item }
-                else -> QuestRow(todoQuest(item).copy(hint = todoHint(item)), done = todoQuest(item).id in doneToday, onToggle = { onToggleTodo(item) }, grip = grip)
+                ui.editing -> TodoEditRow(item, today, grip ?: {}) { ui.edited = item }
+                else -> {
+                    val quest = todoQuest(item)
+                    val done = quest.id in doneToday
+                    val amount = if (done) quests.paid(quest.id, today) ?: quest.refund else quests.payable(quest, today)
+                    QuestRow(quest.copy(hint = todoHint(item, amount, done)), done = done, onToggle = { onToggleTodo(item) }, grip = grip, amount = amount)
+                }
             }
         }
     }
     if (ui.editing) item {
         val edited = ui.edited
         if (edited != null && todos.none { it.id == edited.id }) {
-            TodoEditor(edited, canDelete = false, onSave = { onTodosChange(todos + it); ui.edited = null }, onDelete = {}, onCancel = { ui.edited = null })
+            TodoEditor(edited, canDelete = false, today = today, onSave = { onTodosChange(todos + it); ui.edited = null }, onDelete = {}, onCancel = { ui.edited = null })
         } else {
             Spacer(Modifier.height(14.dp))
-            TextAction("+ Eintrag hinzufügen", BlockColors.Green) { ui.edited = TodoItem(newTodoId(todos), "", null, 0) }
+            TextAction("+ Aufgabe hinzufügen", BlockColors.Green) { ui.edited = TodoItem(newTodoId(todos), "", null, 0) }
         }
     }
+    if (!ui.editing) longTasks(todos, quests, today, progress, onLongStep)
 }
 
 /**
- * Hinweistext unter einem To-do.
+ * Hinweistext unter einer Aufgabe.
  *
- * @param item Eintrag der To-do-Liste
- * @return Text oder null
+ * @param item Aufgabe
+ * @param amount XP, die sie bringt bzw. brachte
+ * @param done true = heute erledigt
+ * @return Uhrzeit, Stufe, Zeitplan und Budget-Hinweis
  */
-private fun todoHint(item: TodoItem): String? =
-    listOfNotNull(item.time?.let(::formatClock), "beendet den Wecker".takeIf { item.id == BreakfastId }).joinToString(" · ").ifEmpty { null }
+private fun todoHint(item: TodoItem, amount: Int, done: Boolean): String = listOfNotNull(
+    item.time?.let(::formatClock),
+    item.level.label,
+    planLabel(item.plan).takeIf { item.plan != TaskPlan.Daily },
+    when {
+        done -> null
+        amount == 0 -> "Tagesbudget voll"
+        amount < item.level.xp -> "Rest vom Tagesbudget"
+        else -> null
+    },
+).joinToString(" · ")
 
 /**
- * Zeile im Bearbeiten-Modus: Uhrzeit, Name, Punkte, Pfeil. Antippen öffnet den Editor.
+ * Zeile im Bearbeiten-Modus: Uhrzeit, Name, Stufe und Zeitplan, Pfeil. Antippen öffnet den Editor.
  *
- * @param item Eintrag der To-do-Liste
- * @param grip Ziehgriff links, null = keiner
+ * @param item Aufgabe
+ * @param today heutiges Datum (abgelaufene sind blass)
+ * @param grip Ziehgriff links
  * @param onClick wird beim Antippen aufgerufen
  */
 @Composable
-private fun TodoEditRow(item: TodoItem, grip: @Composable () -> Unit, onClick: () -> Unit) {
+private fun TodoEditRow(item: TodoItem, today: LocalDate, grip: @Composable () -> Unit, onClick: () -> Unit) {
+    val over = isOver(item, today)
     Column(Modifier.clickable(role = Role.Button, onClick = onClick)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             grip()
             Text(item.time?.let(::formatClock) ?: "--:--", style = Type.Clock, color = Ink.Secondary, modifier = Modifier.width(52.dp))
             Spacer(Modifier.width(14.dp))
-            Text(item.name, style = Type.RowTitle, color = Ink.Primary, modifier = Modifier.weight(1f))
-            Text("+${item.points} P  ", style = Type.Clock, color = Ink.Tertiary)
+            Column(Modifier.weight(1f)) {
+                Text(item.name, style = Type.RowTitle, color = if (over) Ink.Tertiary else Ink.Primary)
+                Text(listOfNotNull(item.level.label, planLabel(item.plan), "vorbei".takeIf { over }).joinToString(" · "), style = Type.RowHint, color = Ink.Tertiary)
+            }
             Text("›", style = Type.RowTitle, color = Ink.Tertiary)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))

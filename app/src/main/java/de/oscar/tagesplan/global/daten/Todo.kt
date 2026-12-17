@@ -1,8 +1,12 @@
 /*
- * To-do-Modell und Speicher.
+ * To-do-Modell und Speicher: Mahlzeiten und eigene Aufgaben (Zeitpläne in Tasks.kt, Speicherformat in TodoState.kt).
  */
 package de.oscar.tagesplan.global.daten
 
+import java.time.LocalDate
+import de.oscar.tagesplan.global.logik.TaskPlan
+import de.oscar.tagesplan.global.logik.TaskLevel
+import de.oscar.tagesplan.global.logik.Meal
 import android.content.Context
 import de.oscar.tagesplan.global.logik.TodoRules.decodeTodos
 import de.oscar.tagesplan.global.logik.TodoRules.encodeTodos
@@ -21,15 +25,28 @@ val DefaultTodos: List<TodoItem> = listOf(
 )
 
 /**
- * Täglich wiederkehrender Eintrag der To-do-Liste. [id] nie ändern (gespeichert, verknüpft Abhaken und Wecker).
- * [time] ordnet den Eintrag einer Uhrzeit zu (nur Anzeige und Sortierung), [points] 0 bis [MAX_TODO_POINTS].
+ * Eintrag der To-do-Liste. [id] nie ändern (gespeichert, verknüpft Abhaken und Wecker). [time] ordnet den Eintrag einer
+ * Uhrzeit zu (nur Anzeige und Sortierung). Mahlzeiten bringen feste [points] (0 bis [MAX_TODO_POINTS]) und sind
+ * täglich; eigene Aufgaben bringen XP nach [level] und sind nach [plan] dran.
  *
  * @property id eindeutige ID
  * @property name Name
  * @property time Uhrzeit
- * @property points Punkte
+ * @property points Punkte (Mahlzeiten)
+ * @property level Stufe (eigene Aufgaben)
+ * @property plan Zeitplan (eigene Aufgaben)
  */
-data class TodoItem(val id: String, val name: String, val time: LocalTime? = null, val points: Int = 0)
+data class TodoItem(
+    val id: String,
+    val name: String,
+    val time: LocalTime? = null,
+    val points: Int = 0,
+    val level: TaskLevel = TaskLevel.Easy,
+    val plan: TaskPlan = TaskPlan.Daily,
+) {
+    /** Mahlzeit (Frühstück, Mittag, Abend): Teller auf Heute, feste Punkte, kein Budget. */
+    val isMeal: Boolean get() = Meal.entries.any { it.todoId == id }
+}
 
 /**
  * Wie ein Eintrag abgehakt wurde. Vorbereitet für später: Foto-Erkennung lokal auf dem Handy
@@ -62,5 +79,20 @@ class TodoStore(context: Context) {
      */
     fun save(items: List<TodoItem>) {
         prefs.edit().putString("items", encodeTodos(items)).putBoolean("ordered", true).apply()
+        // Fortschritt gelöschter Aufgaben aufräumen.
+        val ids = items.map { it.id }.toSet()
+        progress = progress.filterKeys { it.substringBefore('@') in ids }
     }
+
+    /** Fortschritt längerer Aufgaben: „ID@Beginn“ → Schritte und Tag des letzten Schritts; nach 40 Tagen weg. */
+    var progress: Map<String, Pair<Int, LocalDate>>
+        get() = prefs.getString("progress", null).orEmpty().lines().mapNotNull { line ->
+            val f = line.split('\t')
+            runCatching { f[0] to (f[1].toInt() to LocalDate.parse(f[2])) }.getOrNull()
+        }.toMap()
+        set(v) {
+            val keep = LocalDate.now().minusDays(40)
+            val text = v.filter { (_, p) -> !p.second.isBefore(keep) }.entries.joinToString("\n") { (k, p) -> "$k\t${p.first}\t${p.second}" }
+            prefs.edit().putString("progress", text).apply()
+        }
 }

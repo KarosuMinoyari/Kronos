@@ -3,6 +3,8 @@
  */
 package de.oscar.tagesplan.tagesplan.ui
 
+import de.oscar.tagesplan.global.logik.WakeRules.isAutoScored
+import de.oscar.tagesplan.global.logik.TaskRules.levelForPoints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -122,7 +124,7 @@ private fun PlanRow(block: PlanBlock, onClick: () -> Unit) {
             Box(Modifier.size(8.dp).background(block.color, RoundedCornerShape(2.dp)))
             Spacer(Modifier.width(14.dp))
             Text(block.title, style = Type.RowTitle, color = Ink.Primary, modifier = Modifier.weight(1f))
-            if (block.points > 0) Text("+${block.points} P  ", style = Type.Clock, color = Ink.Tertiary)
+            if (block.points > 0) Text(if (isAutoScored(block)) "+${block.points} P  " else "${levelForPoints(block.points)?.label.orEmpty()}  ", style = Type.Clock, color = Ink.Tertiary)
             Text("›", style = Type.RowTitle, color = Ink.Tertiary)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))

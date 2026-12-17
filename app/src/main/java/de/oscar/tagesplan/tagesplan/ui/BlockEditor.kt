@@ -3,6 +3,11 @@
  */
 package de.oscar.tagesplan.tagesplan.ui
 
+import de.oscar.tagesplan.global.ui.SortChips
+import de.oscar.tagesplan.global.logik.WakeRules.isAutoScored
+import de.oscar.tagesplan.global.logik.TaskRules.levelForPoints
+import de.oscar.tagesplan.global.logik.TaskLevel
+import de.oscar.tagesplan.global.logik.OWN_DAILY_BUDGET
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -77,7 +82,17 @@ internal fun BlockEditor(
         Field("Start", time, { time = it }, KeyboardType.Number, mono = true)
         Field("Name", title, { title = it })
         Field("Hinweis (optional)", hint, { hint = it })
-        Field("Punkte für „Erledigt“ (0 = kein Knopf)", points, { points = it.filter(Char::isDigit).take(3) }, KeyboardType.Number, mono = true)
+        // Aufstehen und Schlafen wertet der Wecker mit ihren Punkten; alle anderen Blöcke bringen XP nach Stufe.
+        if (isAutoScored(PlanBlock(title.trim(), initial.start))) {
+            Field("Punkte (Wecker bzw. Schlaf-Wertung)", points, { points = it.filter(Char::isDigit).take(3) }, KeyboardType.Number, mono = true)
+        } else {
+            val level = levelForPoints(points.toIntOrNull() ?: 0)
+            SortChips(listOf<TaskLevel?>(null) + TaskLevel.entries, level, { it?.let { l -> "${l.label} ${l.xp}" } ?: "Keine" }, title = "„Erledigt“") {
+                points = (it?.xp ?: 0).toString()
+            }
+            Text("XP fürs Abhaken unter Heute; Tagesbudget $OWN_DAILY_BUDGET XP.", style = Type.RowHint, color = Ink.Tertiary)
+            Spacer(Modifier.height(18.dp))
+        }
         Label("Farbe")
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

@@ -3,6 +3,8 @@
  */
 package de.oscar.tagesplan.global.daten
 
+import de.oscar.tagesplan.global.logik.XpKind
+
 /** Extra-Quests auf der Quest-Seite. Anpassen: Zeile ändern, hinzufügen oder löschen. */
 val ExtraQuests: List<Quest> = listOf(
     Quest("gym", "Ins Gym gehen", 30),
@@ -14,11 +16,14 @@ val ExtraQuests: List<Quest> = listOf(
 )
 
 /**
- * Freiwillige Extra-Quest: einmal pro Tag erledigbar, bringt [points]. Die [id] nie ändern (gespeichert).
+ * Etwas, das XP und Punkte bringt, einmal pro Tag. Die [id] nie ändern (gespeichert).
+ * Gezahlt wird höchstens das freie Budget von [kind] (siehe Xp.kt).
  *
  * @property id eindeutige ID
  * @property title Titel
- * @property points Punkte
+ * @property points volle XP (= Punkte)
  * @property hint kurzer Hinweistext
+ * @property kind Herkunft, bestimmt das Budget
+ * @property refund Punkte, die eine vor dem XP-System abgehakte Quest (ohne Protokoll) bei der Rücknahme abzieht
  */
-data class Quest(val id: String, val title: String, val points: Int, val hint: String? = null)
+data class Quest(val id: String, val title: String, val points: Int, val hint: String? = null, val kind: XpKind = XpKind.Daily, val refund: Int = points)

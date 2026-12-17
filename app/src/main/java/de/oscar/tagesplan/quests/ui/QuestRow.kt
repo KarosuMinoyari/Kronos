@@ -75,16 +75,28 @@ private val BarColors = listOf(Color(0xFF9CF5D2), BlockColors.Green, Color(0xFF0
 
 /**
  * Quest-Zeile. Abhaken: sofort gutschreiben, dann (mit Bewegung) drei grüne Pfeil-Balken mit Ease-in über die Zeile;
- * der erste macht aus der Punktezahl eine Münze, die zum Guthaben fliegt. Ein Antippen zählt nur einmal ([TapGate]).
+ * der erste macht aus der Zahl eine Münze, die zum Guthaben fliegt. Ein Antippen zählt nur einmal ([TapGate]).
  *
  * @param quest Quest
  * @param done true = bereits erledigt
  * @param onToggle wird beim Ab- und Anwählen aufgerufen
  * @param grip Ziehgriff links, null = keiner
+ * @param amount angezeigte XP: was gezahlt wird bzw. wurde (Budget)
+ * @param coins false = Antippen ist nur ein Schritt ohne Gutschrift
+ * @param trailing Zusatz vor der Zahl, null = keiner
  * @param modifier Compose-Modifier
  */
 @Composable
-internal fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (@Composable () -> Unit)? = null, modifier: Modifier = Modifier) {
+internal fun QuestRow(
+    quest: Quest,
+    done: Boolean,
+    onToggle: () -> Unit,
+    grip: (@Composable () -> Unit)? = null,
+    amount: Int = quest.points,
+    coins: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     val fx = LocalCoinFx.current
     val scope = rememberCoroutineScope()
     val gate = remember { TapGate() }
@@ -129,9 +141,9 @@ internal fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (
         if (gate.tryOpen(quest.id)) {
             val crediting = !done
             onToggle()
-            if (fx != null && fx.motion && crediting && quest.points > 0) {
-                fx.reserve(quest.points)
-                reserved = quest.points
+            if (fx != null && fx.motion && crediting && coins && amount > 0) {
+                fx.reserve(amount)
+                reserved = amount
                 elapsed = 0
                 startedAt = SystemClock.uptimeMillis()
             } else if (fx != null && fx.motion && !crediting) {
@@ -208,9 +220,10 @@ internal fun QuestRow(quest: Quest, done: Boolean, onToggle: () -> Unit, grip: (
                 )
                 quest.hint?.let { Text(it, style = Type.RowHint, color = Ink.Tertiary) }
             }
+            trailing?.invoke()
             // Die Münze fliegt von hier los; die Zahl bleibt unsichtbar, bis die Balken weg sind.
             Text(
-                "+${quest.points}",
+                "+$amount",
                 style = Type.Clock,
                 color = if (done) Ink.Tertiary else Ink.Secondary,
                 modifier = Modifier.onGloballyPositioned { at[1] = it }.graphicsLayer { alpha = if (coinGone) 0f else 1f },

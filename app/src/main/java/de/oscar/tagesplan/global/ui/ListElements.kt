@@ -3,6 +3,8 @@
  */
 package de.oscar.tagesplan.global.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -79,8 +81,8 @@ internal fun SectionHeader(title: String, right: String, action: String? = null,
  */
 @Composable
 internal fun <T> SortChips(options: List<T>, selected: T, label: (T) -> String, title: String = "Sortierung", onSelect: (T) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-        Label(title, color = Ink.Tertiary)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (title.isNotEmpty()) Label(title, color = Ink.Tertiary)
         options.forEach { o ->
             val on = o == selected
             Column(Modifier.heightIn(min = 40.dp).selectable(on, role = Role.RadioButton) { onSelect(o) }, verticalArrangement = Arrangement.Center) {

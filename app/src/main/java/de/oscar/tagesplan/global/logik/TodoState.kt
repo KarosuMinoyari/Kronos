@@ -1,8 +1,10 @@
 /*
- * Regeln und Speicherformat der To-do-Liste.
+ * Regeln und Speicherformat der To-do-Liste (Modell in Todo.kt); Abhaken läuft über [QuestState].
  */
 package de.oscar.tagesplan.global.logik
 
+import de.oscar.tagesplan.global.logik.TaskRules.encodeTaskPlan
+import de.oscar.tagesplan.global.logik.TaskRules.decodeTaskPlan
 import de.oscar.tagesplan.global.daten.BreakfastId
 import de.oscar.tagesplan.global.daten.MAX_TODO_POINTS
 import de.oscar.tagesplan.global.daten.Quest
@@ -16,12 +18,15 @@ import java.time.LocalTime
 /** Regeln und Speicherformat der To-do-Liste. */
 object TodoRules {
     /**
-     * Ein To-do als Quest: gleiche Punkte- und Tageslogik (einmal pro Tag, Rücknahme, am neuen Tag wieder offen).
+     * Ein To-do als Quest (einmal pro Tag, Rücknahme, am neuen Tag wieder offen): Mahlzeiten mit festen Punkten ohne
+     * Budget, eigene Aufgaben mit den XP ihrer Stufe im Tagesbudget.
      *
      * @param item Eintrag der To-do-Liste
      * @return Quest
      */
-    fun todoQuest(item: TodoItem) = Quest("todo:${item.id}", item.name, item.points)
+    fun todoQuest(item: TodoItem) =
+        if (item.isMeal) Quest("todo:${item.id}", item.name, item.points, kind = XpKind.Auto)
+        else Quest("todo:${item.id}", item.name, item.level.xp, kind = XpKind.Own, refund = item.points)
 
     /**
      * Ob das Frühstück an [day] abgehakt ist.
@@ -78,13 +83,16 @@ object TodoRules {
     fun legacyTodoOrder(items: List<TodoItem>): List<TodoItem> = items.sortedBy { it.time ?: LocalTime.MAX }
 
     /**
-     * Eine Zeile pro Eintrag: ID, Uhrzeit (leer = keine), Punkte, Name.
+     * Eine Zeile pro Eintrag: ID, Uhrzeit (leer = keine), Punkte, Name, Stufe, Zeitplan. Ältere Zeilen haben nur vier Spalten.
      *
      * @param items Einträge der To-do-Liste
      * @return Speichertext
      */
     fun encodeTodos(items: List<TodoItem>): String = items.joinToString("\n") {
-        listOf(it.id, it.time?.let(::formatClock).orEmpty(), it.points.toString(), it.name.replace('\t', ' ').replace('\n', ' ')).joinToString("\t")
+        listOf(
+            it.id, it.time?.let(::formatClock).orEmpty(), it.points.toString(), it.name.replace('\t', ' ').replace('\n', ' '),
+            it.level.code.toString(), encodeTaskPlan(it.plan),
+        ).joinToString("\t")
     }
 
     /**
@@ -97,7 +105,11 @@ object TodoRules {
         if (text.isBlank()) return emptyList()
         text.lines().map { line ->
             val f = line.split('\t')
-            TodoItem(f[0], f[3], f[1].takeIf { it.isNotBlank() }?.let { parseClock(it)!! }, f[2].toInt().coerceIn(0, MAX_TODO_POINTS))
+            TodoItem(
+                f[0], f[3], f[1].takeIf { it.isNotBlank() }?.let { parseClock(it)!! }, f[2].toInt().coerceIn(0, MAX_TODO_POINTS),
+                TaskLevel.entries.firstOrNull { it.code == f.getOrNull(4)?.firstOrNull() } ?: TaskLevel.Easy,
+                decodeTaskPlan(f.getOrNull(5)),
+            )
         }
     }.getOrNull()
 }

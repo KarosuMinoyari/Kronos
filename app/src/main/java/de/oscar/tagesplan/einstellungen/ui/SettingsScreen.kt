@@ -172,7 +172,7 @@ fun SettingsScreen(
                 ConfirmRow(
                     label = "Punktestand zurücksetzen",
                     detail = "$points P",
-                    confirmText = "Wirklich auf 0 setzen? Nochmal tippen.",
+                    confirmText = "Punkte auf 0 setzen? XP und Rang bleiben. Nochmal tippen.",
                     onConfirm = onResetPoints,
                 )
                 Spacer(Modifier.height(44.dp))

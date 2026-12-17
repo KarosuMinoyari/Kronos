@@ -1,8 +1,11 @@
 /*
- * Tab Quests.
+ * Tab Quests: Saison (SeasonCard.kt), Tages-Rating, Streak, Extra-Quests und darunter die eigenen Aufgaben
+ * (TodoSection.kt). Den Stand hält app/KronosApp.kt.
  */
 package de.oscar.tagesplan.quests.ui
 
+import de.oscar.tagesplan.global.logik.SeasonResult
+import de.oscar.tagesplan.global.logik.QuestState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,10 +31,10 @@ import de.oscar.tagesplan.quests.logik.QuestSorting.sortQuests
 import java.time.LocalDate
 
 /**
- * Quests: Morgen-Wertung des Weckers und freiwillige Extra-Quests (sortierbar). Das Guthaben steht oben in der Kopfzeile.
- * Die tägliche To-do-Liste liegt seit 1.15.0 in der Küche ([todoSection]).
+ * Quests: Saison, Morgen-Wertung des Weckers, freiwillige Extra-Quests (sortierbar) und eigene Aufgaben
+ * ([todoSection]). Das Guthaben steht oben in der Kopfzeile.
  *
- * @param doneToday IDs der heute erledigten Quests
+ * @param quests Punktestand, XP und erledigte Quests
  * @param settledDone Erledigt-Stand für die Sortierung (nach der Animation)
  * @param onToggle wird beim Ab- und Anwählen aufgerufen
  * @param sort gewählte Sortierung
@@ -41,11 +44,14 @@ import java.time.LocalDate
  * @param streak aktueller Streak in Tagen
  * @param ratings Tagespunkte je Datum
  * @param today heutiges Datum
- * @param todos Einträge der To-do-Liste
+ * @param seasons abgeschlossene Saisons
+ * @param seasonSeen bis zu dieser Saison ist die Rückschau gesehen
+ * @param onSeasonSeen wird beim Ausblenden der Rückschau aufgerufen
+ * @param todos Abschnitt der eigenen Aufgaben
  */
 @Composable
 fun QuestsScreen(
-    doneToday: Set<String>,
+    quests: QuestState,
     settledDone: Set<String>,
     onToggle: (Quest) -> Unit,
     sort: QuestSort,
@@ -55,11 +61,17 @@ fun QuestsScreen(
     streak: Int = 0,
     ratings: Map<LocalDate, Int> = emptyMap(),
     today: LocalDate = LocalDate.now(),
+    seasons: List<SeasonResult> = emptyList(),
+    seasonSeen: Int = Int.MAX_VALUE,
+    onSeasonSeen: (Int) -> Unit = {},
     todos: LazyListScope.() -> Unit = {},
 ) {
+    val doneToday = quests.doneOn(today)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 32.dp)) {
         item {
             Text("Kein Muss. Nur Bonus.", style = Type.Hint, color = Ink.Tertiary)
+            SeasonRecap(quests, today, seasons, seasonSeen, onSeasonSeen)
+            SeasonCard(quests, today, seasons)
             rating?.let { DayRatingCard(it, streak) }
             StreakOverview(ratings, today)
             morningSummary?.let {
@@ -73,7 +85,9 @@ fun QuestsScreen(
         }
         // Sortiert nach dem „gesetzten“ Stand: eine gerade abgehakte Quest springt erst nach ihrer Animation.
         items(sortQuests(ExtraQuests, sort, settledDone), key = { it.id }) { quest ->
-            QuestRow(quest, done = quest.id in doneToday, onToggle = { onToggle(quest) }, modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = glideSpec()))
+            val done = quest.id in doneToday
+            val amount = if (done) quests.paid(quest.id, today) ?: quest.points else quests.payable(quest, today)
+            QuestRow(quest, done = done, onToggle = { onToggle(quest) }, amount = amount, modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = glideSpec()))
         }
         todos()
     }

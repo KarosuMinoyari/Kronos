@@ -1,14 +1,19 @@
 /*
- * Speichert Punkte und erledigte Quests.
+ * Speichert den Stand aus QuestState.kt (Punkte, XP, Protokoll, erledigte Quests) und abgeschlossene Saisons.
  */
 package de.oscar.tagesplan.global.daten
 
+import de.oscar.tagesplan.global.logik.XpRules.seasonResult
+import de.oscar.tagesplan.global.logik.XpRules.seasonOf
+import de.oscar.tagesplan.global.logik.XpRules.encodeAwards
+import de.oscar.tagesplan.global.logik.XpRules.decodeAwards
+import de.oscar.tagesplan.global.logik.SeasonResult
 import android.content.Context
 import de.oscar.tagesplan.global.logik.QuestState
 import java.time.LocalDate
 
 /**
- * Speichert Punkte und erledigte Quests lokal auf dem Handy.
+ * Speichert Punkte, XP, das Protokoll, erledigte Quests und abgeschlossene Saisons lokal auf dem Handy.
  *
  * @param context Android-Context
  */
@@ -24,6 +29,8 @@ class QuestStore(context: Context) {
         points = prefs.getInt("points", 0),
         day = prefs.getString("day", null)?.let(LocalDate::parse),
         done = prefs.getStringSet("done", null).orEmpty().toSet(),
+        xp = prefs.getInt("xp", 0),
+        awards = decodeAwards(prefs.getString("awards", null)),
     )
 
     /**
@@ -37,10 +44,38 @@ class QuestStore(context: Context) {
             .filterKeys { state.day == null || !it.isBefore(state.day.minusDays(HISTORY_DAYS)) }
         prefs.edit()
             .putInt("points", state.points)
+            .putInt("xp", state.xp)
+            .putString("awards", encodeAwards(state.awards))
             .putString("day", state.day?.toString())
             .putStringSet("done", state.done)
             .putString("history", history.entries.joinToString("\n") { (d, ids) -> d.toString() + SEP + ids.joinToString(SEP) })
             .apply()
+        recordSeasons(state, LocalDate.now())
+    }
+
+    /**
+     * Abgeschlossene Saisons, in denen es XP gab.
+     *
+     * @return neueste zuerst
+     */
+    fun seasons(): List<SeasonResult> = prefs.getString("seasons", null).orEmpty().lines().mapNotNull { line ->
+        val f = line.split(',')
+        runCatching { SeasonResult(f[0].toInt(), f[1].toInt(), f[2].toInt()) }.getOrNull()
+    }.sortedByDescending { it.number }
+
+    /** Bis zu welcher Saison die Rückschau gesehen ist; beim ersten Start die laufende, damit nichts Altes erscheint. */
+    var seasonSeen: Int
+        get() = prefs.getInt("seasonSeen", 0).takeIf { it > 0 } ?: seasonOf(LocalDate.now()).number.also { seasonSeen = it }
+        set(v) = prefs.edit().putInt("seasonSeen", v).apply()
+
+    /** Vergangene Saisons festhalten (einmal je Saison), bevor das Protokoll gekürzt ist. */
+    private fun recordSeasons(state: QuestState, today: LocalDate) {
+        val current = seasonOf(today)
+        val known = seasons().map { it.number }.toSet()
+        val finished = state.awards.map { seasonOf(it.day) }.distinct().filter { it.number < current.number && it.number !in known }
+        if (finished.isEmpty()) return
+        val all = seasons() + finished.map { seasonResult(state.awards, it) }
+        prefs.edit().putString("seasons", all.joinToString("\n") { "${it.number},${it.xp},${it.bestWeek}" }).apply()
     }
 
     /**

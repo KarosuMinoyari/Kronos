@@ -3,6 +3,9 @@
  */
 package de.oscar.tagesplan.app
 
+import java.time.LocalDate
+import de.oscar.tagesplan.global.daten.TodoItem
+import de.oscar.tagesplan.global.logik.TaskRules.stepLong
 import de.oscar.tagesplan.global.logik.Feature
 import de.oscar.tagesplan.global.daten.FeatureStore
 import androidx.activity.compose.BackHandler
@@ -61,7 +64,6 @@ import de.oscar.tagesplan.global.logik.LockEffects.layerLabel
 import de.oscar.tagesplan.global.logik.PlanClock.planStatusAt
 import de.oscar.tagesplan.global.logik.QuestRules.blockQuest
 import de.oscar.tagesplan.global.logik.QuestSort
-import de.oscar.tagesplan.global.logik.QuestState
 import de.oscar.tagesplan.global.logik.TodoRules.completeTodo
 import de.oscar.tagesplan.global.logik.WeekImport
 import de.oscar.tagesplan.global.logik.WeekRules.openEvening
@@ -206,6 +208,19 @@ fun KronosApp(
         questStore.save(quests)
     }
 
+    // Ein Schritt einer längeren Aufgabe; Regeln (Gutschrift beim letzten) in TaskRules.stepLong.
+    var progress by remember { mutableStateOf(todoStore.progress) }
+    var seasonSeen by remember { mutableIntStateOf(questStore.seasonSeen) }
+    val longStep = { item: TodoItem, delta: Int ->
+        stepLong(item, delta, quests, todoStore.progress, LocalDate.now())?.let {
+            todoStore.progress = it.progress
+            progress = todoStore.progress
+            quests = it.quests
+            questStore.save(quests)
+        }
+        Unit
+    }
+
     BackHandler(enabled = settings != null) { settings = if (settings == SettingsPage.Home) null else SettingsPage.Home }
 
     CompositionLocalProvider(LocalCoinFx provides fx) {
@@ -290,7 +305,8 @@ fun KronosApp(
                                 }
                             },
                             onResetPoints = {
-                                quests = QuestState()
+                                // Nur die Punkte (Währung); XP, Rang und Saison bleiben.
+                                quests = quests.copy(points = 0)
                                 questStore.save(quests)
                             },
                             features = features,
@@ -321,7 +337,7 @@ fun KronosApp(
                         )
                         Tab.Kalender -> CalendarScreen(now, plan, dayPlan, onPlanChange = changePlan, cookHint = cookHint.takeIf { features.isOn(Feature.Kitchen) }, dayNote = week?.dateEntry(now.toLocalDate())?.note)
                         Tab.Quests -> QuestsScreen(
-                            doneToday = doneToday,
+                            quests = quests,
                             settledDone = settledDone,
                             onToggle = toggleQuest,
                             sort = questSort,
@@ -331,12 +347,18 @@ fun KronosApp(
                             streak = streak.count,
                             ratings = ratingHistory,
                             today = now.toLocalDate(),
+                            seasons = questStore.seasons(),
+                            seasonSeen = seasonSeen,
+                            onSeasonSeen = { questStore.seasonSeen = it; seasonSeen = it },
                         ) {
                             todoSection(
                                 ui = todoUi,
                                 todos = todos,
-                                doneToday = doneToday,
+                                quests = quests,
+                                today = now.toLocalDate(),
                                 settledDone = settledDone,
+                                progress = progress,
+                                onLongStep = longStep,
                                 onToggleTodo = { item ->
                                     quests = completeTodo(quests, item, LocalDateTime.now().toLocalDate())
                                     questStore.save(quests)
@@ -345,6 +367,7 @@ fun KronosApp(
                                 onTodosChange = {
                                     todos = it
                                     todoStore.save(it)
+                                    progress = todoStore.progress
                                 },
                                 onSort = { todoUi.sort = it; view.todoSort = it },
                             )
