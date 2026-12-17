@@ -3,6 +3,7 @@
  */
 package de.oscar.tagesplan.global.daten
 
+import de.oscar.tagesplan.global.logik.CalendarSpan
 import android.content.Context
 import de.oscar.tagesplan.global.logik.DishSort
 import de.oscar.tagesplan.global.logik.QuestSort
@@ -35,6 +36,9 @@ class ViewStore(context: Context) {
 
     /** Sperrbildschirm-Karte: true = nach oben wischen schließt, false = zur Seite (Standard). */
     var lockSwipeUp: Boolean get() = prefs.getBoolean("lockSwipeUp", false); set(v) = prefs.edit().putBoolean("lockSwipeUp", v).apply()
+
+    /** Ansicht des Kalenders: Tag (Standard), 3 Tage oder Woche. */
+    var calendarSpan: CalendarSpan get() = enumOr(prefs.getString("calendarSpan", null), CalendarSpan.Day); set(v) = put("calendarSpan", v)
 
     /** Zuletzt gewählte Seite der Küche (Übersicht, Rezepte, Vorrat). */
     var kitchenPage: Int get() = prefs.getInt("kitchenPage", 0); set(v) = prefs.edit().putInt("kitchenPage", v).apply()
