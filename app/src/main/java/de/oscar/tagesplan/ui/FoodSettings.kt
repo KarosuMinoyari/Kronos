@@ -86,7 +86,7 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
         "ALLE $SNOOZE_MINUTES MIN",
         Ink.Secondary,
         Modifier,
-        hint = "Klingelt, bis das Frühstück abgehakt ist. Ein und aus, Ton und Lautstärke unter Optionen → Wecker.",
+        hint = "Klingelt, bis das Frühstück abgehakt ist.",
     )
 
     EveningAskRow()
@@ -131,7 +131,6 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
     }, KeyboardType.Decimal, mono = true)
     SettingRow(
         label = "Warnung bei 80 %",
-        hint = "Einmal im Monat eine Benachrichtigung. Der Zwischenstand steht im Wochen-Recap.",
         value = if (alertOn) "AN" else "AUS",
         valueColor = if (alertOn) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(alertOn, role = Role.Switch) { alertOn = it; store.budgetAlertOn = it },
@@ -143,7 +142,7 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { camera = it }
     SettingRow(
         label = "Kamera für Fotos",
-        hint = "Für Nährwert-Schild und Kassenbon, auch auf dem Sperrbildschirm. Gelesen wird auf dem Handy, das Foto wird nicht gespeichert.",
+        hint = "Für Nährwert-Schild und Kassenbon. Fotos werden nicht gespeichert.",
         value = if (camera) "ERLAUBT" else "ERLAUBEN",
         valueColor = if (camera) BlockColors.Green else Ink.Secondary,
         modifier = Modifier.clickable(enabled = !camera) { askCamera.launch(android.Manifest.permission.CAMERA) },

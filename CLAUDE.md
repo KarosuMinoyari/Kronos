@@ -9,7 +9,7 @@
   - MINOR: wichtige neue Funktion oder neuer Tab (PATCH auf 0).
   - PATCH: Bugfix oder kleine Designänderung.
   - Reine Doku-/Workflow-Änderungen ohne Wirkung auf die App: Version bleibt.
-  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.51.0.
+  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.51.1.
 
 ## Bauen
 
@@ -95,6 +95,7 @@
 05:45 Aufstehen und Frühstück (Licht an; Wecker, 20 P) · 06:00 Freizeit (früher Daily Rewards; frei, z. B. Petit Planet, max. 15 Min) · 06:15 Vorbereitung (30 Min aufholen, was heute in den Vorlesungen drankommt; 0 P) · 06:45 Fertigmachen · 07:00 Weg zur Uni (40 Min, Abgang 07:00) · 07:40 Puffer (20 Min: Tram fällt aus, zu Fuß zum Bahnhof, Getränk am Coop) · 08:00 Uni (bis 13:00) · 13:00 Mensa · 13:30 Nap (20 Min, Wecker) · 13:50 Lernen (einziger Lernblock, 20 P) · 18:00 Kochen und Abendessen (30 Min; seit 1.12.0, zeigt das gewählte Gericht mit Kochzeit) · 18:30 Discord und frei (bis 21:00, seit 1.12.1) · 21:00 Licht dimmen · 21:30 Handy weg · 22:00 Schlafen (bis 05:45, 30 P)
 
 **Fertig:**
+- Seit 1.51.1 triviale Hinweise entfernt (von Hannes gewünscht: Sätze, die nur Offensichtliches sagen, z. B. „Ausschalten löscht keine Daten.“, „Aus spart Akku.“, „Kein Effekt auf der Karte“, „Preis leer = 0“). Optionen → Funktionen nennt je Schalter nur noch, was man nicht erwarten würde (Kalender: Tagesplan dann unter Optionen → Tagesplan; Quests: Punkte gibt es weiter; Küche: keine Wecker-Wiederholung; Wecker: keine Schlaf-Wertung), Snacks und Shop ohne Hinweis. Shop-Farben ohne doppeltes „Einfarbig“/„Verlauf“ (steht schon darüber). Regel für neue Texte: nur schreiben, was Beschriftung und Bedienung nicht schon sagen.
 - Seit 1.51.0 (von Hannes gewünscht):
   - Kalender: Wahl „Ansicht: Tag · 3 Tage · Woche“ unter der Kopfzeile, gespeichert (`ViewStore.calendarSpan`). 3 Tage (ab dem gewählten Tag) und Woche (Mo–So) zeigen die Tage als Spalten nebeneinander, maßstäblich 44 dp je Stunde von 00 bis 24 Uhr (Woche: Stunden nur jede zweite beschriftet), Kopf mit Wochentag, Datum, heute hell, cyan Punkt bei Notiz. Blöcke als Kacheln in ihrer Farbe mit Namen (Silbentrennung), Vergangenes gedimmt, laufender Block umrandet, Jetzt-Linie in der Spalte von heute. Gleicher Plan je Datum wie die Tagesansicht (heute mit Terminen, sonst `planOn`). Beim Öffnen steht der laufende Block oben im Bild (sonst 06:00). Wischen und ‹ › springen 3 bzw. 7 Tage, „Zu heute“ wenn heute nicht zu sehen ist; Antippen einer Spalte oder ihres Kopfs öffnet diesen Tag in der Tagesansicht.
   - Quests-Tab neu geordnet: Saison/Rang oben, dann eigene Aufgaben (mit längeren Aufgaben), dann Tagesquests mit Bonus, darunter Tages-Rating, Streak-Kalender und Heute Morgen.

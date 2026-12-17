@@ -34,14 +34,14 @@ private val Feature.title get() = when (this) {
     Feature.LockCard -> "Sperrbildschirm-Karte"
 }
 
-private val Feature.offHint get() = when (this) {
-    Feature.Calendar -> "Aus: kein Kalender-Tab und kein Baukasten zum Ziehen. Den Tagesplan bearbeitest du unter Optionen → Tagesplan."
-    Feature.Quests -> "Aus: kein Quests-Tab (Extra-Quests, To-do-Liste, Rating, Streak). Punkte für Blöcke, Essen und Wecker gibt es weiter."
-    Feature.Kitchen -> "Aus: kein Küche-Tab, keine Teller, Schieber und Snack-Knöpfe, kein Einkaufs-Hinweis, keine Erinnerung, kein Recap, keine Budget-Warnung. Der Wecker wiederholt dann nicht bis zum Frühstück."
-    Feature.Snacks -> "Aus: kein Snack-Knopf auf Heute und der Karte. Eingetragene Snacks zählen weiter."
-    Feature.Shop -> "Aus: kein Shop-Tab, keine Upgrades gegen Punkte. Gekauftes bleibt wählbar, Punkte sammeln sich weiter."
-    Feature.Alarm -> "Aus: kein Wecker, kein Nap- und Probe-Wecker, keine Schlaf-Wertung, keine Kachel Wecker. Die Einstellungen dort bleiben."
-    Feature.LockCard -> "Erscheint, wenn der Bildschirm ausgeht. Derselbe Schalter wie unter Optionen → Sperrbildschirm."
+private val Feature.offHint: String? get() = when (this) {
+    Feature.Calendar -> "Den Tagesplan bearbeitest du dann unter Optionen → Tagesplan."
+    Feature.Quests -> "Punkte für Blöcke, Essen und Wecker gibt es weiter."
+    Feature.Kitchen -> "Ohne Küche wiederholt der Wecker nicht bis zum Frühstück."
+    Feature.Snacks -> null
+    Feature.Shop -> null
+    Feature.Alarm -> "Ohne Wecker auch keine Schlaf-Wertung."
+    Feature.LockCard -> "Erscheint, wenn der Bildschirm ausgeht."
 }
 
 /**
@@ -52,10 +52,6 @@ private val Feature.offHint get() = when (this) {
 internal fun FeatureSettings(features: Features, onFeature: (Feature, Boolean) -> Unit) {
     val context = LocalContext.current
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    Text(
-        "Ausschalten löscht keine Daten.",
-        style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp),
-    )
     Feature.entries.forEach { f ->
         if (f == Feature.Snacks && !features.isOn(Feature.Kitchen)) return@forEach
         val on = features.isOn(f)

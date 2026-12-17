@@ -407,7 +407,6 @@ private fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onS
 
     SettingRow(
         label = "Bewegung",
-        hint = "Aus spart Akku.",
         value = if (shop.motion) "AN" else "AUS",
         valueColor = if (shop.motion) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(shop.motion, role = Role.Switch) { onShopChange(shop.copy(motion = it)) },
@@ -449,10 +448,6 @@ private fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onS
             }
         }
     }
-    if (shopOn && (Frames + CardColors + Backgrounds).any { !shop.owns(it) }) {
-        Spacer(Modifier.height(12.dp))
-        Text("Weitere Rahmen, Farben und Hintergr체nde gibt es im Shop.", style = Type.RowHint, color = Ink.Tertiary)
-    }
 }
 
 private val FpsLabels = mapOf(15 to "Sparsam", 30 to "Fl체ssig", 60 to "Sehr fl체ssig")
@@ -462,7 +457,7 @@ private val FpsLabels = mapOf(15 to "Sparsam", 30 to "Fl체ssig", 60 to "Sehr fl�
 private fun FpsPicker(fps: Int, enabled: Boolean, accent: Color, onChange: (Int) -> Unit) {
     Column(Modifier.padding(top = 14.dp)) {
         Text("Fl체ssigkeit", style = Type.RowTitle, color = if (enabled) Ink.Primary else Ink.Tertiary)
-        Text("Bilder pro Sekunde der bewegten Rahmen. Sparsam schont den Akku.", style = Type.RowHint, color = Ink.Tertiary)
+        Text("Bilder pro Sekunde der bewegten Rahmen.", style = Type.RowHint, color = Ink.Tertiary)
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth().border(1.dp, Ink.Hairline)) {
             FpsChoices.forEach { choice ->
@@ -507,14 +502,13 @@ private fun EffectSettings(shop: ShopState, points: Int, onShopChange: (ShopStat
     )
     SettingRow(
         label = "Automatisch",
-        hint = "Zuletzt gekaufter laufender Effekt" + (active?.takeIf { shop.effectChoice == EFFECT_AUTO }?.let { ": ${it.title}" } ?: ""),
+        hint = "Zuletzt gekaufter Effekt" + (active?.takeIf { shop.effectChoice == EFFECT_AUTO }?.let { ": ${it.title}" } ?: ""),
         value = if (shop.effectChoice == EFFECT_AUTO) "AN" else "",
         valueColor = BlockColors.Green,
         modifier = Modifier.selectable(shop.effectChoice == EFFECT_AUTO, role = Role.RadioButton) { onShopChange(shop.copy(effectChoice = EFFECT_AUTO)) },
     )
     SettingRow(
         label = "Aus",
-        hint = "Kein Effekt auf der Karte",
         value = if (shop.effectChoice == EFFECT_OFF) "AN" else "",
         valueColor = BlockColors.Green,
         modifier = Modifier.selectable(shop.effectChoice == EFFECT_OFF, role = Role.RadioButton) { onShopChange(shop.copy(effectChoice = EFFECT_OFF)) },

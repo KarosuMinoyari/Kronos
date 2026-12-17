@@ -213,7 +213,7 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
     )
     SettingRow(
         label = "Probe-Wecker in 1 Minute",
-        hint = "Bildschirm ausschalten und warten. Ohne Punkte.",
+        hint = "Bildschirm ausschalten und warten.",
         value = "TESTEN",
         valueColor = Ink.Secondary,
         modifier = Modifier.clickable {
