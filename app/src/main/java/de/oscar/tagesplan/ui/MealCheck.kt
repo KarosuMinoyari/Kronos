@@ -360,7 +360,7 @@ private fun MealBody(ui: MealUi, scanner: Scanner, store: MealStore, kitchen: Ki
         Spacer(Modifier.height(10.dp))
         NumPad { typeKey(ui, it) }
     } else if (dishes.isEmpty()) {
-        Text("Noch keine Rezepte. Lege unten eins an, dann werden Vorrat und Preis mitgerechnet.", style = Type.RowHint, color = Ink.Tertiary)
+        Text("Noch keine Rezepte.", style = Type.RowHint, color = Ink.Tertiary)
         NewRecipe(creating, dishes, { creating = it }) { d -> kitchen.dishes = dishes + d; dishes = dishes + d; selectDish(d) }
     } else {
         Label("Rezept")

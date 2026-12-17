@@ -1,6 +1,7 @@
 package de.oscar.tagesplan.data
 
 import android.content.Context
+import de.oscar.tagesplan.logic.CalendarSpan
 import de.oscar.tagesplan.logic.DishSort
 import de.oscar.tagesplan.logic.QuestSort
 import de.oscar.tagesplan.logic.TodoSort
@@ -24,6 +25,9 @@ class ViewStore(context: Context) {
     var lockSwipeUp: Boolean get() = prefs.getBoolean("lockSwipeUp", false); set(v) = prefs.edit().putBoolean("lockSwipeUp", v).apply()
 
     /** Zuletzt gewählte Seite der Küche (Übersicht, Rezepte, Vorrat). */
+    /** Ansicht des Kalenders: Tag, 3 Tage oder Woche. */
+    var calendarSpan: CalendarSpan get() = enumOr(prefs.getString("calendarSpan", null), CalendarSpan.Day); set(v) = put("calendarSpan", v)
+
     var kitchenPage: Int get() = prefs.getInt("kitchenPage", 0); set(v) = prefs.edit().putInt("kitchenPage", v).apply()
 
     /** Fester Übergang beim Blockwechsel; null = Zufall (Standard). */

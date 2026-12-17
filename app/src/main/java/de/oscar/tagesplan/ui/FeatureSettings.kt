@@ -53,8 +53,7 @@ internal fun FeatureSettings(features: Features, onFeature: (Feature, Boolean) -
     val context = LocalContext.current
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     Text(
-        "Ausgeschaltete Funktionen verschwinden aus Tabs, Heute und der Karte; Erinnerungen und Wecker dazu ruhen. " +
-            "Alle Daten bleiben, Einschalten stellt alles wieder her. Heute und Optionen gibt es immer.",
+        "Ausschalten löscht keine Daten.",
         style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp),
     )
     Feature.entries.forEach { f ->

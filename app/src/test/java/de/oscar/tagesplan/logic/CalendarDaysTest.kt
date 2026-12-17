@@ -25,4 +25,19 @@ class CalendarDaysTest {
         assertEquals("In 3 Tagen", relativeDayLabel(today.plusDays(3), today))
         assertEquals("Vor 5 Tagen", relativeDayLabel(today.minusDays(5), today))
     }
+
+    @Test
+    fun shownDaysPerSpan() {
+        assertEquals(listOf(today), shownDays(today, CalendarSpan.Day))
+        assertEquals(listOf(today, today.plusDays(1), today.plusDays(2)), shownDays(today, CalendarSpan.Three))
+        assertEquals(weekOf(today), shownDays(today, CalendarSpan.Week))
+    }
+
+    @Test
+    fun rangeLabels() {
+        assertEquals("14.–20. Dezember", rangeLabel(weekOf(today), 2026))
+        assertEquals("28. Dezember – 3. Januar 2027", rangeLabel(weekOf(LocalDate.of(2027, 1, 1)), 2026))
+        assertEquals("16. Dezember", rangeLabel(listOf(today), 2026))
+        assertEquals("30. März – 1. April", rangeLabel(shownDays(LocalDate.of(2026, 3, 30), CalendarSpan.Three), 2026))
+    }
 }

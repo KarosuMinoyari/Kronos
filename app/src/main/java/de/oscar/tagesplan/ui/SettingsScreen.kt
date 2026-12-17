@@ -188,7 +188,7 @@ fun SettingsScreen(
             SettingsPage.App -> {
                 SettingRow(
                     label = "Erledigte Quests nach unten",
-                    hint = "Abgehakte Tagesquests gleiten unter die offenen und bleiben dort sichtbar; abgewählt kehren sie an ihren Platz zurück. Aus: sie bleiben an ihrem Platz. Gleiche Wahl wie die Sortierung im Quests-Tab.",
+                    hint = "Gleiche Wahl wie die Sortierung im Quests-Tab.",
                     value = if (questsDown) "AN" else "AUS",
                     valueColor = if (questsDown) BlockColors.Green else Ink.Tertiary,
                     modifier = Modifier.toggleable(questsDown, role = Role.Switch) { onQuestsDown(it) },
@@ -291,7 +291,7 @@ private fun LockCardSection(active: Boolean) {
     )
     SettingRow(
         label = "Sperrbildschirm-Karte",
-        hint = "Erscheint, wenn der Bildschirm ausgeht. Wischen schließt sie (Geste siehe unten).",
+        hint = "Erscheint, wenn der Bildschirm ausgeht.",
         value = if (enabled) "AN" else "AUS",
         valueColor = if (enabled) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(enabled, role = Role.Switch) { on ->
@@ -305,7 +305,6 @@ private fun LockCardSection(active: Boolean) {
     var swipeUp by remember { mutableStateOf(view.lockSwipeUp) }
     SettingRow(
         label = "Karte schließen durch",
-        hint = "Nach oben wischen oder zur Seite wischen. Gilt sofort für die Karte.",
         value = if (swipeUp) "NACH OBEN" else "ZUR SEITE",
         valueColor = Ink.Primary,
         modifier = Modifier.toggleable(swipeUp, role = Role.Switch) { on -> swipeUp = on; view.lockSwipeUp = on },
@@ -408,7 +407,7 @@ private fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onS
 
     SettingRow(
         label = "Bewegung",
-        hint = "Pulsieren und Glanz der höheren Rahmen, nur solange die Karte sichtbar ist. Aus spart Akku.",
+        hint = "Aus spart Akku.",
         value = if (shop.motion) "AN" else "AUS",
         valueColor = if (shop.motion) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(shop.motion, role = Role.Switch) { onShopChange(shop.copy(motion = it)) },
@@ -418,7 +417,7 @@ private fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onS
     Spacer(Modifier.height(22.dp))
     SettingRow(
         label = "Hintergrund",
-        hint = "Sehr gedimmt hinter Heute und der Karte. Bewegt sich nur mit „Bewegung“ und nur, solange sichtbar.",
+        hint = "Hinter Heute und der Karte.",
         value = if (shop.backgroundOn) "AN" else "AUS",
         valueColor = if (shop.backgroundOn) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(shop.backgroundOn, role = Role.Switch) { onShopChange(shop.copy(backgroundOn = it)) },
@@ -885,7 +884,7 @@ private fun SwapSettings(plan: List<PlanBlock>) {
     var fixed by remember { mutableStateOf(view.swapFixed) }
     var perPhase by remember { mutableStateOf(view.swapPerPhase) }
     Text(
-        "Wenn ein Block endet, wechselt die Anzeige mit einem kurzen Übergang (gut eine halbe Sekunde). Nur mit „Bewegung“.",
+        "Übergang, wenn ein Block endet. Nur mit „Bewegung“.",
         style = Type.RowHint,
         color = Ink.Tertiary,
         modifier = Modifier.padding(vertical = 12.dp),

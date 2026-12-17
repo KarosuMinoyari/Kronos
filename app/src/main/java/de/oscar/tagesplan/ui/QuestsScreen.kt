@@ -137,8 +137,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Quests: Saison (Rang, XP, Stufe, Rückenwind), Tages-Rating, Streak, Heute Morgen und die zufälligen Tagesquests
- * (sortierbar, einmal am Tag tauschen). Darunter eigene Aufgaben ([todoSection]). Das Guthaben steht oben in der Kopfzeile.
+ * Quests: oben die Saison (Rang, XP, Stufe, Rückenwind), dann eigene Aufgaben ([todos], siehe [todoSection]), dann die
+ * zufälligen Tagesquests (sortierbar, einmal am Tag tauschen), darunter Tages-Rating, Streak und Heute Morgen.
  */
 @Composable
 fun QuestsScreen(
@@ -165,30 +165,23 @@ fun QuestsScreen(
         item {
             SeasonRecap(quests, today, seasons, seasonSeen, onSeasonSeen)
             SeasonCard(quests, today, seasons)
-            rating?.let { DayRatingCard(it, streak) }
-            StreakOverview(ratings, today)
-            morningSummary?.let {
-                Spacer(Modifier.height(28.dp))
-                Label("Heute Morgen")
-                Spacer(Modifier.height(8.dp))
-                it.lines().forEach { line -> Text(line, style = Type.RowHint, color = Ink.Secondary) }
-            }
-            if (daily != null) {
-                val open = daily.quests.any { it.id !in doneToday }
-                SectionHeader(
-                    "Tagesquests",
-                    "heute ${daily.quests.count { it.id in doneToday }}/${daily.quests.size}",
-                    action = when {
-                        swapping -> "ABBRECHEN"
-                        !daily.rerolled && open -> "TAUSCHEN"
-                        else -> null
-                    },
-                ) { swapping = !swapping }
-                if (swapping) {
-                    Text("Eine offene Quest antippen: sie wird gegen eine andere derselben Stufe getauscht. Einmal am Tag.", style = Type.RowHint, color = Ink.Secondary, modifier = Modifier.padding(top = 10.dp))
-                } else {
-                    SortChips(QuestSort.entries, sort, { it.label }, onSelect = onSort)
-                }
+        }
+        todos()
+        if (daily != null) item {
+            val open = daily.quests.any { it.id !in doneToday }
+            SectionHeader(
+                "Tagesquests",
+                "heute ${daily.quests.count { it.id in doneToday }}/${daily.quests.size}",
+                action = when {
+                    swapping -> "ABBRECHEN"
+                    !daily.rerolled && open -> "TAUSCHEN"
+                    else -> null
+                },
+            ) { swapping = !swapping }
+            if (swapping) {
+                Text("Offene Quest antippen, um sie zu tauschen. Einmal am Tag.", style = Type.RowHint, color = Ink.Secondary, modifier = Modifier.padding(top = 10.dp))
+            } else {
+                SortChips(QuestSort.entries, sort, { it.label }, onSelect = onSort)
             }
         }
         if (daily != null) {
@@ -216,7 +209,16 @@ fun QuestsScreen(
             }
             item(key = DAILY_BONUS_ID) { BonusRow(done = DAILY_BONUS_ID in doneToday, amount = quests.paid(DAILY_BONUS_ID, today) ?: DAILY_ALL_BONUS) }
         }
-        todos()
+        item {
+            rating?.let { DayRatingCard(it, streak) }
+            StreakOverview(ratings, today)
+            morningSummary?.let {
+                Spacer(Modifier.height(28.dp))
+                Label("Heute Morgen")
+                Spacer(Modifier.height(8.dp))
+                it.lines().forEach { line -> Text(line, style = Type.RowHint, color = Ink.Secondary) }
+            }
+        }
     }
 }
 
@@ -454,7 +456,7 @@ internal fun LazyListScope.todoSection(
         if (!ui.editing) {
             BudgetLine("Tagesbudget, Blöcke unter Heute zählen mit", ownUsed, OWN_DAILY_BUDGET)
             if (due.size > 1) SortChips(TodoSort.entries, ui.sort, { it.label }, onSelect = onSort)
-            if (due.isEmpty()) Text("Heute keine eigenen Aufgaben. „Bearbeiten“ legt welche an.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(top = 14.dp))
+            if (due.isEmpty()) Text("Heute keine eigenen Aufgaben.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(top = 14.dp))
         }
     }
     items(shown, key = { "todo:" + it.id }) { item ->
@@ -839,7 +841,7 @@ internal fun TodoEditor(initial: TodoItem, canDelete: Boolean, onSave: (TodoItem
             SortChips(PlanKind.entries, kind, { it.label }, title = "") { kind = it }
             Spacer(Modifier.height(10.dp))
             when (kind) {
-                PlanKind.Daily -> Text("Jeden Tag. XP zählen zum Tagesbudget von $OWN_DAILY_BUDGET XP.", style = Type.RowHint, color = Ink.Tertiary)
+                PlanKind.Daily -> Text("Zählt zum Tagesbudget von $OWN_DAILY_BUDGET XP.", style = Type.RowHint, color = Ink.Tertiary)
                 PlanKind.Weekdays -> DayChips(days) { days = it }
                 else -> {}
             }
