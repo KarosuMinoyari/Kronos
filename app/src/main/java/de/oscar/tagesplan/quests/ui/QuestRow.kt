@@ -84,6 +84,7 @@ private val BarColors = listOf(Color(0xFF9CF5D2), BlockColors.Green, Color(0xFF0
  * @param amount angezeigte XP: was gezahlt wird bzw. wurde (Budget)
  * @param coins false = Antippen ist nur ein Schritt ohne Gutschrift
  * @param trailing Zusatz vor der Zahl, null = keiner
+ * @param locked true = zählt die App selbst, nicht antippbar
  * @param modifier Compose-Modifier
  */
 @Composable
@@ -95,6 +96,7 @@ internal fun QuestRow(
     amount: Int = quest.points,
     coins: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
+    locked: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val fx = LocalCoinFx.current
@@ -169,7 +171,7 @@ internal fun QuestRow(
     val running = startedAt != null
     Column(
         modifier
-            .toggleable(value = done, role = Role.Checkbox, onValueChange = { tap() })
+            .toggleable(value = done, enabled = !locked, role = Role.Checkbox, onValueChange = { tap() })
             .onGloballyPositioned {
                 at[0] = it
                 edge = it.positionInRoot().x to it.findRootCoordinates().size.width.toFloat()
@@ -203,7 +205,7 @@ internal fun QuestRow(
             val shape = RoundedCornerShape(3.dp)
             // Erledigt: grünes Kästchen mit Haken, Zeile bleibt an ihrem Platz (abgedunkelt, durchgestrichen).
             Box(
-                (if (done) box.background(BlockColors.Green, shape) else box.border(1.5.dp, Ink.Tertiary, shape)).drawWithContent {
+                (if (done) box.background(BlockColors.Green, shape) else box.border(1.5.dp, if (locked) Ink.Track else Ink.Tertiary, shape)).drawWithContent {
                     if (done) {
                         val w = size.width
                         val check = Path().apply { moveTo(w * 0.22f, w * 0.52f); lineTo(w * 0.42f, w * 0.72f); lineTo(w * 0.78f, w * 0.30f) }

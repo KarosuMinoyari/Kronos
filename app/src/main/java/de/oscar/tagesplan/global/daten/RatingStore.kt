@@ -3,6 +3,7 @@
  */
 package de.oscar.tagesplan.global.daten
 
+import de.oscar.tagesplan.global.logik.DailyRules.countsAsQuest
 import android.content.Context
 import de.oscar.tagesplan.global.logik.DayInput
 import de.oscar.tagesplan.global.logik.DayRating
@@ -53,7 +54,7 @@ class RatingStore(private val context: Context) {
      * @param day betroffener Tag
      * @return Verspätung und Bildschirm-Minuten oder null
      */
-    private fun morning(day: LocalDate): Pair<Long, Long?>? =
+    fun morning(day: LocalDate): Pair<Long, Long?>? =
         prefs.getString("m:$day", null)?.split(',')?.let { p -> p.getOrNull(0)?.toLongOrNull()?.let { it to p.getOrNull(1)?.toLongOrNull() } }
 
     val streak: Streak
@@ -115,7 +116,7 @@ class RatingStore(private val context: Context) {
                 sleepScreenMinutes = morning?.second,
                 blocksTotal = checkable.size,
                 blocksDone = checkable.count { blockQuest(it).id in done },
-                questsDone = ExtraQuests.count { it.id in done },
+                questsDone = done.count(::countsAsQuest),
             ),
         )
     }

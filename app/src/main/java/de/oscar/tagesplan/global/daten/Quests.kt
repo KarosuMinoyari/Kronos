@@ -1,19 +1,12 @@
 /*
- * Die festen Extra-Quests.
+ * Das Quest-Modell: alles, was XP bringt (Tagesquests, Aufgaben, Blöcke, Mahlzeiten, Wecker), siehe QuestState.kt.
  */
 package de.oscar.tagesplan.global.daten
 
 import de.oscar.tagesplan.global.logik.XpKind
 
-/** Extra-Quests auf der Quest-Seite. Anpassen: Zeile ändern, hinzufügen oder löschen. */
-val ExtraQuests: List<Quest> = listOf(
-    Quest("gym", "Ins Gym gehen", 30),
-    Quest("pushups", "20 Liegestütze", 10),
-    Quest("walk", "Spaziergang", 10, hint = "mindestens 30 Minuten"),
-    Quest("read", "Ein Kapitel lesen", 10),
-    Quest("tidy", "Zimmer aufräumen", 15),
-    Quest("cold", "Kalt duschen", 5),
-)
+/** IDs der früheren festen Extra-Quests: zählen im Tages-Rating vergangener Tage weiter als erledigte Quest. */
+val LegacyExtraQuestIds = setOf("gym", "pushups", "walk", "read", "tidy", "cold")
 
 /**
  * Etwas, das XP und Punkte bringt, einmal pro Tag. Die [id] nie ändern (gespeichert).

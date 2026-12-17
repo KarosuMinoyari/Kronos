@@ -163,7 +163,7 @@ fun SettingsScreen(
             SettingsPage.App -> {
                 SettingRow(
                     label = "Erledigte Quests nach unten",
-                    hint = "Abgehakte Extra-Quests gleiten unter die offenen und bleiben dort sichtbar; abgewählt kehren sie an ihren Platz zurück. Aus: sie bleiben an ihrem Platz. Gleiche Wahl wie die Sortierung im Quests-Tab.",
+                    hint = "Abgehakte Tagesquests gleiten unter die offenen und bleiben dort sichtbar; abgewählt kehren sie an ihren Platz zurück. Aus: sie bleiben an ihrem Platz. Gleiche Wahl wie die Sortierung im Quests-Tab.",
                     value = if (questsDown) "AN" else "AUS",
                     valueColor = if (questsDown) BlockColors.Green else Ink.Tertiary,
                     modifier = Modifier.toggleable(questsDown, role = Role.Switch) { onQuestsDown(it) },

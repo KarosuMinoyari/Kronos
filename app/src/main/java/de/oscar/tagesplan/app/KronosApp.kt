@@ -3,6 +3,9 @@
  */
 package de.oscar.tagesplan.app
 
+import de.oscar.tagesplan.global.logik.DailyRules.syncDaily
+import de.oscar.tagesplan.global.daten.DailyStore
+import de.oscar.tagesplan.global.daten.DailyDay
 import java.time.LocalDate
 import de.oscar.tagesplan.global.daten.TodoItem
 import de.oscar.tagesplan.global.logik.TaskRules.stepLong
@@ -221,6 +224,22 @@ fun KronosApp(
         Unit
     }
 
+    // Tagesquests: beim Öffnen gezogen; automatische Quests und Bonus folgen jeder Änderung am Stand.
+    val dailyStore = remember { DailyStore(context) }
+    var daily by remember { mutableStateOf<DailyDay?>(null) }
+    val questsOn = features.isOn(Feature.Quests)
+    LaunchedEffect(active, now.toLocalDate(), questsOn, dayPlan) {
+        daily = if (active && questsOn) dailyStore.day(now.toLocalDate(), availableNeeds(context, now.toLocalDate(), dayPlan)) else null
+    }
+    LaunchedEffect(quests, daily, progress, active) {
+        val day = daily?.takeIf { active && it.date == LocalDate.now() } ?: return@LaunchedEffect
+        val next = syncDaily(quests, day.date, day.quests, dayFacts(context, quests, day.date, dayPlan))
+        if (next != quests) {
+            quests = next
+            questStore.save(next)
+        }
+    }
+
     BackHandler(enabled = settings != null) { settings = if (settings == SettingsPage.Home) null else SettingsPage.Home }
 
     CompositionLocalProvider(LocalCoinFx provides fx) {
@@ -340,6 +359,11 @@ fun KronosApp(
                             quests = quests,
                             settledDone = settledDone,
                             onToggle = toggleQuest,
+                            daily = daily,
+                            onReroll = { i ->
+                                val today = LocalDate.now()
+                                dailyStore.reroll(today, availableNeeds(context, today, dayPlan), i)?.let { daily = it }
+                            },
                             sort = questSort,
                             onSort = { questSort = it; view.questSort = it },
                             morningSummary = AlarmStore(context).let { s -> s.summary.takeIf { s.scoredOn == now.toLocalDate() } },
