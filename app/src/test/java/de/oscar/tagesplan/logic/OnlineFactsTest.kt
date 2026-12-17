@@ -68,3 +68,14 @@ class OffSearchTest {
         assertNull(half.carbs)
     }
 }
+
+class EstimateMergeTest {
+    @Test fun estimateFillsGapsAndKeepsTypedValues() {
+        val typed = MealRecord(java.time.LocalDate.of(2026, 12, 15), Meal.Lunch, true, 900, kcal = 700, facts = Facts(kcal = 700.0))
+        val r = withEstimate(typed, Facts(500.0, 20.0, 60.0, mapOf(Nutrient.Protein to 25.0)))
+        assertEquals(700, r.kcal)
+        assertEquals(20.0, r.facts!!.fat!!, 1e-9)
+        assertEquals(25.0, r.facts!!.nutrients.getValue(Nutrient.Protein), 1e-9)
+        assertEquals(500, withEstimate(typed.copy(kcal = null, facts = null), Facts(500.0)).kcal)
+    }
+}

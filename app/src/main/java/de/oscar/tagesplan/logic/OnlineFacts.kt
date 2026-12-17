@@ -75,6 +75,14 @@ fun scaleFacts(per100: Facts, grams: Double): Facts {
     return Facts(per100.kcal?.times(f), per100.fat?.times(f), per100.carbs?.times(f), per100.nutrients.mapValues { it.value * f })
 }
 
+/** Schätzung in vorhandene Angaben einfügen: was schon da ist (getippt, gelesen), bleibt. */
+fun withEstimate(r: MealRecord, estimate: Facts): MealRecord {
+    val old = r.facts
+    val kcal = r.kcal?.toDouble() ?: old?.kcal ?: estimate.kcal
+    val facts = Facts(kcal, old?.fat ?: estimate.fat, old?.carbs ?: estimate.carbs, estimate.nutrients + old?.nutrients.orEmpty())
+    return r.copy(facts = facts, kcal = kcal?.let { Math.round(it).toInt() })
+}
+
 /**
  * Mittel aus den Treffern der Suche, hochgerechnet auf [grams] (ohne Angabe [ONLINE_DEFAULT_GRAMS]). Ein Nährstoff zählt nur,
  * wenn ihn mindestens ein Treffer nennt: nichts wird erfunden. Unlesbar oder zu wenige Treffer mit Kalorien = null.

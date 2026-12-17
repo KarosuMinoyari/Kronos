@@ -239,11 +239,11 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
                                 if (!onlineBusy) scope.launch {
                                     onlineBusy = true
                                     onlineMsg = null
-                                    // Nur auswärts gegessene Gerichte mit Namen, aber ohne Nährwerte; nur der Name geht ins Netz.
-                                    val todo = mealStore.records.filter { it.away && it.facts == null && !it.dish.isNullOrBlank() && it.day.isAfter(today.minusDays(7)) }
+                                    // Alle auswärts gegessenen Gerichte der Woche mit Namen, denen Nährstoffe fehlen (nur Kalorien reicht nicht); nur der Name geht ins Netz.
+                                    val todo = mealStore.records.filter { it.away && it.facts?.nutrients.isNullOrEmpty() && !it.dish.isNullOrBlank() && it.day.isAfter(today.minusDays(7)) }
                                     var ok = 0
                                     todo.forEach { r -> OnlineFacts.estimate(r.dish!!, r.grams?.toDouble())?.let { mealStore.setEstimate(r, it); ok++ } }
-                                    onlineMsg = if (todo.isEmpty()) "Nichts zu schätzen: nur auswärts gegessene Gerichte mit Namen und ohne Nährwerte (letzte 7 Tage)." else "$ok von ${todo.size} geschätzt." + if (ok < todo.size) " Der Rest: keine Treffer oder kein Netz." else ""
+                                    onlineMsg = if (todo.isEmpty()) "Nichts zu schätzen: nur auswärts gegessene Gerichte mit Namen, denen Nährwerte fehlen (letzte 7 Tage)." else "$ok von ${todo.size} geschätzt." + if (ok < todo.size) " Der Rest: keine Treffer oder kein Netz." else ""
                                     reload()
                                     onChange()
                                     onlineBusy = false

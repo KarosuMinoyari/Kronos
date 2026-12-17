@@ -33,6 +33,7 @@ import de.oscar.tagesplan.logic.nextWakeTime
 import de.oscar.tagesplan.logic.priceKey
 import de.oscar.tagesplan.logic.todoQuest
 import de.oscar.tagesplan.logic.unitPrice
+import de.oscar.tagesplan.logic.withEstimate
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -172,7 +173,7 @@ class MealStore(private val context: Context) {
 
     /** Online geschätzte Nährwerte an einen Eintrag hängen (ohne „bearbeitet“-Markierung). */
     fun setEstimate(old: MealRecord, facts: Facts) {
-        records = records.map { if (it == old) it.copy(facts = facts, kcal = facts.kcal?.let { k -> Math.round(k).toInt() } ?: it.kcal) else it }
+        records = records.map { if (it == old) withEstimate(it, facts) else it }
     }
 
     fun deleteRecord(old: MealRecord) {
