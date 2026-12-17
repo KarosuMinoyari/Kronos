@@ -85,7 +85,13 @@ object TaskImportRules {
         }
     }
 
-    /** Eine Aufgabe; [n] ist ihre Nummer für Fehlermeldungen. */
+    /**
+     * Eine Aufgabe; [n] ist ihre Nummer für Fehlermeldungen.
+     *
+     * @param raw Eintrag aus der JSON-Liste
+     * @param n Nummer ab 1
+     * @return geprüfte Aufgabe
+     */
     private fun readTask(raw: Any?, n: Int): TodoItem {
         val o = raw as? JSONObject ?: throw BadTask("Aufgabe $n: muss ein Objekt { … } sein.")
         val title = text(o, "titel", "Aufgabe $n")
@@ -103,6 +109,9 @@ object TaskImportRules {
                 ?: throw BadTask("$where: „uhrzeit“ ist „$it“, erwartet wird eine Uhrzeit wie \"18:00\".")
         }
         val kind = fold(text(o, "wann", where)).ifEmpty { "taeglich" }
+        /**
+         * @param names Felder, die bei dieser Art nicht erlaubt sind
+         */
         fun forbid(vararg names: String) = names.firstOrNull { o.has(it) }?.let { throw BadTask("$where: „$it“ passt nicht zu „wann“: $kind.") }
         val from = date(o, "von", where)
         val to = date(o, "bis", where)
@@ -151,7 +160,14 @@ object TaskImportRules {
         return TodoItem(id, title, time, 0, level, plan, from.takeIf { window }, to.takeIf { window }, skip)
     }
 
-    /** Feste ID aus Titel und Beginn: dieselbe Datei nochmal laden ersetzt die Aufgaben, statt sie zu verdoppeln. */
+    /**
+     * Feste ID aus Titel und Beginn: dieselbe Datei nochmal laden ersetzt die Aufgaben, statt sie zu verdoppeln.
+     *
+     * @param title Name
+     * @param plan Zeitplan
+     * @param from Beginn des Zeitraums
+     * @return ID mit Import-Präfix
+     */
     private fun derivedId(title: String, plan: TaskPlan, from: LocalDate?): String {
         val start = when (plan) {
             is TaskPlan.Once -> plan.date
@@ -162,26 +178,52 @@ object TaskImportRules {
         return IMPORTED_TASK_PREFIX + listOfNotNull(slug.ifEmpty { "aufgabe" }, start?.toString()).joinToString("-")
     }
 
-    /** Klein, ohne Umlaute und Akzente: „Täglich“ = „taeglich“. */
+    /**
+     * Klein, ohne Umlaute und Akzente: „Täglich“ = „taeglich“.
+     *
+     * @param s Text
+     * @return vereinfachter Text
+     */
     private fun fold(s: String): String {
         val t = s.trim().lowercase().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
         return Normalizer.normalize(t, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
     }
 
-    /** Textfeld, fehlend = leer. */
+    /**
+     * Textfeld, fehlend = leer.
+     *
+     * @param o Aufgabe
+     * @param field Feldname
+     * @param where Ortsangabe für die Meldung
+     * @return Text
+     */
     private fun text(o: JSONObject, field: String, where: String): String = when (val v = o.opt(field)) {
         null, JSONObject.NULL -> ""
         is String -> v.replace(Regex("\\s+"), " ").trim()
         else -> throw BadTask("$where: „$field“ muss Text in Anführungszeichen sein.")
     }
 
-    /** Datumsfeld, fehlend = null. */
+    /**
+     * Datumsfeld, fehlend = null.
+     *
+     * @param o Aufgabe
+     * @param field Feldname
+     * @param where Ortsangabe für die Meldung
+     * @return Datum oder null
+     */
     private fun date(o: JSONObject, field: String, where: String): LocalDate? {
         val raw = text(o, field, where).ifBlank { return null }
         return parseDate(raw) ?: throw BadTask("$where: „$field“ ist „$raw“, erwartet wird ein Datum wie \"2026-12-17\" oder \"17.12.2026\".")
     }
 
-    /** Liste von Daten, fehlend = leer. */
+    /**
+     * Liste von Daten, fehlend = leer.
+     *
+     * @param o Aufgabe
+     * @param field Feldname
+     * @param where Ortsangabe für die Meldung
+     * @return Daten
+     */
     private fun dates(o: JSONObject, field: String, where: String): Set<LocalDate> {
         val raw = o.opt(field) ?: return emptySet()
         val list = raw as? JSONArray ?: throw BadTask("$where: „$field“ muss eine Liste von Daten sein, z. B. [\"2027-01-01\"].")
@@ -191,14 +233,29 @@ object TaskImportRules {
         }.toSet()
     }
 
-    /** Ganzzahlfeld, fehlend = [default]. */
+    /**
+     * Ganzzahlfeld, fehlend = [default].
+     *
+     * @param o Aufgabe
+     * @param field Feldname
+     * @param where Ortsangabe für die Meldung
+     * @param default Wert, wenn das Feld fehlt
+     * @return Zahl
+     */
     private fun int(o: JSONObject, field: String, where: String, default: Int): Int = when (val v = o.opt(field)) {
         null, JSONObject.NULL -> default
         is Int -> v
         else -> throw BadTask("$where: „$field“ muss eine ganze Zahl sein.")
     }
 
-    /** Ja/Nein-Feld, fehlend = false. */
+    /**
+     * Ja/Nein-Feld, fehlend = false.
+     *
+     * @param o Aufgabe
+     * @param field Feldname
+     * @param where Ortsangabe für die Meldung
+     * @return Wert
+     */
     private fun bool(o: JSONObject, field: String, where: String): Boolean = when (val v = o.opt(field)) {
         null, JSONObject.NULL -> false
         is Boolean -> v

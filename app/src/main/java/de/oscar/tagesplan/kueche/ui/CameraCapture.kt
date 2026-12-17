@@ -72,7 +72,9 @@ internal fun CameraCapture(onShot: (Bitmap) -> Unit, onCancel: () -> Unit) {
     val owner = remember { context.lifecycleOwner() }
     val previewView = remember { PreviewView(context) }
     val capture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }
+    // Meldung, wenn Kamera oder Aufnahme scheitert
     var error by remember { mutableStateOf<String?>(null) }
+    // true = Aufnahme läuft, Knopf gesperrt
     var shooting by remember { mutableStateOf(false) }
     BackHandler(onBack = onCancel)
 

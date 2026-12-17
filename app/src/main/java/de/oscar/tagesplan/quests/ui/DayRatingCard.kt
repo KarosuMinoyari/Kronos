@@ -30,6 +30,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** Datum des bewerteten Tages */
 private val RATING_DATE = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
 
 /**

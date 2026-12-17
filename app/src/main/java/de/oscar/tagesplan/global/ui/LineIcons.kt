@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.global.ui.theme.BlockColors
 
+/** Zwischenspeicher: jeder SVG-Pfad wird nur einmal gelesen */
 private val parsed = mutableMapOf<LineIcon, Path>()
 
 /** Türkise Münze: volle Scheibe, dunkler Innenring, eckige Raute als Prägung. */

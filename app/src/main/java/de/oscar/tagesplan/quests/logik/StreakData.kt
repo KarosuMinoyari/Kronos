@@ -24,6 +24,7 @@ object StreakData {
     /** Tage, die die Streak-Ansicht zeigt (Wochen Montag bis Sonntag, aktuelle Woche zuletzt) und der Punkte-Graph. */
     const val STREAK_VIEW_WEEKS = 5
 
+    /** So viele Tage zeigt der Punkte-Graph */
     const val RATING_GRAPH_DAYS = 30
 
     /**

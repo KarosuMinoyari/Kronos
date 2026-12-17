@@ -67,10 +67,15 @@ import de.oscar.tagesplan.quests.logik.QuestSorting.sortTodos
  * @param sort gewählte Sortierung
  */
 internal class TodoUi(sort: TodoSort) {
+    /** Gewählte Sortierung */
     var sort by mutableStateOf(sort)
+    /** true = Bearbeiten-Modus */
     var editing by mutableStateOf(false)
+    /** Aufgabe im Editor; null = keine */
     var edited by mutableStateOf<TodoItem?>(null)
+    /** Reihenfolge während des Ziehens; null = gespeicherte */
     var draft by mutableStateOf<List<TodoItem>?>(null)
+    /** Gezogene Aufgabe */
     var dragId by mutableStateOf<String?>(null)
     var dragDy by mutableFloatStateOf(0f)
 }

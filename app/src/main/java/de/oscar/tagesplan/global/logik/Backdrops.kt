@@ -1,7 +1,6 @@
 /*
  * Stufen und Stärke der Hintergründe.
- */
-/*
+ *
  * Hintergründe (seit 1.31.0): Kauf bleibt dauerhaft gegen Punkte, die Stufe eines gekauften Hintergrunds folgt der
  * aktuellen Streak (keine Punkte-Upgrades). Reißt die Streak ab, gilt wieder Stufe 1; der Schonfall hält die Streak
  * und damit die Stufe.
@@ -34,16 +33,20 @@ object Backdrops {
     /** Ab so vielen Tagen aktueller Streak gilt Stufe 2 bzw. 3. */
     const val BG_LEVEL2_STREAK = 7
 
+    /** Ab diesem Streak gilt Stufe 3 */
     const val BG_LEVEL3_STREAK = 21
 
+    /** Höchste Stufe */
     const val BG_MAX_LEVEL = 3
 
+    /** Faktoren je Stufe (Index 0 = Stufe 1) */
     val BG_STRENGTHS = listOf(
         BackdropStrength(alpha = 1f, size = 1f, count = 1f),
         BackdropStrength(alpha = 1.2f, size = 1.3f, count = 1.4f),
         BackdropStrength(alpha = 1.4f, size = 1.6f, count = 1.8f),
     )
 
+    /** Zusatzschichten je Stufe: weiter hinten langsamer und blasser, vorn schneller und zarter */
     val BG_LAYERS = listOf(
         BackdropLayer(speed = 1f, size = 1f, alpha = 1f, count = 1f, seed = 7),
         BackdropLayer(speed = 0.55f, size = 0.65f, alpha = 0.7f, count = 1.3f, seed = 19),
@@ -56,16 +59,22 @@ object Backdrops {
      */
     const val BG_GLOW_ALPHA = 0.16f
 
+    /** Grund-Deckkraft Regen */
     const val BG_RAIN_ALPHA = 0.22f
 
+    /** Grund-Deckkraft Partikel */
     const val BG_PARTICLE_ALPHA = 0.38f
 
+    /** Grund-Deckkraft der Rasterpunkte */
     const val BG_GRID_ALPHA = 0.12f
 
+    /** Deckkraft im wandernden Streifen des Rasters */
     const val BG_GRID_BAND_ALPHA = 0.38f
 
+    /** Grund-Deckkraft Aurora */
     const val BG_AURORA_ALPHA = 0.2f
 
+    /** Obergrenze nach allen Faktoren, damit Text lesbar bleibt */
     const val BG_MAX_ALPHA = 0.55f
 
     /** So weit muss in der Stufen-Vorschau gewischt werden (dp), damit die Stufe wechselt. */

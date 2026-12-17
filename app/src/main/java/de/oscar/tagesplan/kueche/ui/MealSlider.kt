@@ -54,8 +54,10 @@ import de.oscar.tagesplan.kueche.logik.MealTimes.SLIDE_KNOB_DP
 import de.oscar.tagesplan.kueche.logik.MealTimes.slideChoice
 import kotlinx.coroutines.launch
 
+/** Leuchtfarbe des Schiebers */
 private val Accent = BlockColors.Yellow
 
+/** Breite der Bahn */
 private const val TRACK_WIDTH_DP = 56
 
 /**
@@ -72,6 +74,7 @@ fun MealSlider(meal: String, motion: Boolean, onChoice: (Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     var pos by remember { mutableFloatStateOf(0f) } // -1 oben … 1 unten
+    // Gewählte Richtung: true = auswärts, false = selbst kochen, null = noch offen
     var chosen by remember { mutableStateOf<Boolean?>(null) }
     val glow = remember { Animatable(0f) }
     val travel = with(LocalDensity.current) { (SLIDE_HEIGHT_DP - SLIDE_KNOB_DP).dp.toPx() / 2 }

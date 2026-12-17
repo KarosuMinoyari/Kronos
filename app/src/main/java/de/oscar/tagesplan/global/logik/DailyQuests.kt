@@ -110,21 +110,34 @@ data class DayFacts(
     val longStepToday: Boolean = false,
 )
 
+/** Quest braucht die Küche */
 private val AK = setOf(DailyNeed.Kitchen)
+/** Quest braucht den Wecker */
 private val AA = setOf(DailyNeed.Alarm)
+/** Quest braucht Blöcke mit Punkten */
 private val AB = setOf(DailyNeed.Blocks)
+/** Quest braucht eigene Aufgaben */
 private val AT = setOf(DailyNeed.Tasks)
 
 // Gruppen: höchstens eine davon am Tag.
 private const val G_RUN = "run"
+/** Gruppe Liegestütze: aus einer Gruppe kommt höchstens eine Quest am Tag */
 private const val G_PUSH = "pushups"
+/** Gruppe Lesen */
 private const val G_READ = "read"
+/** Gruppe Aufräumen */
 private const val G_TIDY = "tidy"
+/** Gruppe draußen */
 private const val G_OUT = "outside"
+/** Gruppe Kontakt zu Menschen */
 private const val G_SOCIAL = "social"
+/** Gruppe Handy */
 private const val G_PHONE = "phone"
+/** Gruppe Mahlzeiten */
 private const val G_MEALS = "meals"
+/** Gruppe eigene Aufgaben */
 private const val G_TASKS = "tasks"
+/** Gruppe Tagesplan-Blöcke */
 private const val G_BLOCKS = "blocks"
 
 /**
@@ -207,14 +220,34 @@ object DailyRules {
      */
     fun dailyQuest(id: String): DailyQuest? = DailyPool.firstOrNull { it.id == id }
 
-    /** Saat je Tag und Stufe: gleich nach jedem Neustart; [salt] unterscheidet Stufen und Tausch. */
+    /**
+     * Saat je Tag und Stufe: gleich nach jedem Neustart; [salt] unterscheidet Stufen und Tausch.
+     *
+     * @param date Tag
+     * @param salt Zusatz je Stufe bzw. Tausch
+     * @return Zufallsgenerator
+     */
     private fun rng(date: LocalDate, salt: Int) = Random(date.toEpochDay() * 7919 + salt)
 
-    /** Quests einer Stufe, die gezogen werden dürfen. */
+    /**
+     * Quests einer Stufe, die gezogen werden dürfen.
+     *
+     * @param tier Stufe
+     * @param available erfüllte Voraussetzungen
+     * @param pool alle Quests
+     * @return passende Quests
+     */
     private fun candidates(tier: DailyTier, available: Set<DailyNeed>, pool: List<DailyQuest>) =
         pool.filter { it.tier == tier && !it.retired && available.containsAll(it.needs) }
 
-    /** 0 = frisch, 1 = in den letzten [DAILY_NO_REPEAT_DAYS] Tagen gezogen, 2 = noch in der Sperrzeit. */
+    /**
+     * 0 = frisch, 1 = in den letzten [DAILY_NO_REPEAT_DAYS] Tagen gezogen, 2 = noch in der Sperrzeit.
+     *
+     * @param q Quest
+     * @param date Tag der Ziehung
+     * @param last letzter Ziehungstag je ID
+     * @return 0, 1 oder 2
+     */
     private fun staleness(q: DailyQuest, date: LocalDate, last: Map<String, LocalDate>): Int {
         val ago = last[q.id]?.let { ChronoUnit.DAYS.between(it, date) } ?: return 0
         return when {
@@ -227,6 +260,12 @@ object DailyRules {
     /**
      * Nächste Quest aus der gemischten Liste: nie doppelt, Gruppe noch frei, frische zuerst, zur Not auch in der
      * Sperrzeit. Reicht der Pool wegen der Gruppen nicht, zählt die Gruppe nicht.
+     *
+     * @param ordered gemischte Kandidaten
+     * @param taken schon gezogene
+     * @param date Tag der Ziehung
+     * @param last letzter Ziehungstag je ID
+     * @return Quest, null = keine mehr
      */
     private fun pick(ordered: List<DailyQuest>, taken: List<DailyQuest>, date: LocalDate, last: Map<String, LocalDate>): DailyQuest? {
         val unused = ordered.filter { c -> taken.none { it.id == c.id } }

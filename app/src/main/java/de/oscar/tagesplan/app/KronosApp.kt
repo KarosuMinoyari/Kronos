@@ -125,10 +125,13 @@ fun KronosApp(
 ) {
     val context = LocalContext.current
     val now = rememberNow(active)
+    // Gewählter Tab der unteren Leiste
     var tab by rememberSaveable { mutableStateOf(Tab.Heute) }
+    // Offene Optionen-Seite; null = Optionen geschlossen
     var settings by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     // Die Karte lässt sich auch unter Optionen → Sperrbildschirm schalten: beim Seitenwechsel neu lesen.
     val featureStore = remember { FeatureStore(context) }
+    // Stand der Funktions-Schalter
     var features by remember { mutableStateOf(featureStore.load()) }
     LaunchedEffect(settings, active) { features = featureStore.load() }
     // Abgeschalteter Tab → Heute; Seite einer abgeschalteten Funktion → Kacheln.
@@ -150,8 +153,11 @@ fun KronosApp(
             questStore.save(q)
         }
     }
+    // Punkte, XP und erledigte Quests
     var quests by remember { mutableStateOf(start.second) }
+    // Tagesplan (ohne Termine)
     var plan by remember { mutableStateOf(planStore.load()) }
+    // Wochenplan aus der Datei; null = keiner
     var week by remember { mutableStateOf(planStore.week()) }
     // Import über das Teilen-Menü hat den Wochenplan geändert: neu laden.
     LaunchedEffect(imported) {
@@ -164,14 +170,18 @@ fun KronosApp(
     var eveningPicked by remember { mutableStateOf(0) }
     val eveningChoice = remember(now, eveningPicked, imported) { planStore.eveningChoice(now.toLocalDate()) }
     val dayPlan = remember(plan, week, now.toLocalDate(), eveningChoice) { week.planFor(plan, now.toLocalDate(), eveningChoice) }
+    // Käufe und Gestaltung der Karte
     var shop by remember { mutableStateOf(start.first) }
+    // Artikel in der Vollbild-Vorschau; null = keine
     var preview by remember { mutableStateOf<ShopItem?>(null) }
     val todoStore = remember { TodoStore(context) }
+    // Eigene Aufgaben
     var todos by remember { mutableStateOf(todoStore.load()) }
     // Ein Import über das Teilen-Menü kann auch Aufgaben gebracht haben.
     LaunchedEffect(imported) { if (imported > 0) todos = todoStore.load() }
     val view = remember { ViewStore(context) }
     val todoUi = remember { TodoUi(view.todoSort) }
+    // Sortierung der Tagesquests
     var questSort by remember { mutableStateOf(view.questSort) }
     val kitchenStore = remember { KitchenStore(context) }
     var kitchenVersion by remember { mutableIntStateOf(0) }
@@ -191,8 +201,11 @@ fun KronosApp(
     LaunchedEffect(Unit) { AutoUpdate.runOnce(context) }
     // Tages-Rating: beim Öffnen und beim Tageswechsel alle offenen Tage bis gestern bewerten (auch rückwirkend).
     val ratingStore = remember { RatingStore(context) }
+    // Aktueller Streak in Tagen
     var streak by remember { mutableStateOf(ratingStore.streak) }
+    // Zuletzt bewerteter Tag
     var lastRating by remember { mutableStateOf(ratingStore.last) }
+    // Tagespunkte je Datum für Kalender und Graph
     var ratingHistory by remember { mutableStateOf(ratingStore.history()) }
     LaunchedEffect(active, now.toLocalDate()) {
         if (!active) return@LaunchedEffect
@@ -201,6 +214,7 @@ fun KronosApp(
         lastRating = ratingStore.last
         ratingHistory = ratingStore.history()
     }
+    // true = Update-Zeile mit × ausgeblendet
     var updateHidden by rememberSaveable { mutableStateOf(false) }
     // Eine Stelle für alle Planänderungen (Baukasten, Editor in Optionen): speichern, Karte und Benachrichtigung sofort neu. null = Standard.
     val changePlan: (List<PlanBlock>?) -> Unit = { changed ->
@@ -233,6 +247,7 @@ fun KronosApp(
 
     // Tagesquests: beim Öffnen gezogen; automatische Quests und Bonus folgen jeder Änderung am Stand.
     val dailyStore = remember { DailyStore(context) }
+    // Tagesquests von heute; null = noch nicht gezogen
     var daily by remember { mutableStateOf<DailyDay?>(null) }
     val questsOn = features.isOn(Feature.Quests)
     LaunchedEffect(active, now.toLocalDate(), questsOn, dayPlan) {

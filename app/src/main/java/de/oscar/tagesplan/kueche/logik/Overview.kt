@@ -65,13 +65,16 @@ object OverviewStats {
     /** Häufig gebraucht: in mindestens so vielen gekochten Gerichten der letzten [FREQUENT_DAYS] Tage. */
     const val FREQUENT_MIN_MEALS = 3
 
+    /** Zeitraum, in dem „häufig gebraucht“ gezählt wird */
     const val FREQUENT_DAYS = 14L
 
     /** Mangel, wenn der Bestand für weniger als so viele übliche Portionen reicht. */
     const val SHORT_PORTIONS = 2
 
+    /** So viele knappe Zutaten nennt der Hinweis */
     const val SHORTAGE_NAMES = 3
 
+    /** Tagesziel, wenn nichts eingestellt ist */
     const val DEFAULT_KCAL_GOAL = 2200
 
     /** Zeitraum der Durchschnitte in Tagen (Optionen → Küche). */

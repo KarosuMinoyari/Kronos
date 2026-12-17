@@ -69,8 +69,11 @@ import kotlinx.coroutines.launch
 
 /** Zustand des Bon-Eintragens; liegt in der Küche, damit er das Scrollen übersteht. */
 class ReceiptState {
+    /** true = Eingabe offen */
     var open by mutableStateOf(false)
+    /** Eingegebene Bon-Zeilen */
     var text by mutableStateOf("")
+    /** Laufende Prüfung als Karteikarten; null = keine */
     var review by mutableStateOf<ReceiptReview?>(null)
     /** Bereinigte Bon-Namen je Karte (vor dem Ersetzen durch gemerkte Namen); leer bei Handeingabe. */
     var origin: List<String> = emptyList()
@@ -100,6 +103,7 @@ class ReceiptState {
 internal fun ReceiptEntry(state: ReceiptState, onAccept: (ReceiptLine) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val kitchen = remember { KitchenStore(ctx) }
+    /** Gemerkte Namens-Korrekturen */
     val learnedNames = remember { mutableStateOf(kitchen.receiptNames) }
     // Foto vom Bon: lokale Texterkennung, Posten nur als Vorschlag (Karteikarten zum Bestätigen); das Foto wird nicht gespeichert.
     val scanner = rememberTextScanner(false, "Keine Posten erkannt. Bon flach, gerade und gut beleuchtet?", { parseReceiptOcr(it).takeIf { l -> l.isNotEmpty() } }, receipt = true) { lines -> state.load(lines, learnedNames.value) }
@@ -108,6 +112,7 @@ internal fun ReceiptEntry(state: ReceiptState, onAccept: (ReceiptLine) -> Unit) 
         ScanActions(scanner, "Kassenbon")
         return
     }
+    /** Laufende Prüfung als Karteikarten; null = keine */
     val review = state.review
     val close = {
         // Noch nicht geprüfte Posten bleiben als Text stehen, nichts geht verloren.
@@ -182,9 +187,11 @@ internal fun ReceiptEntry(state: ReceiptState, onAccept: (ReceiptLine) -> Unit) 
  */
 @Composable
 private fun ReceiptCard(line: ReceiptLine, onAccept: (ReceiptLine) -> Unit, onDiscard: () -> Unit) {
+    // true = Karte wird bearbeitet
     var editing by remember { mutableStateOf(false) }
     var offset by remember { mutableFloatStateOf(0f) }
     var width by remember { mutableFloatStateOf(1f) }
+    // true = Karte fliegt hinaus
     var gone by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val fling = with(LocalDensity.current) { 400.dp.toPx() }

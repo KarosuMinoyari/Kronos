@@ -42,6 +42,7 @@ internal fun IngredientTable() {
     val context = LocalContext.current
     val kitchen = remember { KitchenStore(context) }
     val meals = remember { MealStore(context) }
+    // Vorrat, sofort mitgeschrieben
     var pantry by remember { mutableStateOf(kitchen.pantry) }
     val prices = remember { meals.prices }
     if (pantry.isEmpty()) {

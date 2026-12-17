@@ -43,10 +43,15 @@ import de.oscar.tagesplan.kueche.logik.Nutrient
 internal fun KitchenSettings() {
     val context = LocalContext.current
     val store = remember { KitchenStore(context) }
+    // Schwelle „kochbereite Rezepte“
     var threshold by remember { mutableStateOf(store.threshold) }
+    // Schalter Einkaufs-Erinnerung
     var reminderOn by remember { mutableStateOf(store.reminderOn) }
+    // Uhrzeit der Erinnerung
     var reminderAt by remember { mutableStateOf(store.reminderAt) }
+    // Eingabe der Uhrzeit offen
     var editingTime by remember { mutableStateOf(false) }
+    // Währungszeichen
     var currency by remember { mutableStateOf(Currency.symbol) }
     SortChips(Currency.options, currency, { it }, title = "Währung") {
         currency = it
@@ -64,8 +69,11 @@ internal fun KitchenSettings() {
         Spacer(Modifier.width(28.dp))
         TextAction("+ Mehr", Ink.Secondary) { threshold = (threshold + 1).coerceAtMost(9); store.threshold = threshold }
     }
+    // Schalter Nährwerte
     var nutritionOn by remember { mutableStateOf(store.nutritionOn) }
+    // Tagesrichtwerte
     var refs by remember { mutableStateOf(store.nutrientRefs) }
+    // Richtwerte aufgeklappt
     var editingRefs by remember { mutableStateOf(false) }
     SettingRow(
         label = "Nährwerte",
@@ -104,6 +112,7 @@ internal fun KitchenSettings() {
             )
         }
     }
+    // Schalter Hinweis bei knappen Standardsachen
     var lowAlert by remember { mutableStateOf(store.lowAlertOn) }
     SettingRow(
         label = "Hinweis bei knappen Standardsachen",

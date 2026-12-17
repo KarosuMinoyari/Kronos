@@ -45,6 +45,7 @@ object WakeRules {
     // Zentrale Grenzen für Wecker, Aufsteh-Punkte und Schlaf-Wertung.
     const val WAKE_TITLE = "Aufstehen"
 
+    /** Ein Block, dessen Name so beginnt, ist der Schlafblock */
     const val SLEEP_TITLE = "Schlafen"
 
     /** Bis so viele Minuten nach der Weckzeit gibt es alle Punkte fürs Aufstehen … */

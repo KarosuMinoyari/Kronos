@@ -1,7 +1,7 @@
 /*
  * Essensfenster und Maße des Essens-Schiebers.
- */
-/* Mahlzeiten (seit 1.36.0): Fenster um die Essens-Blöcke, Zutatenpreise, Kosten, Kassenbon von Hand. */
+ *
+ * Mahlzeiten (seit 1.36.0): Fenster um die Essens-Blöcke, Zutatenpreise, Kosten, Kassenbon von Hand. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.global.daten.PlanBlock
@@ -22,13 +22,16 @@ object MealTimes {
     /** Beginn von Mittag bzw. Abend für Blöcke, die nur „Essen“ oder „Kochen“ heißen. */
     private const val LUNCH_FROM_MIN = 10 * 60 + 30
 
+    /** Ein Block „Essen“ oder „Kochen“ ab 15:30 gilt als Abendessen */
     private const val DINNER_FROM_MIN = 15 * 60 + 30
 
+    /** Block ohne Mahlzeit im Namen; welche es ist, entscheidet die Uhrzeit */
     private val PlainMeal = Regex("\\b(essen|kochen)\\b")
 
     /** Höhe der Bahn und Durchmesser des Knopfs (dp). */
     const val SLIDE_HEIGHT_DP = 116
 
+    /** Größe des Schieber-Knopfs */
     const val SLIDE_KNOB_DP = 44
 
     /** Ab diesem Anteil des Wegs zum Rand zählt die Wahl. */

@@ -1,7 +1,6 @@
 /*
  * Macht aus erkanntem Bon-Text Einkaufsposten.
- */
-/*
+ *
  * Kassenbon vom Foto (seit 1.42.0): die lokale Texterkennung liefert den Bon als Text, dieser Parser macht daraus Posten.
  * Bon-Abkürzungen („BIO VOLLM.“, „TOM.PASSIERT“) erkennt er nicht immer; deshalb werden die Posten immer als Karteikarten
  * zum Bestätigen vorgeschlagen.
@@ -14,17 +13,22 @@ import java.util.Locale
 
 /** Macht aus erkanntem Bon-Text Einkaufsposten. */
 object ReceiptOcr {
+    /** Preis am Zeilenende, mit optionaler Währung */
     private val OcrPrice = Regex("(-?\\d{1,4}[.,]\\d{2})\\s*(?:€|EUR|CHF|Fr\\.?)?\\s*[A-Za-z*]?\\s*$")
 
+    /** Zeilen, die keine Ware sind (Summe, Zahlung, Pfand …) */
     private val OcrSkip = Regex(
         "summe|total|gesamt|zu zahlen|zahlung|\\bec\\b|\\bbar\\b|karte|mwst|\\bust\\b|steuer|rückgeld|rueckgeld|wechselgeld|datum|\\btel\\b|filiale|danke|\\bbeleg|kasse|pfand|rabatt|gutschein|coupon|punkte|payback|\\bbon\\b|ihr einkauf",
         RegexOption.IGNORE_CASE,
     )
 
+    /** Gewicht oder Volumen im Namen */
     private val OcrWeight = Regex("(\\d+(?:[.,]\\d+)?)\\s*(kg|g|ml|l)\\b", RegexOption.IGNORE_CASE)
 
+    /** Stückzahl am Zeilenanfang („2 x“) */
     private val OcrCount = Regex("^(\\d{1,2})\\s*[x×]\\s+")
 
+    /** Artikelnummer am Zeilenanfang */
     private val OcrArticle = Regex("^\\d{4,}\\s+")
 
     /**

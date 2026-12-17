@@ -44,12 +44,15 @@ import de.oscar.tagesplan.kueche.logik.Ingredients.ingredientFrom
  */
 @Composable
 internal fun DishEditor(initial: Dish, onSave: (Dish) -> Unit, onDelete: () -> Unit, onCancel: () -> Unit) {
+    // Eingabe Rezeptname
     var name by remember { mutableStateOf(initial.name) }
+    // Eingabe Kochzeit
     var minutes by remember { mutableStateOf(initial.cookMinutes.toString()) }
     // Je Zutat ein Paar (Name, Menge mit Einheit); leere Zeilen zählen nicht.
     var rows by remember {
         mutableStateOf(initial.ingredients.map { i -> i.name to listOfNotNull(i.amount?.let(::formatAmount), i.unit.ifEmpty { null }).joinToString(" ") }.ifEmpty { listOf("" to "") })
     }
+    // Meldung bei ungültiger Eingabe
     var error by remember { mutableStateOf<String?>(null) }
     Column(
         Modifier

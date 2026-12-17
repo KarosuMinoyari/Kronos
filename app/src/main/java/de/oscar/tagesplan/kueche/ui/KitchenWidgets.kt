@@ -36,6 +36,7 @@ import de.oscar.tagesplan.global.ui.theme.Type
 import de.oscar.tagesplan.kueche.logik.MealRecord
 import de.oscar.tagesplan.kueche.logik.SnackBudget.snackKcal
 
+/** Kurzer Name der Mahlzeit */
 internal val Meal.todoLabel get() = if (this == Meal.Breakfast) "Früh" else if (this == Meal.Lunch) "Mittag" else "Abend"
 
 /**

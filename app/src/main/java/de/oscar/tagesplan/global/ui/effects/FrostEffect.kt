@@ -24,6 +24,7 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
+/** Farbton des Eises */
 private val Ice = Color(0xFFCDEEFF)
 
 /**

@@ -176,6 +176,7 @@ object ShopOptions {
     /** Wählbare Bildraten der Rahmen-Animation: Sparsam, Flüssig (Standard), Sehr flüssig. */
     val FpsChoices = listOf(15, 30, 60)
 
+    /** Bildrate der Rahmen, wenn nichts Gültiges gespeichert ist */
     const val DefaultFps = 30
 
     /**

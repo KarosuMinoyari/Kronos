@@ -1,7 +1,6 @@
 /*
  * Die wählbaren Sortierungen.
- */
-/*
+ *
  * Sortierung der Listen. Alle Sortierungen sind stabil: Gleichrangiges bleibt in der eigenen Reihenfolge.
  * Die Auswahl wird gespeichert (ViewStore), die Listen selbst ändern sich dadurch nicht.
  */
@@ -15,7 +14,7 @@ package de.oscar.tagesplan.global.logik
 enum class TodoSort(val label: String) { Own("Eigene"), Time("Tageszeit"), Open("Offen zuerst") }
 
 /**
- * Sortierungen der Extra-Quests.
+ * Sortierungen der Tagesquests.
  *
  * @property label Beschriftung
  */

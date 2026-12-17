@@ -5,10 +5,13 @@ package de.oscar.tagesplan.global.daten
 
 import de.oscar.tagesplan.global.logik.LockEffects.EFFECT_RENT_PRICE
 
+/** Gratis-Rahmen, Rückfall bei unbekannter Wahl */
 const val DefaultFrameId = "frame_line"
 
+/** Gratis-Farbe, Rückfall bei unbekannter Wahl */
 const val DefaultColorId = "color_cyan"
 
+/** Gratis-Hintergrund, Rückfall bei unbekannter Wahl */
 const val DefaultBackgroundId = "bg_plain"
 
 /** Alle Artikel. Erweitern: Zeile hinzufügen (neue Kategorie in [ShopCategory]). Rahmen nach Stufe sortiert. */
@@ -53,10 +56,13 @@ val ShopItems: List<ShopItem> = listOf(
 /** Aus dem Shop entfernte Artikel mit ihrem Kaufpreis: wer sie besitzt, bekommt die Punkte zurück. */
 val RetiredItems: Map<String, Int> = mapOf("frame_bracket" to 80)
 
+/** Alle Rahmen in Shop-Reihenfolge */
 val Frames: List<ShopItem> = ShopItems.filter { it.category == ShopCategory.Frame }
 
+/** Alle Rahmenfarben */
 val CardColors: List<ShopItem> = ShopItems.filter { it.category == ShopCategory.Color }
 
+/** Alle Hintergründe */
 val Backgrounds: List<ShopItem> = ShopItems.filter { it.category == ShopCategory.Background }
 
 /**

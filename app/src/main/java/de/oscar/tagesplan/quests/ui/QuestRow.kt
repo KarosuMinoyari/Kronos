@@ -102,10 +102,13 @@ internal fun QuestRow(
     val fx = LocalCoinFx.current
     val scope = rememberCoroutineScope()
     val gate = remember { TapGate() }
+    // Beginn der Abhak-Animation; null = keine läuft
     var startedAt by remember { mutableStateOf<Long?>(null) }
     var elapsed by remember { mutableLongStateOf(0L) }
+    // true = Münze ist losgeflogen, die Punktezahl bleibt leer
     var coinGone by remember { mutableStateOf(false) }
     var reserved by remember { mutableIntStateOf(0) }
+    // Fortschritt der Rücknahme-Animation; null = keine läuft
     var reverse by remember { mutableStateOf<Float?>(null) }
     val at = remember { arrayOfNulls<LayoutCoordinates>(2) } // Zeile, Punktezahl
     // Abstand der Zeile zum linken Bildschirmrand und Bildschirmbreite (px): die Balken laufen von Rand zu Rand.

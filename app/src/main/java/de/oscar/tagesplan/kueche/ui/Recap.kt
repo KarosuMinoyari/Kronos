@@ -43,10 +43,12 @@ import de.oscar.tagesplan.kueche.logik.SnackBudget.monthSpend
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+/** Datum ohne Jahr */
 private val DAY = DateTimeFormatter.ofPattern("dd.MM.")
 
 /** Gesetzt, wenn die Recap-Benachrichtigung angetippt wurde; die Küche öffnet dann das Recap. */
 object RecapRequest {
+    /** true = Benachrichtigung angetippt, die Küche soll das Recap öffnen */
     var pending by mutableStateOf(false)
 }
 
@@ -84,6 +86,7 @@ internal fun RecapIcon(onClick: () -> Unit) {
 internal fun RecapContent(records: List<MealRecord>, snacks: List<Snack>, budgetCents: Int, today: LocalDate, averageDays: Int, radar: @Composable (LocalDate) -> Unit) {
     val current = weekStart(today)
     val first = records.minOfOrNull { it.day }?.let(::weekStart) ?: current
+    // Gewählte Woche; null = Vorauswahl
     var saved by rememberSaveable { mutableStateOf<String?>(null) }
     // Ohne Wahl: sonntags die laufende Woche, sonst die letzte fertige.
     val monday = saved?.let(LocalDate::parse) ?: if (today == current.plusDays(6)) current else maxOf(first, current.minusWeeks(1))

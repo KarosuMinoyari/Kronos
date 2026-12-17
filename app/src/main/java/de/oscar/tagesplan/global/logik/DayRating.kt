@@ -23,7 +23,7 @@ enum class Grade { S, A, B, C }
  * @property sleepScreenMinutes Bildschirm-Minuten in der Schlafzeit
  * @property blocksTotal Zahl der Blöcke mit Punkten
  * @property blocksDone davon abgehakt
- * @property questsDone erledigte Extra-Quests
+ * @property questsDone erledigte Quests
  */
 data class DayInput(
     val minutesLate: Long? = null,
@@ -38,7 +38,7 @@ data class DayInput(
  *
  * @property rhythm Punkte für den Rhythmus
  * @property blocks Blöcke mit Punkten
- * @property bonus Bonus für Extra-Quests
+ * @property bonus Bonus für Quests
  * @property rhythmMeasured false = Rhythmus nur geschätzt
  */
 data class DayRating(val rhythm: Int, val blocks: Int, val bonus: Int, val rhythmMeasured: Boolean) {
@@ -64,9 +64,10 @@ object RatingRules {
     /** Anteil der abgehakten Blöcke des Tagesplans. */
     const val RATING_BLOCKS_MAX = 30
 
-    /** Quests sind nur Bonus (nie Abzug): so viel je erledigte Extra-Quest, höchstens [RATING_QUEST_BONUS_MAX]. */
+    /** Quests sind nur Bonus (nie Abzug): so viel je erledigte Quest, höchstens [RATING_QUEST_BONUS_MAX]. */
     const val RATING_QUEST_BONUS_PER_QUEST = 5
 
+    /** Höchstens so viele Punkte bringen Quests zusätzlich */
     const val RATING_QUEST_BONUS_MAX = 15
 
     /** Ab so vielen Punkten gilt der Tag als geschafft (Streak +1). */
@@ -75,8 +76,10 @@ object RatingRules {
     /** Notengrenzen: ab diesem Wert gilt die Note. */
     const val GRADE_S_MIN = 90
 
+    /** Ab dieser Punktzahl Note A */
     const val GRADE_A_MIN = 80
 
+    /** Ab dieser Punktzahl Note B */
     const val GRADE_B_MIN = 70
 
     /** Rückwirkend werden höchstens so viele Tage nachgeholt (wer länger weg war, beginnt die Streak neu). */

@@ -49,7 +49,9 @@ import kotlinx.coroutines.delay
 
 /** Vollbild-Wecker über dem Sperrbildschirm: große Uhrzeit, ein Knopf „Aufstehen“, danach kurz die Morgen-Wertung. */
 class AlarmActivity : ComponentActivity() {
+    /** Zusammenfassung der Morgen-Wertung; null = noch nicht gewertet */
     private var summary by mutableStateOf<String?>(null)
+    /** true = „Aufstehen“ wurde gedrückt, jetzt wird nur noch die Wertung gezeigt */
     private var done by mutableStateOf(false)
 
     /**

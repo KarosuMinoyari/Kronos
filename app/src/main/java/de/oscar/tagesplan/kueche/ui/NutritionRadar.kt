@@ -95,6 +95,7 @@ internal fun NutritionOverview(
     kcalGoal: Int,
     onAdd: (Food) -> Unit,
 ) {
+    // Angetippte Ecke; null = Vorschläge für die knappsten
     var selected by rememberSaveable { mutableStateOf<Nutrient?>(null) }
     val shares = remember(meals, day, table, refs, facts, records, kcalGoal) { calendarWeekShares(meals, day, table, refs, facts, records, kcalGoal) }
     Column {

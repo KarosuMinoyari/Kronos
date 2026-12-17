@@ -107,6 +107,7 @@ internal fun TextAction(text: String, color: Color, onClick: () -> Unit) {
  */
 @Composable
 internal fun ConfirmRow(label: String, detail: String, confirmText: String, onConfirm: () -> Unit) {
+    // true = erster Tipp erfolgt, der zweite führt aus
     var armed by remember { mutableStateOf(false) }
     SettingRow(
         label = label,

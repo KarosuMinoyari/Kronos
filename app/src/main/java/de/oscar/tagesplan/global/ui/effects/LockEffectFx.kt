@@ -36,10 +36,12 @@ import de.oscar.tagesplan.global.ui.DefaultCardAccent
 import de.oscar.tagesplan.global.ui.ticker
 import kotlin.math.PI
 
+/** Die Effektzeit läuft stündlich neu an, damit Float-Werte genau bleiben */
 private const val FX_CYCLE_MS = 3_600_000L
 
 private const val STILL_TIME = 2.05f // Standbild (Bewegung aus, Shop-Liste)
 
+/** Voller Kreis im Bogenmaß */
 internal const val TAU = 2 * PI.toFloat()
 
 /** Ab diesem Anteil der Reichweite blendet jeder Effekt zur Mitte hin aus (weich, ohne harte Kante). */

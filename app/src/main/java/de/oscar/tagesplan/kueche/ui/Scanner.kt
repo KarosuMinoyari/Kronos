@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Meldung, wenn auf dem Foto keine Nährwerte stehen */
 private const val NO_NUTRITION = "Nichts Lesbares gefunden. Näher, gerade und gut beleuchtet?"
 
 /**
@@ -53,8 +54,11 @@ private const val NO_NUTRITION = "Nichts Lesbares gefunden. Näher, gerade und g
  * @param cancel bricht die Aufnahme ab
  */
 class Scanner internal constructor(
+    /** true = Text wird gelesen */
     val busy: Boolean,
+    /** Ergebnis oder Fehler */
     val message: String?,
+    /** true = eigene Kamera offen */
     val capturing: Boolean,
     val camera: () -> Unit,
     val gallery: () -> Unit,
@@ -86,8 +90,11 @@ fun hasCameraPermission(context: Context) = ContextCompat.checkSelfPermission(co
 fun <T> rememberTextScanner(inApp: Boolean, nothing: String, parse: (String) -> T?, requirePermission: Boolean = false, receipt: Boolean = false, onResult: (T) -> Unit): Scanner {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // true = Text wird gelesen
     var busy by remember { mutableStateOf(false) }
+    // true = eigene Kamera offen
     var capturing by remember { mutableStateOf(false) }
+    // Ergebnis oder Fehler
     var message by remember { mutableStateOf<String?>(null) }
     val parser by rememberUpdatedState(parse)
     val receiver by rememberUpdatedState(onResult)

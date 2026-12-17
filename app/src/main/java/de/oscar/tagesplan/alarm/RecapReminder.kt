@@ -25,6 +25,7 @@ import java.time.ZoneId
 
 /** Benachrichtigung zum Wochen-Recap (sonntags, ungefähr pünktlich; nur wenn in der Woche Mahlzeiten eingetragen sind). */
 object RecapReminder {
+    /** Benachrichtigungskanal des Wochen-Recaps */
     private const val CHANNEL_ID = "recap"
     /** Extra für MainActivity: Küche mit geöffnetem Recap. */
     const val OPEN_RECAP = "recap"

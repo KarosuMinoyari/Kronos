@@ -103,30 +103,52 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
     val view = remember { ViewStore(context) }
     val mealStore = remember { MealStore(context) }
     val table = remember { loadNutritionTable(context) }
+    // Vorrat
     var pantry by remember { mutableStateOf(store.pantry) }
+    // Rezepte
     var dishes by remember { mutableStateOf(store.dishes) }
+    // Gekochtes für die Nährwerte
     var meals by remember { mutableStateOf(store.cookedMeals) }
+    // Eigene Nährwerte je Zutat
     var facts by remember { mutableStateOf(store.facts) }
+    // Eingetragene Mahlzeiten
     var records by remember { mutableStateOf(fillKcal(mealStore.records, table, facts)) }
+    // Zutatenpreise
     var prices by remember { mutableStateOf(mealStore.prices) }
+    // Eingetragene Snacks
     var snacks by remember { mutableStateOf(mealStore.snacks) }
+    // Von Hand ergänzte Einkaufsposten
     var extra by remember { mutableStateOf(store.extraShopping) }
+    // Sortierung der Rezepte
     var dishSort by remember { mutableStateOf(view.dishSort) }
+    // Rezept im Editor; null = keiner
     var edited by remember { mutableStateOf<Dish?>(null) }
+    // Aufgeklappte Rezepte
     var openDishes by rememberSaveable { mutableStateOf(setOf<String>()) }
+    // Zutat mit offenem Editor
     var openPantry by rememberSaveable { mutableStateOf<String?>(null) }
+    // Gerade gekaufte Zutat, für die nach dem Preis gefragt wird
     var priced by remember { mutableStateOf<Ingredient?>(null) }
+    // Vollbild Einkaufsliste
     var showShopping by rememberSaveable { mutableStateOf(false) }
+    // Vollbild Wochen-Recap
     var showRecap by rememberSaveable { mutableStateOf(false) }
+    // Vollbild Mahlzeiten-Verlauf
     var showHistory by rememberSaveable { mutableStateOf(false) }
     val receipt = remember { ReceiptState() }
     val nutritionOn = remember { store.nutritionOn }
     val refs = remember { store.nutrientRefs }
+    // Zählt hoch, wenn der Verlauf neu gelesen werden muss
     var histVersion by remember { mutableStateOf(0) }
+    // Angetippter Eintrag von heute
     var editingRow by remember { mutableStateOf<HistoryRow?>(null) }
+    // Eingabe Kassenbon offen
     var showBon by rememberSaveable { mutableStateOf(false) }
+    // Eingabe neue Zutat offen
     var addingItem by rememberSaveable { mutableStateOf(false) }
+    // true = Online-Schätzung läuft
     var onlineBusy by remember { mutableStateOf(false) }
+    // Ergebnis oder Fehler der Online-Schätzung
     var onlineMsg by remember { mutableStateOf<String?>(null) }
 
     // Vorrat, Mahlzeiten und Protokoll neu lesen (Sperrbildschirm-Karte, Verlauf und Bearbeiten ändern sie).

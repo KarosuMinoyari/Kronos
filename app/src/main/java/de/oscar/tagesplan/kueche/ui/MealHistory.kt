@@ -48,10 +48,13 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** Kurzer Wochentag */
 private val WEEKDAY = DateTimeFormatter.ofPattern("EE", Locale.GERMAN)
 
+/** Datum ohne Jahr */
 private val SHORT_DATE = DateTimeFormatter.ofPattern("d.M.", Locale.GERMAN)
 
+/** Überschrift eines Tages */
 private val DAY_TITLE = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", Locale.GERMAN)
 
 /**
@@ -83,10 +86,14 @@ internal fun MealHistoryScreen(onClose: () -> Unit, onChanged: () -> Unit) {
     val context = LocalContext.current
     val store = remember { MealStore(context) }
     var version by remember { mutableIntStateOf(0) }
+    // Eintrag im Editor
     var editing by remember { mutableStateOf<HistoryRow?>(null) }
+    // true = „Nachtragen“ offen
     var adding by remember { mutableStateOf(false) }
     val rows = remember(version) { historyRows(store.records, store.snacks) }
+    // Vorbelegung aus der angetippten Zelle der Wochentabelle
     var preset by remember { mutableStateOf<Pair<LocalDate, Meal>?>(null) }
+    // Gezeigte Woche der Tabelle
     var monday by remember { mutableStateOf(weekStart(LocalDate.now())) }
     val close = { editing = null; adding = false; preset = null }
     val done = { close(); version++; onChanged() }

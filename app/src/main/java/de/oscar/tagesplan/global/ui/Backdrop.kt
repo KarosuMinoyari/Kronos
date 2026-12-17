@@ -42,6 +42,7 @@ private const val CYCLE_MS = 3_600_000L // Zeit läuft in einer Stunde einmal um
 
 private const val MAX_FPS = 30 // langsames Rieseln braucht nicht mehr
 
+/** Voller Kreis im Bogenmaß */
 private const val TAU = 2 * PI.toFloat()
 
 /**

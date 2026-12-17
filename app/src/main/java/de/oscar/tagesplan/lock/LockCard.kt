@@ -93,6 +93,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+/** Datum unter der Uhrzeit */
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
 
 /**
@@ -148,7 +149,9 @@ internal fun LockCard(
     val flingVelocity = with(density) { 400.dp.toPx() } // px/s: schon ein kurzer, schneller Wisch schließt
     val exclusionHalf = with(density) { 100.dp.toPx() }
     var offsetX by remember { mutableFloatStateOf(0f) }
+    // Laufende Zurückfeder-Animation
     var settle by remember { mutableStateOf<Job?>(null) }
+    // true = Karte fliegt hinaus, weitere Gesten zählen nicht
     var leaving by remember { mutableStateOf(false) }
     // Schließen-Geste (Optionen → Sperrbildschirm): nach oben oder zur Seite; je Komposition gelesen, die Wahl gilt sofort.
     val swipeUp = ViewStore(LocalContext.current).lockSwipeUp

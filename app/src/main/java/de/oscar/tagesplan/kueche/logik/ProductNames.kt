@@ -1,7 +1,6 @@
 /*
  * Bereinigt und lernt Produktnamen vom Bon.
- */
-/*
+ *
  * Warennamen vom Kassenbon (seit 1.43.3): der Bon nennt Marke und Packung („Denner Poulet Familypack“), gewollt ist die
  * Zutat („Hühnerbrust“). Erst fliegen Füllwörter raus, dann gilt, was du schon einmal korrigiert hast (gemerkt je Name),
  * sonst eine kleine eingebaute Liste. Alles lokal; die Karteikarte bleibt der letzte Schritt.

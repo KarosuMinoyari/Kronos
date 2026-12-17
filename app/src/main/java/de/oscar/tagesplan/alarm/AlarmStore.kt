@@ -93,6 +93,7 @@ class AlarmStore(context: Context) {
  * Grundlage der Schlaf-Wertung.
  */
 object ScreenLog {
+    /** So lange bleiben Zeitpunkte von Bildschirm an/aus gespeichert (deckt eine Nacht sicher ab) */
     private const val KEEP_HOURS = 36L
     /**
      * Öffnet die Preferences des Protokolls.

@@ -22,11 +22,13 @@ object FrameLevels {
     /** Äußerster Rahmen liegt so weit innerhalb der Kante, innere Linie eines Rahmens so weit darin (dp). */
     const val FRAME_EDGE_DP = 3f
 
+    /** Zuschlag für die Linienbreite des innersten Rahmens */
     const val FRAME_INNER_DP = 3.5f
 
     /** Abstand der Sanduhr zum innersten Rahmen (dp). */
     const val FRAME_BAR_GAP_DP = 4f
 
+    /** Zahlwörter für die Beschriftung der Stufen */
     private val FRAME_WORDS = listOf("ein", "zwei", "drei")
 
     /**

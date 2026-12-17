@@ -1,7 +1,6 @@
 /*
  * Zeiten und Mathematik der Abhak-Animation.
- */
-/*
+ *
  * Abhak-Animation einer Quest: drei Balken (hell, mittel, dunkel) fahren stark überlappend mit Ease-in-out über die Zeile,
  * der erste verwandelt die Punktezahl in eine Münze, die zum Guthaben fliegt. Gutgeschrieben wird sofort,
  * das hier ist nur die Darstellung.
@@ -36,19 +35,23 @@ class TapGate {
 
 /** Zeiten und Mathematik der Abhak-Animation. */
 object QuestFx {
+    /** Dauer eines Balkens über die Zeile */
     const val FX_BAR_MS = 480L
 
     const val FX_BAR_STAGGER_MS = 70L // stark überlappend: Welle statt Abfolge
 
+    /** Ausblenden der Balken am Ende */
     const val FX_FADE_MS = 180L
 
     /** Ganze Zeilen-Animation: drei überlappende Balken, dann ausblenden (800 ms). */
     const val FX_ROW_MS = 2 * FX_BAR_STAGGER_MS + FX_BAR_MS + FX_FADE_MS
 
+    /** Flug der Münze zum Guthaben */
     const val FX_FLIGHT_MS = 650L
 
     const val FX_ARRIVE_MS = 420L // Aufleuchten und Wackeln
 
+    /** Hochzählen des Guthabens */
     const val FX_COUNT_MS = 520L
 
     /** Ohne Bewegung: so lange zählt ein zweiter Tipp nicht (Doppeltippen). */

@@ -35,8 +35,10 @@ data class DaySegment(val block: PlanBlock, val startSec: Int, val endSec: Int)
 
 /** Was gerade dran ist, Restzeit und Zeitformate. */
 object PlanClock {
+    /** Sekunden eines Tages */
     private const val SECONDS_PER_DAY = 24 * 60 * 60
 
+    /** Uhrzeit als „HH:mm“ */
     private val CLOCK_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
     /**

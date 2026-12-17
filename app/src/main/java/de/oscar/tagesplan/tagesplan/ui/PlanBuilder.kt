@@ -69,8 +69,10 @@ internal val PerMinute = 1.6.dp // ganzer Tag = 2304 dp; 5 Minuten = 8 dp
 
 internal val Gutter = 52.dp // links: Stunden und Griffe zum Längenändern
 
+/** Breite der Palette rechts */
 internal val PaletteWidth = 112.dp
 
+/** Schrift der Blocknamen im Baukasten */
 internal val TileTitle = Type.RowTitle.copy(fontSize = 14.sp)
 
 /** Was gerade gezogen wird: ein neuer Baustein aus der Palette oder ein Block aus dem Tag. */
@@ -170,12 +172,19 @@ fun PlanBuilder(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<P
     val blocks = plan.sortedBy { it.start }
     var draft by remember { mutableStateOf<List<PlanBlock>?>(null) } // Vorschau beim Längenändern
     val shown = draft ?: blocks
+    // Was gerade gezogen wird; null = nichts
     var drag by remember { mutableStateOf<Drag?>(null) }
+    // Fingerposition relativ zur Baukasten-Fläche
     var pointer by remember { mutableStateOf(Offset.Zero) }
+    // Index der gezogenen Grenze
     var resizing by remember { mutableStateOf<Int?>(null) }
+    // Meldung einer abgelehnten Änderung
     var notice by remember { mutableStateOf<String?>(null) }
+    // Index des Blocks im Editor
     var editing by remember { mutableStateOf<Int?>(null) }
+    // Ausgewählter Block
     var selected by remember { mutableStateOf<PlanBlock?>(null) }
+    // Rückgängig-Liste
     var history by remember { mutableStateOf(PlanHistory()) }
     val selIndex = selected?.let { blocks.indexOf(it) }?.takeIf { it >= 0 }
     val shownSel = selected?.let { followBlock(shown, it) } // in der Vorschau beim Längenändern

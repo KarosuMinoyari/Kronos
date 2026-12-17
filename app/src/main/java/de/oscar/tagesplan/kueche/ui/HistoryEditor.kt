@@ -74,25 +74,41 @@ internal fun HistoryEditor(row: HistoryRow?, store: MealStore, onDone: () -> Uni
     val dishes = remember { kitchen.dishes }
     val old = row?.record
     val oldSnack = row?.snack
+    // Mahlzeit oder Snack
     var kind by remember(row) { mutableStateOf(oldSnack?.let { EntryKind.Snack } ?: old?.let { r -> EntryKind.entries.first { it.meal == r.meal } } ?: EntryKind.entries.firstOrNull { it.meal != null && it.meal == preset?.second } ?: EntryKind.Lunch) }
+    // true = auswärts gegessen
     var away by remember(row) { mutableStateOf(old?.away ?: false) }
+    // Eingabe Datum
     var dayText by remember(row) { mutableStateOf(formatDay(row?.day ?: preset?.first ?: LocalDate.now())) }
+    // Eingabe Uhrzeit
     var timeText by remember(row) { mutableStateOf(row?.time?.let(::formatClock).orEmpty()) }
     // Ein Name für beide Arten: beim Umschalten geht nichts verloren.
     var name by remember(row) { mutableStateOf(old?.dish.orEmpty()) }
+    // Nährwerte, für die es kein eigenes Feld gibt; bleiben beim Speichern erhalten
     var extras by remember(row) { mutableStateOf(old?.takeIf { it.away }?.facts?.nutrients.orEmpty()) }
+    // Eingabe Gewicht
     var gramsText by remember(row) { mutableStateOf(old?.grams?.toString().orEmpty()) }
     // Zutaten als (Name, Menge mit Einheit) zum Tippen, wie im Rezept-Editor.
     var lines by remember(row) { mutableStateOf(old?.takeIf { !it.away }?.let(store::eatenOf).orEmpty().map { it.name to amountText(it) }) }
+    // Eingabe: weitere Zutat
     var newName by remember(row) { mutableStateOf("") }
+    // Eingabe: ihre Menge
     var newAmount by remember(row) { mutableStateOf("") }
+    // Eingabe Kalorien
     var kcalText by remember(row) { mutableStateOf((old?.kcal ?: oldSnack?.kcal)?.toString().orEmpty()) }
+    // Eingabe Preis
     var priceText by remember(row) { mutableStateOf((old?.cents ?: oldSnack?.cents)?.let { formatCents(it) }.orEmpty()) }
+    // Eingabe Eiweiß
     var protein by remember(row) { mutableStateOf(old?.facts?.nutrients?.get(Nutrient.Protein)?.let(::formatAmount).orEmpty()) }
+    // Eingabe Fett
     var fat by remember(row) { mutableStateOf(old?.facts?.fat?.let(::formatAmount).orEmpty()) }
+    // Eingabe Kohlenhydrate
     var carbs by remember(row) { mutableStateOf(old?.facts?.carbs?.let(::formatAmount).orEmpty()) }
+    // Eingabe Ballaststoffe
     var fiber by remember(row) { mutableStateOf(old?.facts?.nutrients?.get(Nutrient.Fiber)?.let(::formatAmount).orEmpty()) }
+    // Meldung bei ungültiger Eingabe
     var error by remember(row) { mutableStateOf<String?>(null) }
+    // true = Löschen einmal getippt
     var armed by remember(row) { mutableStateOf(false) }
 
     /**

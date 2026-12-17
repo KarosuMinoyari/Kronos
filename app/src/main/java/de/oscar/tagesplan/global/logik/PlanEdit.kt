@@ -1,7 +1,6 @@
 /*
  * Regeln des Baukastens: Blöcke einfügen, verschieben, ändern.
- */
-/*
+ *
  * Bearbeiten im Baukasten. Der Plan speichert nur Startzeiten; jeder Block läuft bis zum nächsten.
  * Dadurch ist er immer lückenlos und überlappungsfrei. Alle Funktionen arbeiten in Minuten seit Mitternacht
  * (rund um Mitternacht), erwarten Indizes im nach Startzeit sortierten Plan und liefern einen sortierten Plan.
@@ -62,8 +61,10 @@ data class PlanHistory(val past: List<List<PlanBlock>> = emptyList()) {
 
 /** Regeln des Baukastens: Blöcke einfügen, verschieben, ändern. */
 object PlanEditing {
+    /** Minuten eines Tages; alle Rechnungen laufen rund um Mitternacht */
     const val DAY_MINUTES = 24 * 60
 
+    /** Raster, in das beim Ziehen eingerastet wird */
     const val SNAP_MINUTES = 5
 
     /** Kein Block wird beim Ziehen kürzer als das. */

@@ -38,6 +38,7 @@ import de.oscar.tagesplan.lock.LockCardService
 @Composable
 internal fun LockCardSection(active: Boolean) {
     val context = LocalContext.current
+    // Schalter Sperrbildschirm-Karte
     var enabled by remember { mutableStateOf(LockCardService.isEnabled(context)) }
     // Bei Rückkehr aus den Systemeinstellungen ([active] wird wieder true) neu prüfen.
     var recheck by remember { mutableIntStateOf(0) }
@@ -51,6 +52,7 @@ internal fun LockCardSection(active: Boolean) {
     val openAppInfo = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }
 
     val ratings = remember { RatingStore(context) }
+    // Schalter Tages-Rating zum Schlafengehen
     var night by remember { mutableStateOf(ratings.nightOn) }
     SettingRow(
         label = "Tages-Rating zum Schlafengehen",
@@ -72,6 +74,7 @@ internal fun LockCardSection(active: Boolean) {
         },
     )
     val view = remember { ViewStore(context) }
+    // true = Karte nach oben wegwischen
     var swipeUp by remember { mutableStateOf(view.lockSwipeUp) }
     SettingRow(
         label = "Karte schließen durch",

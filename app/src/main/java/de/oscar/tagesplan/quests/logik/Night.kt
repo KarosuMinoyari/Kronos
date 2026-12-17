@@ -1,7 +1,7 @@
 /*
  * Wann das Nacht-Rating gezeigt wird.
- */
-/* Tages-Rating zum Schlafengehen (seit 1.37.0): wann die Karte es zeigt und für welchen Tag. */
+ *
+ * Tages-Rating zum Schlafengehen (seit 1.37.0): wann die Karte es zeigt und für welchen Tag. */
 package de.oscar.tagesplan.quests.logik
 
 import de.oscar.tagesplan.global.logik.WakeRules.lastSleepSpan
@@ -26,6 +26,7 @@ object NightRatingRules {
     /** Ohne Block „Schlafen“ im Plan (z. B. Wochenplan-Vorlage) gilt diese Nacht. */
     val NIGHT_DEFAULT_START: LocalTime = LocalTime.of(22, 0)
 
+    /** Ende der Nacht ohne Block „Schlafen“ */
     val NIGHT_DEFAULT_END: LocalTime = LocalTime.of(5, 45)
 
     /** Deckkraft der Anzeige, damit sie nachts nicht blendet. */

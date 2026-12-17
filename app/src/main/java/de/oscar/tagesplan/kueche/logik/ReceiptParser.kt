@@ -45,8 +45,10 @@ data class ReceiptReview(val cards: List<ReceiptLine>, val index: Int = 0, val a
 
 /** Liest getippte Kassenbon-Zeilen und prüft sie Posten für Posten. */
 object ReceiptParser {
+    /** Name und Preis einer Zeile */
     private val ReceiptPrice = Regex("^(.*?)\\s+(\\d{1,4}[.,]\\d{2})\\s*(?:€|EUR)?(?:\\s+[A-Z])?$")
 
+    /** Zeilen, die kein Posten sind */
     private val ReceiptSkip = Regex("^(summe|total|gesamt|zu zahlen|ec\\b|bar\\b|karte|mwst|rückgeld)", RegexOption.IGNORE_CASE)
 
     /** So lange fliegt eine bestätigte oder verworfene Karteikarte hinaus. */

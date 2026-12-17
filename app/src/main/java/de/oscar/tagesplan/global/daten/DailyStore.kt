@@ -31,19 +31,33 @@ data class DailyDay(val date: LocalDate, val quests: List<DailyQuest>, val rerol
 class DailyStore(context: Context) {
     private val prefs = context.getSharedPreferences("daily", Context.MODE_PRIVATE)
 
-    /** Gezogene IDs je Tag. */
+    /**
+     * Gezogene IDs je Tag.
+     *
+     * @return gezogene IDs je Tag
+     */
     private fun drawn(): Map<LocalDate, List<String>> = prefs.getString("drawn", null).orEmpty().lines().mapNotNull { line ->
         val f = line.split('\t')
         runCatching { LocalDate.parse(f[0]) to f.drop(1).filter(String::isNotEmpty) }.getOrNull()
     }.toMap()
 
-    /** Speichert die Ziehungen und vergisst zu alte. */
+    /**
+     * Speichert die Ziehungen und vergisst zu alte.
+     *
+     * @param map Ziehungen je Tag
+     * @param today heutiges Datum, von dem aus gekürzt wird
+     */
     private fun saveDrawn(map: Map<LocalDate, List<String>>, today: LocalDate) {
         val keep = map.filterKeys { !it.isBefore(today.minusDays(DAILY_HISTORY_DAYS.toLong())) }
         prefs.edit().putString("drawn", keep.entries.joinToString("\n") { (d, ids) -> (listOf(d.toString()) + ids).joinToString("\t") }).apply()
     }
 
-    /** Wann jede Quest zuletzt gezogen wurde (nur Tage vor [today]). */
+    /**
+     * Wann jede Quest zuletzt gezogen wurde (nur Tage vor [today]).
+     *
+     * @param today heutiges Datum
+     * @return je Quest-ID der letzte Tag, an dem sie gezogen wurde
+     */
     private fun last(today: LocalDate): Map<String, LocalDate> = buildMap {
         drawn().filterKeys { it.isBefore(today) }.toSortedMap().forEach { (d, ids) -> ids.forEach { put(it, d) } }
     }

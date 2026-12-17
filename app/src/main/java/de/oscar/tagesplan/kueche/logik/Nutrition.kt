@@ -1,7 +1,6 @@
 /*
  * Nährwerttabelle und Berechnungen daraus.
- */
-/*
+ *
  * Nährwerte (seit 1.33.0), komplett lokal: Tabelle res/raw/naehrwerte.csv (grobe Richtwerte je 100 g). Nur grobe
  * Orientierung, keine Ernährungsberatung. Zutaten ohne Tabelleneintrag oder ohne Menge zählen nicht.
  */
@@ -68,6 +67,7 @@ object NutritionRules {
     /** So viele knappste Nährstoffe bekommen Vorschläge, je so viele Zutaten. */
     const val SUGGEST_NUTRIENTS = 3
 
+    /** So viele Vorschläge je knappem Nährstoff */
     const val SUGGEST_FOODS = 3
 
     /** Gekochte Mahlzeiten bleiben so lange gespeichert. */
@@ -80,6 +80,7 @@ object NutritionRules {
         "dose" to 400.0, "dosen" to 400.0, "pck" to 250.0, "bund" to 50.0, "glas" to 350.0,
     )
 
+    /** Gewicht eines Stücks, wenn die Tabelle keines kennt */
     const val PIECE_GRAMS_DEFAULT = 100.0
 
     /** Kalorien einer Zutatenliste; null, wenn keine Zutat mit Menge in der Tabelle steht. */

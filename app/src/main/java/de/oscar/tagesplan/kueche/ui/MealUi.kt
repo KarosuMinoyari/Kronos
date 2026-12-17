@@ -30,6 +30,7 @@ private const val INPUT_KEEP_MS = 10 * 60 * 1000L
  */
 class MealUi(private val saved: SavedStateHandle = SavedStateHandle()) : ViewModel() {
     var onChanged: () -> Unit = {}
+    /** Offene Eingabe; im SavedStateHandle, damit sie einen Neuaufbau der Activity übersteht */
     var input by mutableStateOf(MealInput.decode(saved.get<String>("input")))
         private set
     var version by mutableIntStateOf(0)

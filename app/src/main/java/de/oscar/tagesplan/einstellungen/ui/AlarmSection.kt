@@ -74,6 +74,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/** Kurzer Wochentag für den nächsten Wecker */
 private val DAY = DateTimeFormatter.ofPattern("EE", Locale.GERMAN)
 
 /**
@@ -86,6 +87,7 @@ private val DAY = DateTimeFormatter.ofPattern("EE", Locale.GERMAN)
 internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
     val context = LocalContext.current
     val store = remember { AlarmStore(context) }
+    // Schalter „Wecker“
     var enabled by remember { mutableStateOf(store.enabled) }
     var recheck by remember { mutableIntStateOf(0) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { recheck++ }
@@ -123,7 +125,9 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
         } ?: "–",
         valueColor = if (next != null) Ink.Primary else Ink.Tertiary,
     )
+    // Gewählter Weckton; null = Standard des Handys
     var tone by remember { mutableStateOf(store.tone) }
+    // Anzeigename des gewählten Tons
     var toneName by remember { mutableStateOf(store.toneName) }
     val toneOk = remember(tone, active, recheck) { effectiveTone(tone) { canRead(context, it) } != null }
     val choose = { uri: String?, name: String? ->
@@ -207,6 +211,7 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
         )
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
+    // Schalter „Nap-Wecker“
     var nap by remember { mutableStateOf(store.napEnabled) }
     SettingRow(
         label = "Nap-Wecker",

@@ -61,6 +61,7 @@ import de.oscar.tagesplan.quests.ui.TodoEditor
 @Composable
 internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>) -> Unit) {
     val context = LocalContext.current
+    // Mahlzeit, deren Editor offen ist
     var edited by remember { mutableStateOf<Meal?>(null) }
     val plan = remember { PlanStore(context).forDay() }
 
@@ -107,9 +108,13 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
     Spacer(Modifier.height(32.dp))
     Label("Übersicht und Recap")
     val store = remember { KitchenStore(context) }
+    // Kalorien-Tagesziel
     var goal by remember { mutableStateOf(store.kcalGoal) }
+    // Zeitraum der Durchschnitte in Tagen
     var days by remember { mutableStateOf(store.averageDays) }
+    // Uhrzeit des Wochen-Recaps
     var recapAt by remember { mutableStateOf(store.recapAt) }
+    // Eingabe der Uhrzeit; null = Feld zu
     var recapText by remember { mutableStateOf<String?>(null) }
     SettingRow("Tagesziel Kalorien", "$goal KCAL", Ink.Secondary)
     Row {
@@ -136,7 +141,9 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
 
     Spacer(Modifier.height(32.dp))
     Label("Monatsbudget")
+    // Eingabe des Monatsbudgets
     var budgetText by remember { mutableStateOf(formatCents(store.budgetCents)) }
+    // Schalter Budget-Warnung
     var alertOn by remember { mutableStateOf(store.budgetAlertOn) }
     Field("Essensbudget pro Monat (${Currency.symbol})", budgetText, { t ->
         budgetText = t.filter { it.isDigit() || it == ',' || it == '.' }.take(7)
@@ -151,6 +158,7 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
 
     Spacer(Modifier.height(32.dp))
     Label("Kamera")
+    // true = Kamera-Erlaubnis erteilt
     var camera by remember { mutableStateOf(hasCameraPermission(context)) }
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { camera = it }
     SettingRow(
@@ -163,6 +171,7 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
 
     Spacer(Modifier.height(32.dp))
     Label("Zutaten")
+    // true = Tabelle Mindestmengen und Preise aufgeklappt
     var tableOpen by remember { mutableStateOf(false) }
     SettingRow(
         label = "Mindestmengen und Preise",
@@ -181,6 +190,7 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
 @Composable
 internal fun EveningAskRow() {
     val context = LocalContext.current
+    // Schalter Frage zur Abend-Wahl
     var ask by remember { mutableStateOf(PlanStore(context).eveningAsk) }
     SettingRow(
         label = "Frage zur Abend-Wahl",

@@ -25,9 +25,13 @@ import java.time.ZoneId
 
 /** Abend-Wahl des Wochenplans: Wahl speichern und Frage „Wo isst du heute?“ vor „ab“ (ungefähr pünktlich reicht). */
 object EveningReminder {
+    /** Benachrichtigungskanal der Frage zur Abend-Wahl */
     private const val CHANNEL_ID = "evening"
+    /** Feste Nummer: eine neue Frage ersetzt die alte */
     private const val NOTIFICATION_ID = 4
+    /** Alarm: jetzt fragen */
     private const val ACTION_ASK = "de.oscar.tagesplan.EVENING_ASK"
+    /** Knopf in der Benachrichtigung: Variante gewählt */
     private const val ACTION_PICK = "de.oscar.tagesplan.EVENING_PICK"
 
     /**

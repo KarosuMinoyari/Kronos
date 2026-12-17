@@ -21,8 +21,11 @@ import java.time.ZoneId
 
 /** Ruhige tägliche Erinnerung an die Einkaufsliste (nur wenn etwas draufsteht). Ungefähr pünktlich reicht. */
 object KitchenReminder {
+    /** Benachrichtigungskanal der Küche */
     private const val CHANNEL_ID = "kitchen"
+    /** Feste Nummer der täglichen Einkaufs-Erinnerung */
     private const val NOTIFICATION_ID = 3
+    /** Feste Nummer des Hinweises auf knappe Standardsachen */
     private const val LOW_ID = 4
 
     /**

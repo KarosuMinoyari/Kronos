@@ -86,17 +86,29 @@ private fun kindOf(plan: TaskPlan) = when (plan) {
 internal fun TodoEditor(initial: TodoItem, canDelete: Boolean, onSave: (TodoItem) -> Unit, onDelete: () -> Unit, onCancel: () -> Unit, today: LocalDate = LocalDate.now()) {
     val meal = initial.isMeal
     val span = initial.plan as? TaskPlan.Span
+    // Eingabe Name
     var name by remember { mutableStateOf(initial.name) }
+    // Eingabe Uhrzeit
     var time by remember { mutableStateOf(initial.time?.let(::formatClock).orEmpty()) }
+    // Eingabe Punkte
     var points by remember { mutableStateOf(initial.points.toString()) }
+    // Gewählte Stufe
     var level by remember { mutableStateOf(initial.level) }
+    // Art des Zeitplans
     var kind by remember { mutableStateOf(kindOf(initial.plan)) }
+    // Gewählte Wochentage
     var days by remember { mutableStateOf((initial.plan as? TaskPlan.Weekdays)?.days ?: setOf(today.dayOfWeek)) }
+    // Eingabe Datum bei „einmal“
     var date by remember { mutableStateOf(formatTaskDate((initial.plan as? TaskPlan.Once)?.date ?: today)) }
+    // true = längere Aufgabe läuft wochenweise
     var week by remember { mutableStateOf(span?.week ?: true) }
+    // Eingabe Zeitraum in Tagen
     var spanDays by remember { mutableStateOf((span?.days ?: 7).toString()) }
+    // Eingabe Zielzahl
     var target by remember { mutableStateOf((span?.target ?: 1).toString()) }
+    // true = beginnt nach dem Zeitraum neu
     var repeat by remember { mutableStateOf(span?.repeat ?: false) }
+    // Meldung bei ungültiger Eingabe
     var error by remember { mutableStateOf<String?>(null) }
     Column(
         Modifier

@@ -53,6 +53,7 @@ object WeekPlanParser {
     /** Längster Zeitraum eines Eintrags unter „daten“ (Tage). */
     const val MAX_DATE_SPAN_DAYS = 366
 
+    /** Schlüssel der Wochentage im JSON; Reihenfolge = Wochenreihenfolge */
     private val DayKeys = linkedMapOf(
         "mo" to DayOfWeek.MONDAY, "di" to DayOfWeek.TUESDAY, "mi" to DayOfWeek.WEDNESDAY, "do" to DayOfWeek.THURSDAY,
         "fr" to DayOfWeek.FRIDAY, "sa" to DayOfWeek.SATURDAY, "so" to DayOfWeek.SUNDAY,

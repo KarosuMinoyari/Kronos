@@ -68,10 +68,13 @@ internal fun UpdateSection(active: Boolean) {
     val scope = rememberCoroutineScope()
     val tokens = remember { TokenStore(context) }
     val installed = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+    // true = ein GitHub-Token ist gespeichert
     var hasToken by remember { mutableStateOf(tokens.load() != null) }
+    // Schalter automatische Update-Suche
     var autoCheck by remember { mutableStateOf(tokens.autoCheck) }
     // Hat die automatische Suche beim Start etwas gefunden, steht es hier gleich zum Herunterladen bereit.
     var state by remember { mutableStateOf<UpdateUi>(AutoUpdate.found?.let { UpdateUi.Available(it) } ?: UpdateUi.Idle) }
+    // Laufender Download, zum Abbrechen
     var job by remember { mutableStateOf<Job?>(null) }
     val canInstall = remember(active, state) { context.packageManager.canRequestPackageInstalls() }
 
@@ -257,6 +260,7 @@ private fun TokenRows(hasToken: Boolean, onSave: (String) -> Unit, onClear: () -
         ConfirmRow(label = "Token gespeichert", detail = "LÖSCHEN", confirmText = "Token wirklich löschen? Nochmal tippen.", onConfirm = onClear)
         return
     }
+    // Token-Eingabe, wird nur bis zum Speichern gehalten
     var input by remember { mutableStateOf("") }
     Column(Modifier.padding(vertical = 14.dp)) {
         Text("GitHub-Token", style = Type.RowTitle, color = Ink.Primary)

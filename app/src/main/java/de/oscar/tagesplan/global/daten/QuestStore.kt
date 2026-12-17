@@ -68,7 +68,12 @@ class QuestStore(context: Context) {
         get() = prefs.getInt("seasonSeen", 0).takeIf { it > 0 } ?: seasonOf(LocalDate.now()).number.also { seasonSeen = it }
         set(v) = prefs.edit().putInt("seasonSeen", v).apply()
 
-    /** Vergangene Saisons festhalten (einmal je Saison), bevor das Protokoll gekürzt ist. */
+    /**
+     * Vergangene Saisons festhalten (einmal je Saison), bevor das Protokoll gekürzt ist.
+     *
+     * @param state aktueller Punktestand samt Protokoll
+     * @param today heutiges Datum
+     */
     private fun recordSeasons(state: QuestState, today: LocalDate) {
         val current = seasonOf(today)
         val known = seasons().map { it.number }.toSet()

@@ -18,6 +18,7 @@ class FeatureStore(context: Context) {
     private val context = context.applicationContext
     private val prefs = context.getSharedPreferences("features", Context.MODE_PRIVATE)
     private val kitchen = context.getSharedPreferences("kitchen", Context.MODE_PRIVATE)
+    /** Speicherschlüssel der Funktion (Enum-Namen deshalb nie ändern) */
     private val Feature.key get() = name.lowercase()
 
     /**

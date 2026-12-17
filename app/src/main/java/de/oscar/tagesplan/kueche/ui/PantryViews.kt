@@ -64,9 +64,13 @@ import de.oscar.tagesplan.kueche.logik.Stock
  */
 @Composable
 internal fun QuickAdd(onSave: (Ingredient, Int?) -> Unit, onClose: () -> Unit) {
+    // Eingabe Name
     var name by remember { mutableStateOf("") }
+    // Eingabe Preis
     var price by remember { mutableStateOf("") }
+    // Eingabe Menge
     var amount by remember { mutableStateOf("") }
+    // Meldung bei ungültiger Eingabe
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.padding(vertical = 12.dp)) {
         Field("Name", name, { name = it.take(40) })
@@ -161,23 +165,39 @@ internal fun PantryEditor(
     val before = remember(item) {
         mealCost(listOf(Ingredient(item.name, priceAmount(item.unit), item.unit)), prices).cents?.let { formatCents(it) }.orEmpty()
     }
+    // Eingabe Name
     var name by remember(item) { mutableStateOf(item.name) }
+    // Eingabe Menge
     var amount by remember(item) { mutableStateOf(item.amount?.let(::formatAmount).orEmpty()) }
+    // Eingabe Einheit
     var unit by remember(item) { mutableStateOf(item.unit) }
+    // Eingabe Kategorie
     var category by remember(item) { mutableStateOf(item.category) }
+    // Schalter Standardsache
     var staple by remember(item) { mutableStateOf(item.staple) }
+    // Eingabe Mindestmenge
     var minimum by remember(item) { mutableStateOf(item.minimum?.let(::formatAmount).orEmpty()) }
+    // Eingabe Preis
     var price by remember(item) { mutableStateOf(before) }
+    // Meldung bei ungültiger Eingabe
     var error by remember(item) { mutableStateOf<String?>(null) }
+    // true = Nährwerte gelten je Portion, werden auf 100 g umgerechnet
     var perPortion by remember(item) { mutableStateOf(false) }
+    // Gewicht einer Portion
     var portionGrams by remember(item) { mutableStateOf("") }
+    // Eingabe Kalorien
     var kcalText by remember(item) { mutableStateOf(facts?.kcal?.let(::formatAmount).orEmpty()) }
+    // Eingabe Eiweiß
     var proteinText by remember(item) { mutableStateOf(facts?.nutrients?.get(Nutrient.Protein)?.let(::formatAmount).orEmpty()) }
+    // Eingabe Fett
     var fatText by remember(item) { mutableStateOf(facts?.fat?.let(::formatAmount).orEmpty()) }
+    // Eingabe Kohlenhydrate
     var carbsText by remember(item) { mutableStateOf(facts?.carbs?.let(::formatAmount).orEmpty()) }
+    // Eingabe Ballaststoffe
     var fiberText by remember(item) { mutableStateOf(facts?.nutrients?.get(Nutrient.Fiber)?.let(::formatAmount).orEmpty()) }
     // Weitere gelesene Werte (Vitamine, Mineralstoffe) und welche Werte vom Foto stammen.
     var extras by remember(item) { mutableStateOf(facts?.nutrients.orEmpty() - Nutrient.Protein - Nutrient.Fiber) }
+    // Felder, die ein Foto gefüllt hat (für „Gelesen: …“)
     var read by remember(item) { mutableStateOf(setOf<String>()) }
     val scanner = rememberScanner { r ->
         // Gelesen wird als Vorschlag in die Felder gesetzt; bestätigt wird mit „Übernehmen“. Angaben auf der Packung gelten je 100 g.

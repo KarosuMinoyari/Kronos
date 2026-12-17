@@ -1,7 +1,7 @@
 /*
  * Verlauf: Mahlzeiten nachträglich ändern.
- */
-/* Mahlzeiten-Verlauf (seit 1.42.0): alle Einträge nach Tagen, nachträglich änderbar. Reine Logik, Vorrat-Korrektur inklusive. */
+ *
+ * Mahlzeiten-Verlauf (seit 1.42.0): alle Einträge nach Tagen, nachträglich änderbar. Reine Logik, Vorrat-Korrektur inklusive. */
 package de.oscar.tagesplan.kueche.logik
 
 import de.oscar.tagesplan.global.logik.Meal

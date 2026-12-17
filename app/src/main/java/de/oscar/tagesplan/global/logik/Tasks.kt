@@ -124,7 +124,13 @@ object TaskRules {
         is TaskPlan.Span -> false
     }
 
-    /** Täglich und Wochentage: innerhalb von „von“ bis „bis“ und kein Ausnahmetag (ohne Angaben immer). */
+    /**
+     * Täglich und Wochentage: innerhalb von „von“ bis „bis“ und kein Ausnahmetag (ohne Angaben immer).
+     *
+     * @param item Aufgabe
+     * @param date Datum
+     * @return true, wenn erlaubt
+     */
     private fun inWindow(item: TodoItem, date: LocalDate) =
         (item.from == null || !date.isBefore(item.from)) && (item.to == null || !date.isAfter(item.to)) && date !in item.skip
 
@@ -148,7 +154,12 @@ object TaskRules {
         }
     }
 
-    /** Beginn des ersten Zeitraums; eine Kalenderwoche beginnt am Montag. */
+    /**
+     * Beginn des ersten Zeitraums; eine Kalenderwoche beginnt am Montag.
+     *
+     * @param span Zeitplan
+     * @return Datum
+     */
     private fun firstStart(span: TaskPlan.Span) = if (span.week) span.start.with(DayOfWeek.MONDAY) else span.start
 
     /**
@@ -224,7 +235,12 @@ object TaskRules {
             (if (plan.target > 1) " · ${plan.target}×" else "") + (if (plan.repeat) " · wiederholt" else "")
     }
 
-    /** „19.12.“ */
+    /**
+     * „19.12.“
+     *
+     * @param d Datum
+     * @return Text
+     */
     private fun short(d: LocalDate) = "%02d.%02d.".format(d.dayOfMonth, d.monthValue)
 
     /**

@@ -12,8 +12,10 @@ import de.oscar.tagesplan.global.logik.EffectStrength
 import kotlin.math.floor
 import kotlin.random.Random
 
+/** Roter Farbversatz */
 private val GlitchRed = Color(0xFFFF3B5C)
 
+/** Cyanfarbener Farbversatz */
 private val GlitchCyan = Color(0xFF22D3EE)
 
 /**

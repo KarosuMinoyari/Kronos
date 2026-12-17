@@ -16,13 +16,13 @@ Unter `app/src/main/java/de/oscar/tagesplan/`. Jedes Package ist nach Schichten 
 
 | Package | Inhalt |
 | --- | --- |
-| `tagesplan` | Tabs Heute und Kalender, Baukasten, Plan-Editor, Wochenplan-Import |
+| `tagesplan` | Tabs Heute und Kalender (Tag, 3 Tage, Woche), Baukasten, Plan-Editor, Wochenplan-Import |
 | `kueche` | Küche: Vorrat, Rezepte, Mahlzeiten, Nährwerte, Kassenbon |
-| `quests` | Quests: Extra-Quests, To-do-Liste, Tagesbewertung, Streak |
+| `quests` | Quests: Saison, Tagesquests, eigene Aufgaben, Tagesbewertung, Streak |
 | `shop` | Shop |
 | `nachtmodus` | Nachtuhr und App-Sperre |
 | `einstellungen` | Optionen und In-App-Update |
-| `global` | Alles, was mehrere Tabs brauchen: Tagesplan-Modell und -Regeln, Punkte, Theme, Bausteine, Effekte |
+| `global` | Alles, was mehrere Tabs brauchen: Tagesplan-Modell und -Regeln, XP und Punkte, Aufgaben, Funktions-Schalter, Theme, Bausteine, Effekte |
 | `app` | App-Rahmen, der die Tabs zusammensetzt |
 | `alarm`, `lock`, `night` | Android-Komponenten (Wecker, Benachrichtigungen, Sperrbildschirm-Karte, Bedienungshilfe) |
 

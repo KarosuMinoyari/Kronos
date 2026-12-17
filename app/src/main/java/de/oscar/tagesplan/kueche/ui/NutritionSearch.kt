@@ -52,11 +52,17 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun NutritionSearch(name: String, onName: (String) -> Unit, onSearched: () -> Unit = {}, onApply: (Facts, Double) -> Unit) {
     val scope = rememberCoroutineScope()
+    // true = Suche läuft
     var busy by remember { mutableStateOf(false) }
+    // Gefundene Produkte
     var hits by remember(name) { mutableStateOf(emptyList<OffHit>()) }
+    // Fehler oder „nichts gefunden“
     var message by remember(name) { mutableStateOf<String?>(null) }
+    // Gewählter Treffer
     var chosen by remember(name) { mutableStateOf<OffHit?>(null) }
+    // true = Menge in Portionen, sonst Gramm
     var portions by remember(name) { mutableStateOf(false) }
+    // Eingabe Menge
     var amount by remember(name) { mutableStateOf("") }
 
     Row(verticalAlignment = Alignment.CenterVertically) {

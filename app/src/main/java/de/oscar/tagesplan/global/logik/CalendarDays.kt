@@ -66,6 +66,10 @@ object CalendarRules {
     fun rangeLabel(days: List<LocalDate>, thisYear: Int): String {
         val a = days.first()
         val b = days.last()
+        /**
+         * @param d Datum
+         * @return Monatsname
+         */
         fun month(d: LocalDate) = months[d.monthValue - 1]
         val year = if (b.year != thisYear || a.year != thisYear) " ${b.year}" else ""
         return when {

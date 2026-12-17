@@ -45,12 +45,19 @@ import java.time.LocalDate
 
 /** Karte über dem Sperrbildschirm. Entsperrt der Nutzer, schließt sie sich von selbst. */
 class LockCardActivity : ComponentActivity() {
+    /** true = sichtbar; nur dann laufen Uhr und Animationen */
     private var shown by mutableStateOf(false)
+    /** Plan des heutigen Tages */
     private var plan by mutableStateOf(DefaultPlan)
+    /** Gestaltung der Karte */
     private var shop by mutableStateOf(ShopState())
+    /** Aktiver Effekt; null = keiner */
     private var effect by mutableStateOf<LockEffect?>(null)
+    /** Hintergrund-Stufe nach Streak */
     private var backgroundLevel by mutableStateOf(1)
+    /** Abend-Wahl des Tages; null = keine */
     private var evening by mutableStateOf<Evening?>(null)
+    /** Gewählte Variante; null = Standard */
     private var eveningChoice by mutableStateOf<String?>(null)
     private val meals: MealUi by viewModels()
     /** Entsperrt während einer offenen Eingabe (Galerie, Kamera): erst nach der Eingabe schließen, nicht mittendrin. */

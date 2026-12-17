@@ -12,8 +12,10 @@ import java.util.Locale
 
 /** Vorrat: Mengen abbuchen, auffüllen und Mangel erkennen. */
 object Pantry {
+    /** So viele Rezepte sollen kochbereit sein */
     const val DEFAULT_READY_THRESHOLD = 2
 
+    /** Uhrzeit der Einkaufs-Erinnerung, wenn nichts eingestellt ist */
     val DefaultKitchenReminder: LocalTime = LocalTime.of(16, 0)
 
     /**

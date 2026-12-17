@@ -1,7 +1,6 @@
 /*
  * Liest und rechnet Antworten von Open Food Facts um.
- */
-/*
+ *
  * Open Food Facts (seit 1.43.0 Schätzung, seit 1.46.0 Suche mit Auswahl), nur auf Knopfdruck. Gesendet wird allein der
  * Name des Gerichts. Parsen und Umrechnen sind reine Logik und getestet.
  */
@@ -43,6 +42,7 @@ object OffResults {
         Nutrient.Potassium to ("potassium" to 1e3),
     )
 
+    /** Portionsangabe in g oder ml */
     private val ServingText = Regex("(\\d+(?:[.,]\\d+)?)\\s*(g|ml)\\b", RegexOption.IGNORE_CASE)
 
     /**

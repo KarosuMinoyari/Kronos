@@ -47,8 +47,11 @@ import java.time.LocalTime
 internal fun NightSection(active: Boolean) {
     val context = LocalContext.current
     val store = remember { NightStore(context) }
+    // Schalter Nachtuhr
     var clockOn by remember { mutableStateOf(store.clockOn) }
+    // Schalter App-Sperre
     var lockOn by remember { mutableStateOf(store.lockOn) }
+    // Offene Nachfrage zu einer Erlaubnis
     var ask by remember { mutableStateOf<Ask?>(null) }
     // Bei Rückkehr aus den Systemeinstellungen ([active] wird wieder true) neu prüfen.
     val overlayOk = remember(active) { Settings.canDrawOverlays(context) }
@@ -163,6 +166,7 @@ private enum class Ask { Overlay, Accessibility }
  */
 @Composable
 private fun TimeField(label: String, initial: LocalTime, onSave: (LocalTime) -> Unit) {
+    // Eingabe der Uhrzeit
     var text by remember { mutableStateOf(formatClock(initial)) }
     Spacer(Modifier.height(14.dp))
     Field(label, text, { new ->

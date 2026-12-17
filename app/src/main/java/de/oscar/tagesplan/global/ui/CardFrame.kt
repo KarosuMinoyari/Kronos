@@ -46,8 +46,10 @@ import kotlinx.coroutines.delay
 
 private const val CYCLE_MS = 60_000L // gemeinsamer Takt; alle Perioden teilen 60 s, damit am Zyklusende nichts springt
 
+/** Dauer des Aufbaus beim Hologramm-Rahmen */
 private const val BUILD_MS = 1400L
 
+/** ID des Hologramm-Rahmens, der sich als einziger aufbaut */
 private const val HOLO = "frame_holo"
 
 /** Rahmen mit Bewegung (Pulsieren, Glanz, Funken, Flimmern). */

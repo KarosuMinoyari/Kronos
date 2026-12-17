@@ -51,8 +51,10 @@ object LockEffects {
     /** Wahl in Optionen → Grafik: automatisch (stärkster verfügbarer), aus oder ein bestimmter Effekt. */
     const val EFFECT_AUTO = "auto"
 
+    /** Gespeicherte Wahl „kein Effekt“ */
     const val EFFECT_OFF = "off"
 
+    /** Zahlwörter für Stufenbeschriftungen */
     private val COUNT_WORDS = listOf("null", "eine", "zwei", "drei", "vier", "fünf")
 
     /**

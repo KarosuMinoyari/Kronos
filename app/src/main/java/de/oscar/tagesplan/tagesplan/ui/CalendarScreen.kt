@@ -73,6 +73,7 @@ import java.util.Locale
 
 /** Datum der Tagesansicht, außerhalb des laufenden Jahres mit Jahreszahl. */
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
+/** Datum mit Jahr */
 private val DATE_FORMAT_YEAR = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", Locale.GERMAN)
 
 /**
@@ -101,6 +102,7 @@ fun CalendarScreen(
     planOn: (LocalDate) -> List<PlanBlock> = { dayPlan },
     noteOn: (LocalDate) -> String? = { null },
 ) {
+    // true = Baukasten offen
     var building by rememberSaveable { mutableStateOf(false) }
     if (building) {
         PlanBuilder(now, plan, onPlanChange, onDone = { building = false })
@@ -108,6 +110,7 @@ fun CalendarScreen(
     }
     val context = LocalContext.current
     val view = remember { ViewStore(context) }
+    // Gewählte Ansicht
     var span by remember { mutableStateOf(view.calendarSpan) }
     val today = now.toLocalDate()
     // Abstand zu heute statt Datum: nach Mitternacht oder beim Zurückkommen zeigt 0 wieder „heute“.

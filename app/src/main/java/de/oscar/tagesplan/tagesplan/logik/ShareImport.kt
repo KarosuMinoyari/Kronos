@@ -1,7 +1,6 @@
 /*
  * Erkennt und übernimmt geteilte Importe.
- */
-/*
+ *
  * Import über das Teilen-Menü (und „Öffnen mit“): am Inhalt erkennen, welches Format gemeint ist, dann den
  * vorhandenen Import des Formats nutzen. Kein Netz: nur lokale Inhalte (content://) oder geteilter Text.
  */

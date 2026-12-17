@@ -11,10 +11,13 @@ object AlarmTones {
      */
     const val MIN_ALARM_VOLUME = 10
 
+    /** Wecker-Lautstärke in Prozent, wenn nichts eingestellt ist */
     const val DEFAULT_ALARM_VOLUME = 80
 
+    /** Anteil, mit dem das Klingeln leise beginnt */
     const val ALARM_RAMP_START = 0.05f
 
+    /** Dauer bis zur vollen Lautstärke */
     const val ALARM_RAMP_MS = 60_000L
 
     /**

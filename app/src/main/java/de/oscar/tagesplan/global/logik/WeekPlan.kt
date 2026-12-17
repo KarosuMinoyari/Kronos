@@ -1,7 +1,6 @@
 /*
  * Modell des Wochenplans und Regeln für den heutigen Tag.
- */
-/*
+ *
  * Wochenplan-Import (Format in docs/wochenplan-format.md). Jeder Wochentag hat eigene Termine; sie werden über den
  * Tagesplan des Tages gelegt. Hat der Tag eine eigene Vorlage, ist sie der Tagesplan dieses Tages (statt des normalen).
  * Ein leerer Tag zeigt den normalen Tagesplan. Nichts Persönliches im Code.
@@ -207,6 +206,7 @@ enum class WeekType(val key: String, val label: String, val color: Color) {
 
 /** Modell des Wochenplans und Regeln für den heutigen Tag. */
 object WeekRules {
+    /** Ausgeschriebene Wochentage für Meldungen */
     private val DayNames = mapOf(
         DayOfWeek.MONDAY to "Montag", DayOfWeek.TUESDAY to "Dienstag", DayOfWeek.WEDNESDAY to "Mittwoch",
         DayOfWeek.THURSDAY to "Donnerstag", DayOfWeek.FRIDAY to "Freitag", DayOfWeek.SATURDAY to "Samstag", DayOfWeek.SUNDAY to "Sonntag",
@@ -231,10 +231,12 @@ object WeekRules {
      */
     fun dayName(day: DayOfWeek): String = DayNames.getValue(day)
 
+    /** Kurze Wochentage für die Liste kommender Daten */
     private val ShortDay = mapOf(
         DayOfWeek.MONDAY to "Mo", DayOfWeek.TUESDAY to "Di", DayOfWeek.WEDNESDAY to "Mi", DayOfWeek.THURSDAY to "Do",
         DayOfWeek.FRIDAY to "Fr", DayOfWeek.SATURDAY to "Sa", DayOfWeek.SUNDAY to "So",
     )
+    /** Datum in deutscher Schreibweise */
     private val DateFmt = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
     /**

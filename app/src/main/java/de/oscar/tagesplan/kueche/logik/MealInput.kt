@@ -1,7 +1,6 @@
 /*
  * Eingabestand beim Eintragen einer Mahlzeit.
- */
-/*
+ *
  * Eingabestand der Essens-Auswahl und des Snack-Knopfs (seit 1.42.0). Reine Daten mit Speicherformat, damit er Entsperren,
  * Galerie und Kamera übersteht: der ViewModel der Karte legt ihn im gespeicherten Zustand ab.
  */

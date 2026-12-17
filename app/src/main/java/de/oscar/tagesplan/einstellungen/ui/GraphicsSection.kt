@@ -61,6 +61,7 @@ import de.oscar.tagesplan.global.ui.theme.Ink
 import de.oscar.tagesplan.global.ui.theme.Type
 import de.oscar.tagesplan.shop.ui.FramePreview
 
+/** Namen der wählbaren Bildraten */
 private val FpsLabels = mapOf(15 to "Sparsam", 30 to "Flüssig", 60 to "Sehr flüssig")
 
 /**
@@ -197,7 +198,9 @@ internal fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, on
 internal fun SwapSettings(plan: List<PlanBlock>) {
     val context = LocalContext.current
     val view = remember { ViewStore(context) }
+    // Fester Übergang für alle Blöcke; null = Zufall
     var fixed by remember { mutableStateOf(view.swapFixed) }
+    // Eigener Übergang je Blockname
     var perPhase by remember { mutableStateOf(view.swapPerPhase) }
     Text(
         "Übergang, wenn ein Block endet. Nur mit „Bewegung“.",

@@ -18,8 +18,10 @@ import java.time.LocalTime
 /** Frühstück abhaken beendet die Wiederholungen des Weckers (Beweis: wirklich aus dem Bett). */
 const val BreakfastId = "breakfast"
 
+/** Höchstens so viele Punkte je Aufgabe */
 const val MAX_TODO_POINTS = 10
 
+/** Startliste: die drei Mahlzeiten passend zum Standard-Tagesplan */
 val DefaultTodos: List<TodoItem> = listOf(
     TodoItem(BreakfastId, "Frühstück", LocalTime.of(5, 45), 5),
     TodoItem("lunch", "Mittagessen", LocalTime.of(13, 0), 5),

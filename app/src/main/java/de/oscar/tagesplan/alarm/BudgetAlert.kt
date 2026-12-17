@@ -21,6 +21,7 @@ import java.time.YearMonth
 
 /** Einmal im Monat eine ruhige Warnung, sobald 80 % des Monatsbudgets fürs Essen erreicht sind (abschaltbar). */
 object BudgetAlert {
+    /** Benachrichtigungskanal der Budget-Warnung (nie ändern, sonst gehen Nutzereinstellungen verloren) */
     private const val CHANNEL_ID = "budget"
 
     /**

@@ -48,6 +48,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+/** Münzflug der App; null in Vorschauen */
 internal val LocalCoinFx = staticCompositionLocalOf<CoinFx?> { null }
 
 /**
@@ -57,6 +58,7 @@ internal val LocalCoinFx = staticCompositionLocalOf<CoinFx?> { null }
  * @property scope Coroutine-Bereich für die Animationen
  */
 internal class CoinFx(private val scope: CoroutineScope) {
+    /** Schalter „Bewegung“ */
     var motion by mutableStateOf(true)
     var fps by mutableIntStateOf(30)
     private var actualValue by mutableIntStateOf(0)
@@ -102,6 +104,7 @@ internal class CoinFx(private val scope: CoroutineScope) {
     var target: LayoutCoordinates? = null
 
     private var inFlight by mutableIntStateOf(0)
+    /** Laufendes Hochzählen (von, bis, Anteil); null = keines */
     private var counting by mutableStateOf<Triple<Int, Int, Float>?>(null)
     var glow by mutableFloatStateOf(0f); private set
     var wobble by mutableFloatStateOf(0f); private set

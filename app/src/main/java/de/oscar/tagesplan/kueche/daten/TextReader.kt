@@ -25,6 +25,7 @@ const val RECEIPT_MAX_PX = 3200
  * größer, Graustufen mit kräftigem Kontrast und eine einzelne Textspalte.
  */
 object TextReader {
+    /** Deutsches Tesseract-Modell in den Assets */
     private const val MODEL = "deu.traineddata"
 
     /**

@@ -63,11 +63,17 @@ internal fun BlockEditor(
     onDelete: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    // Eingabe Name
     var title by remember { mutableStateOf(initial.title) }
+    // Eingabe Hinweis
     var hint by remember { mutableStateOf(initial.hint.orEmpty()) }
+    // Eingabe Startzeit
     var time by remember { mutableStateOf(formatClock(initial.start)) }
+    // Gewählte Farbe
     var color by remember { mutableStateOf(initial.color) }
+    // Eingabe Punkte
     var points by remember { mutableStateOf(initial.points.toString()) }
+    // Meldung bei ungültiger Eingabe
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(title, hint, time, color) { error = null }
 

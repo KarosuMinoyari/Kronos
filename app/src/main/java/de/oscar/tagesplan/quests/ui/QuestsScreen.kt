@@ -78,6 +78,7 @@ fun QuestsScreen(
     todos: LazyListScope.() -> Unit = {},
 ) {
     val doneToday = quests.doneOn(today)
+    // true = nächster Tipp auf eine Quest tauscht sie
     var swapping by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, bottom = 32.dp)) {
         item {

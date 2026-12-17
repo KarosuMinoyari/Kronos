@@ -8,8 +8,10 @@ import java.time.LocalTime
 
 /** Zeitregeln des Nachtmodus. */
 object NightMode {
+    /** Start der Nachtuhr, wenn nichts eingestellt ist */
     val DEFAULT_CLOCK_FROM: LocalTime = LocalTime.of(21, 30)
 
+    /** Start der App-Sperre, wenn nichts eingestellt ist */
     val DEFAULT_LOCK_FROM: LocalTime = LocalTime.of(22, 0)
 
     /** Ende der Nacht ohne Block „Aufstehen“ im Plan. */

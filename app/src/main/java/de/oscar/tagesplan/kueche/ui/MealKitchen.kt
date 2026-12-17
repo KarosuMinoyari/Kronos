@@ -35,6 +35,7 @@ import de.oscar.tagesplan.kueche.logik.MonthCost
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** Monat mit Jahr */
 private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMAN)
 
 /**
@@ -46,6 +47,7 @@ private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMAN)
  */
 @Composable
 internal fun PriceAsk(item: Ingredient, onSave: (Int) -> Unit, onSkip: () -> Unit) {
+    // Preis-Eingabe
     var text by remember(item) { mutableStateOf("") }
     Column(Modifier.padding(top = 14.dp)) {
         Field("Preis für ${formatIngredient(item)} (optional)", text, { text = it }, KeyboardType.Decimal, mono = true)

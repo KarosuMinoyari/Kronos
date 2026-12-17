@@ -65,6 +65,7 @@ object EffectLook {
     /** Wellen seit 1.30.0 noch etwas durchsichtiger (Faktor auf [EFFECT_SOFT_ALPHA]). */
     const val WAVE_ALPHA = 0.8f
 
+    /** Schichten der Rahmeneffekte von außen nach innen (Abstand, Tiefe, Deckkraft, Tempo, Versatz) */
     val EFFECT_LAYERS = listOf(
         EffectLayer(inset = 0f, size = 1f, alpha = 1f, speed = 1f, phase = 0f),
         EffectLayer(inset = 0.22f, size = 0.62f, alpha = 0.6f, speed = 1.3f, phase = 7.3f),

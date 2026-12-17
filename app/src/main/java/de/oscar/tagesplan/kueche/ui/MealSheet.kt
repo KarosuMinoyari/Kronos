@@ -102,7 +102,9 @@ internal fun NotDeducted(pantry: List<Ingredient>, amounts: List<Ingredient>) {
 private fun MealBody(ui: MealUi, scanner: Scanner, store: MealStore, kitchen: KitchenStore) {
     val input = ui.input
     val meal = input.meal ?: return
+    // Rezepte zur Auswahl
     var dishes by remember(meal) { mutableStateOf(kitchen.dishes) }
+    // true = „Neues Rezept“ offen
     var creating by remember(meal) { mutableStateOf(false) }
     val dish = dishes.firstOrNull { it.id == input.dishId }
     val selectDish = { d: Dish? -> ui.update { it.copy(dishId = d?.id, amounts = d?.ingredients.orEmpty()) } }

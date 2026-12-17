@@ -1,7 +1,7 @@
 /*
  * Snacks und Monatsbudget.
- */
-/* Snacks (seit 1.42.0): Kleinigkeiten zwischendurch, nur Kalorien und Preis (kein Vorrat-Abzug). Monatsbudget fürs Essen. */
+ *
+ * Snacks (seit 1.42.0): Kleinigkeiten zwischendurch, nur Kalorien und Preis (kein Vorrat-Abzug). Monatsbudget fürs Essen. */
 package de.oscar.tagesplan.kueche.logik
 
 import java.time.LocalDate
@@ -44,10 +44,13 @@ data class BudgetStatus(val spend: MonthSpend, val budget: Int, val left: Int, v
 
 /** Snacks und Monatsbudget. */
 object SnackBudget {
+    /** So lange bleiben Snacks gespeichert (Verlauf und Recap) */
     const val SNACK_KEEP_DAYS = 400L
 
+    /** So viele zuletzt eingetragene Snacks zur Schnellauswahl */
     const val SNACK_QUICK_PICKS = 5
 
+    /** Monatsbudget, wenn nichts eingestellt ist (450) */
     const val DEFAULT_BUDGET_CENTS = 45000
 
     /** Ab diesem Anteil des Monatsbudgets kommt die Warnung. */

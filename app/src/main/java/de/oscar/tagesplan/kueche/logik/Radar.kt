@@ -15,11 +15,13 @@ enum class RadarStatus { Low, Medium, Reached }
 
 /** Geometrie des Nährwert-Netzdiagramms. */
 object RadarMath {
+    /** Darunter Balken statt Netzdiagramm */
     const val RADAR_MIN_AXES = 3
 
     /** Der äußere Rand des Diagramms; mehr wird dort begrenzt. */
     const val RADAR_MAX_SHARE = 1.5
 
+    /** Hilfsringe als Anteil am Richtwert */
     val RADAR_RINGS = listOf(0.25, 0.5, 0.75, 1.0)
 
     /**

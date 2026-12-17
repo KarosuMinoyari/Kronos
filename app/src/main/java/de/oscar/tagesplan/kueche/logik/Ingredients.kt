@@ -37,10 +37,13 @@ enum class Stock(val label: String) { Plenty("viel"), Low("wenig"), Empty("leer"
 
 /** Zutaten: Modell, Einheiten, Umrechnung, Eingabe und Anzeige. */
 object Ingredients {
+    /** Erkannte Einheiten */
     private val Units = listOf("g", "kg", "ml", "l", "EL", "TL", "Stk", "Scheibe", "Scheiben", "Prise", "Dose", "Dosen", "Pck", "Bund", "Glas")
 
+    /** Schreibweisen, die als „Toast“ gelten */
     private val ToastNames = setOf("toastbrot", "buttertoast", "sandwichtoast")
 
+    /** Zahl mit optionaler Einheit, z. B. „250 g“ */
     private val AmountText = Regex("(\\d+(?:[.,]\\d+)?)\\s*(\\p{L}*)\\.?")
 
     /**

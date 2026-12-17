@@ -1,7 +1,6 @@
 /*
  * Wertet den erkannten Text einer Nährwerttabelle aus.
- */
-/*
+ *
  * Nährwerte von Fotos (seit 1.41.0): die lokale Texterkennung (Tesseract, ohne Netz) liefert Text, dieser Parser
  * macht daraus Zahlen. Das Foto wird nie gespeichert, nur diese Zahlen. Alles hier ist reine Logik und getestet.
  */
@@ -46,17 +45,22 @@ object NutritionLabel {
     /** Längere Seite des Fotos vor der Erkennung: genug zum Lesen, wenig Rechenzeit und Akku. */
     const val SCAN_MAX_PX = 1800
 
+    /** Umrechnung Kilojoule je Kilokalorie */
     const val KJ_PER_KCAL = 4.184
 
     /** Größere Werte gelten als Lesefehler. */
     const val SCAN_KCAL_MAX = 3000.0
 
+    /** Mehr Gramm gelten als Lesefehler */
     const val SCAN_MASS_MAX = 1000.0
 
+    /** Zahl mit Einheit in einer Zeile */
     private val NumUnit = Regex("(\\d+(?:[.,]\\d+)?)\\s*(kcal|kca[l1i]|kj|mcg|µg|ug|mg|g)(?![a-zäöüß])")
 
+    /** Brennwert in kcal (auch bei verlesenem „l“) */
     private val KcalValue = Regex("(\\d+(?:[.,]\\d+)?)\\s*kca[l1i]")
 
+    /** Brennwert in kJ */
     private val KjValue = Regex("(\\d+(?:[.,]\\d+)?)\\s*kj")
 
     /**

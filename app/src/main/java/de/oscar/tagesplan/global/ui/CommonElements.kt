@@ -33,8 +33,10 @@ import de.oscar.tagesplan.global.ui.theme.Ink
 import de.oscar.tagesplan.global.ui.theme.Type
 import java.time.Duration
 
+/** Schriftgröße des Aktivitätsnamens in sp */
 private val ActivityTitleMax = 68f
 
+/** Kleiner wird er auch bei langen Namen nicht */
 private val ActivityTitleMin = 34f
 
 /**
@@ -54,6 +56,7 @@ val DrainingBarWidth = 15.dp
 @Composable
 internal fun ActivityTitle(text: String, modifier: Modifier = Modifier) {
     var size by remember(text) { mutableFloatStateOf(ActivityTitleMax) }
+    // true = passende Schriftgröße gefunden; vorher nicht zeichnen (kein Flackern)
     var ready by remember(text) { mutableStateOf(false) }
     Text(
         text,

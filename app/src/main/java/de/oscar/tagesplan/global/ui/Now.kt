@@ -22,6 +22,7 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun rememberNow(active: Boolean): LocalDateTime {
+    // Zeitpunkt, der im Minutentakt weiterläuft
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(active) {
         if (!active) return@LaunchedEffect

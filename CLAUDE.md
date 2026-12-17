@@ -9,7 +9,7 @@
   - MINOR: wichtige neue Funktion oder neuer Tab (PATCH auf 0).
   - PATCH: Bugfix oder kleine Designänderung.
   - Reine Doku-/Workflow-Änderungen ohne Wirkung auf die App: Version bleibt.
-  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.54.0.
+  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.54.1.
 
 ## Bauen
 
@@ -81,12 +81,15 @@
 - `global/logik/Wake.kt`: zentrale Konstanten (Grenzen 15/30 Min, Wiederholung 10 Min, Klingeln 5 Min, Grenze 120 Min, Toleranz 60 s, Null bei 60 Min), `nextWakeTime`, `wakePoints`, `lastSleepWindow`, `countedScreenSeconds`, `sleepPoints`, `scoreMorning`, `isAutoScored`. Aufsteh-/Schlafblock am Namensanfang erkannt („Aufstehen …“, „Schlafen …“).
 - `global/daten/Todo.kt`, `global/logik/TodoState.kt`: To-do-Liste (`TodoItem`, `DefaultTodos`, `BreakfastId`, `TodoStore`, `todoQuest`, `completeTodo` mit `TodoProof.Tap/Photo`, Speicherformat).
 - `lock/LockCardActivity.kt`: Karte über dem Sperrbildschirm (wegwischbar); `LockCard` ist `internal` und wird auch für die Rahmen-Vorschau im Shop genutzt (Fußzeile austauschbar).
-- Tests: `app/src/test/.../logic/`. Schriften: `app/src/main/res/font/`.
+- Seit 1.47.0 dazu: `global/logik/Features.kt` + `app/FeatureSwitch.kt` (Funktions-Schalter), `global/logik/WeekPlanMerge.kt`, `global/logik/Xp.kt`, `global/logik/Tasks.kt`, `global/logik/TaskImport.kt`, `global/logik/DailyQuests.kt` + `global/daten/DailyStore.kt` + `app/DailyFacts.kt`, `global/logik/CalendarDays.kt` + `tagesplan/ui/MultiDayView.kt`, `quests/ui/{SeasonCard,LongTasks,DailyRows}.kt`.
+- Kommentare (seit 1.54.1): jede Datei hat einen Kopfkommentar, jede Klasse und Funktion KDoc mit `@param`/`@return`, Konstanten und Zustände eine Zeile; auf Deutsch.
+- Tests: `app/src/test/.../<package>/`. Schriften: `app/src/main/res/font/`.
 
 **Standard-Tagesplan** (jeden Tag gleich, in Optionen änderbar; seit 1.11.1 neu, 15 Blöcke, jeder mit eigenem Farbton. Ein schon gespeicherter eigener Plan ändert sich dadurch nicht, dafür „Standard wiederherstellen“):
 05:45 Aufstehen und Frühstück (Licht an; Wecker, 20 P) · 06:00 Freizeit (früher Daily Rewards; frei, z. B. Petit Planet, max. 15 Min) · 06:15 Vorbereitung (30 Min aufholen, was heute in den Vorlesungen drankommt; 0 P) · 06:45 Fertigmachen · 07:00 Weg zur Uni (40 Min, Abgang 07:00) · 07:40 Puffer (20 Min: Tram fällt aus, zu Fuß zum Bahnhof, Getränk am Coop) · 08:00 Uni (bis 13:00) · 13:00 Mensa · 13:30 Nap (20 Min, Wecker) · 13:50 Lernen (einziger Lernblock, 20 P) · 18:00 Kochen und Abendessen (30 Min; seit 1.12.0, zeigt das gewählte Gericht mit Kochzeit) · 18:30 Discord und frei (bis 21:00, seit 1.12.1) · 21:00 Licht dimmen · 21:30 Handy weg · 22:00 Schlafen (bis 05:45, 30 P)
 
 **Fertig:**
+- Seit 1.54.1 Kommentare: Lücken geschlossen (Dateiköpfe zusammengeführt, KDoc-`@param`/`@return`, Konstanten und Zustände), veraltete „Extra-Quest“-Kommentare berichtigt. Nur Kommentare, kein Verhalten geändert. README und Aufbau-Liste nachgeführt.
 - Seit 1.54.0 Quests-Tab neu geordnet (aus Hannes-features): Saison, eigene Aufgaben, Tagesquests, darunter Tages-Rating, Streak und Heute Morgen. Füllsätze und triviale Hinweistexte entfernt oder gekürzt (Optionen, Shop, Küche, Quests). Die Beschreibungen der Hinweise weiter unten gelten nur noch sinngemäß.
 - Seit 1.53.0 Baukasten (aus Hannes-features): Antippen wählt einen Block, nur der ausgewählte lässt sich verschieben und an Griffen oben und unten ändern (nochmal tippen = Editor, Zurück hebt die Auswahl auf), „Rückgängig“ bis 50 Schritte (`PlanHistory`, `followBlock` in `global/logik/PlanEdit.kt`). Tests `PlanHistoryTest`.
 - Seit 1.52.0 Kalender (aus Hannes-features): andere Tage über Wochenleiste, Wischen und „Zu heute“; Ansichten „3 Tage“ und „Woche“ als Spalten (`tagesplan/ui/MultiDayView.kt`, `global/logik/CalendarDays.kt`, gewählte Ansicht in `ViewStore.calendarSpan`). Zeigt je Datum Plan, Termine, Abend-Wahl und Notiz. „Bearbeiten“ ändert weiter den Tagesplan. Tests `CalendarDaysTest`.
@@ -236,7 +239,7 @@
 - Sperrbildschirm-Karte: Vollbild (auch hinter Status-/Navigationsleiste und Kamera-Aussparung), Uhrzeit groß oben links mit Datum, Jetzt (seit), Blockname groß, Restzeit, Danach mit Uhrzeit, Sanduhr-Leiste über die ganze Höhe am linken Rand, gewählter Kartenrahmen 3 dp innerhalb der sicheren Fläche (Sanduhr liegt innen). Seit 1.6.0 nutzt die Karte keine Blockfarben mehr, sondern die gewählte Rahmenfarbe (Standard Cyan, `DefaultCardAccent` in `global/ui/CardPaint.kt`) für Rahmen, Sanduhr (bei Verlauf senkrechter Verlauf), Restzeit und Marken; Hologramm baut sich bei Blockwechsel trotzdem neu auf (`rebuildKey`). Wischen: die ganze Fläche folgt dem Finger, schließt ab 20 % der Breite oder bei schnellem Wisch (≥ 400 dp/s), sonst federt sie zurück; schneller Wisch zurück zur Mitte bricht ab (Logik in `global/logik/SwipeDismiss.kt`, getestet). Mittleres 200-dp-Band ist von der Zurück-Geste ausgenommen. Entsperren schließt ebenfalls. Vordergrunddienst mit ruhiger Benachrichtigung (Block, Restzeit, Danach) öffnet die Karte, wenn der Bildschirm ausgeht (nicht während eines Anrufs), startet nach Neustart wieder, übernimmt Planänderungen sofort.
   - Braucht „Über anderen Apps anzeigen“ (sonst nur Benachrichtigung) und auf Android 13+ Benachrichtigungen. Xiaomi/HyperOS zusätzlich manuell: „Auf Sperrbildschirm anzeigen“, „Pop-up-Fenster im Hintergrund öffnen“, Autostart, Akku „Keine Einschränkungen“.
 - Plan über Mitternacht, Unit-Tests für Plan-Logik, Speicherformat, Quests sowie Kauf und Rahmenwahl.
-- Versionsnummer zentral in `version.properties`, in den Optionen ganz unten angezeigt („Kronos 1.54.0“).
+- Versionsnummer zentral in `version.properties`, in den Optionen ganz unten angezeigt („Kronos 1.54.1“).
 - In-App-Update (seit 1.9.0, Optionen → Update): installierte Version, GitHub-Token (fine-grained, nur Repo Kronos, Contents: Read-only; Eingabe verdeckt, danach nur „Token gespeichert“ + Löschen mit zweitem Tipp), „Nach Update suchen“ auf Knopfdruck (seit 1.20.0 zusätzlich automatisch, siehe Auto-Update). Neuere Version (numerischer Vergleich, Build-Anhang derselben Version zählt nicht) → Tag und Release-Hinweise, „Herunterladen und installieren“ mit Fortschritt und Abbrechen, APK (kronos-<Version>.apk, sonst kronos-debug.apk) nach cache/updates, dann System-Installer über FileProvider (`${applicationId}.updates`). Ohne Erlaubnis „Aus dieser Quelle installieren“ führt ein Knopf in die Systemeinstellung. Klare Meldungen für kein Netz, kein Token, Token abgelehnt (401), kein Zugriff (403/404), fehlende APK, Abbruch. Alte APKs werden beim Öffnen, vor jedem Download und bei „Aktuell“ gelöscht. Berechtigungen dafür: INTERNET, REQUEST_INSTALL_PACKAGES. Funktioniert nur, weil alle APKs mit `app/debug.keystore` signiert sind (geprüft: lokales Build und Release-APK haben dasselbe Zertifikat). Ein Tab-Wechsel während des Downloads bricht ihn ab.
 - APK-Build über GitHub Actions, pro Push auf `main` ein Release `v<Version>` mit `kronos-<Version>.apk` (plus `kronos-debug.apk` für den festen Link), feste Debug-Signatur.
 
@@ -281,7 +284,8 @@
 - Wecker noch nicht auf dem Handy geprüft. Grenzen: HyperOS/Xiaomi kann Apps trotz Einstellungen beenden oder Vollbild blockieren (dann nur Benachrichtigung oder verspätet); ohne „Wecker und Erinnerungen“ klingelt er nur ungefähr; Wecker-Lautstärke 0 = nur Vibration. Zeitzonenwechsel setzt den Wecker erst beim nächsten App-Start neu. Ist nur der Wecker an, bleibt die Plan-Benachrichtigung des Dienstes trotzdem sichtbar.
 - Ohne Wecker gibt es keine Punkte für Aufstehen und Schlafen.
 - Kalender zeigt Blöcke und Wochenplan-Termine (als Blöcke), aber keine einmaligen Termine an einem bestimmten Datum.
-- Extra-Quests sind fest im Code (`global/daten/Quests.kt`).
+- Der Pool der Tagesquests ist fest im Code (`global/logik/DailyQuests.kt`).
+- 1.47.0–1.54.0 (aus Hannes-features) noch nicht auf dem Handy geprüft. Automatisch erkannte Tagesquests werden erst beim Öffnen der App gutgeschrieben. Der Nachtmodus endet weiter nach dem „Aufstehen“ des Tagesplans, nicht des Datums.
 - Punkte können negativ werden, wenn man nach einem Kauf eine Quest zurücknimmt (bewusst, sonst ließen sich Punkte doppelt ausgeben).
 - Noch nicht auf einem echten Handy geprüft: Kartenrahmen (Abstand zur Sanduhr, Schein, Bewegung, Akku), 5 Tabs auf kleinen Bildschirmen, neues Design, Plan-Editor (Tastatur), Layout bei kleinen Bildschirmen, Sperrbildschirm-Karte (vor allem auf Xiaomi; neues Vollbild und Wischgefühl).
 - Grenzen der Karte: Android erlaubt keine echte Sperrbildschirm-Erweiterung; die Karte ist eine eigene Activity über dem Sperrbildschirm. Bei sehr starkem Akku-Sparen kann der Hersteller den Dienst beenden.
