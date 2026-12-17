@@ -1,6 +1,5 @@
 package de.oscar.tagesplan.ui
 
-import java.time.LocalDateTime
 import java.time.LocalDate
 import de.oscar.tagesplan.logic.DAY_MINUTES
 import de.oscar.tagesplan.logic.minuteOf
@@ -84,8 +83,8 @@ fun StartScreen(
     evening: Evening? = null,
     eveningChoice: String? = null,
     onEvening: (String) -> Unit = {},
-    meals: MealUi? = null,
-    today: LocalDateTime? = null,
+    // Slot für die Essens-Auswahl: Heute kennt die Küche nicht, die App-Schale füllt ihn.
+    mealSlot: (@Composable () -> Unit)? = null,
 ) {
     val status = planStatusAt(now, plan)
     val block = status.current
@@ -127,9 +126,9 @@ fun StartScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(countdown(status.remaining), style = Type.Countdown, color = color)
                 evening?.let { EveningChips(it, eveningChoice, onEvening) }
-                if (meals != null && today != null) {
+                if (mealSlot != null) {
                     Spacer(Modifier.height(24.dp))
-                    MealCheck(meals, today, plan, animate, snackList = true)
+                    mealSlot()
                 }
 
                 val confirm = blocksToConfirm(plan, now)

@@ -282,8 +282,7 @@ fun KronosApp(
                             animate = active && shop.motion,
                             fps = shop.fps,
                             cookHint = cookHint,
-                            meals = meals,
-                            today = now,
+                            mealSlot = { MealCheck(meals, now, dayPlan, active && shop.motion, snackList = true) },
                             evening = week.openEvening(now.toLocalDate(), now.toLocalTime()),
                             eveningChoice = eveningChoice,
                             onEvening = { name ->
