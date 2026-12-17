@@ -99,7 +99,7 @@ class LockCardActivity : ComponentActivity() {
                 val kitchenOn = remember(now) { FeatureStore(this@LockCardActivity).isOn(Feature.Kitchen) }
                 val night = remember(now, meals.version, plan) {
                     val ratings = RatingStore(this@LockCardActivity)
-                    nightAt(plan, now)?.takeIf { ratings.nightOn }?.let { NightRating(it.day, it.since, ratings.rate(it.day), ratings.streak.count) }
+                    nightAt(PlanStore(this@LockCardActivity).days(), now)?.takeIf { ratings.nightOn }?.let { NightRating(it.day, it.since, ratings.rate(it.day), ratings.streak.count) }
                 }
                 LockCard(
                     now, plan, shop.frameItem.id, cardPaint(shop.colorItem.id), motion = shown && shop.motion, fps = shop.fps,

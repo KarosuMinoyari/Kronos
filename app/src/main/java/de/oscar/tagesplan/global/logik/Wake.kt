@@ -3,9 +3,8 @@
  */
 package de.oscar.tagesplan.global.logik
 
+import java.time.LocalDate
 import de.oscar.tagesplan.global.daten.PlanBlock
-import de.oscar.tagesplan.global.logik.PlanEditing.DAY_MINUTES
-import de.oscar.tagesplan.global.logik.PlanEditing.minuteOf
 import de.oscar.tagesplan.global.logik.WakeRules.sleepPoints
 import de.oscar.tagesplan.global.logik.WakeRules.wakePoints
 import java.time.Duration
@@ -20,14 +19,26 @@ import java.time.LocalDateTime
 data class ScreenSession(val on: LocalDateTime, val off: LocalDateTime)
 
 /**
+ * Schlafzeit eines Datums.
+ *
+ * @property from Beginn
+ * @property to Ende
+ * @property block Block „Schlafen“, null = keiner (Ersatz-Nacht)
+ */
+data class SleepSpan(val from: LocalDateTime, val to: LocalDateTime, val block: PlanBlock?)
+
+/** Plan je Datum (Wochentag, einzelnes Datum, Vorlage, Abend-Wahl); `{ plan }` = jeden Tag derselbe Plan. */
+typealias DayPlans = (LocalDate) -> List<PlanBlock>
+
+/**
  * Ergebnis des Morgens, gutgeschrieben beim ersten Tippen auf „Aufstehen“.
  *
  * @property wakePoints Punkte fürs Aufstehen
  * @property sleepPoints Punkte für den Schlaf
- * @property screenMinutes Minuten mit eingeschaltetem Bildschirm
+ * @property screenMinutes Minuten mit eingeschaltetem Bildschirm, null = in der Nacht kein Block „Schlafen“
  * @property minutesLate Minuten nach der Weckzeit
  */
-data class MorningScore(val wakePoints: Int, val sleepPoints: Int, val screenMinutes: Long, val minutesLate: Long)
+data class MorningScore(val wakePoints: Int, val sleepPoints: Int, val screenMinutes: Long?, val minutesLate: Long)
 
 /** Aufsteh- und Schlafregeln samt Punkten. */
 object WakeRules {
@@ -73,18 +84,31 @@ object WakeRules {
      */
     fun wakeBlock(plan: List<PlanBlock>): PlanBlock? = plan.firstOrNull { it.isTitled(WAKE_TITLE) }
 
+    /** So weit sucht der Wecker die nächste Weckzeit (länger als der längste Zeitraum unter „daten“, z. B. Ferien). */
+    const val WAKE_LOOKAHEAD_DAYS = 400L
+
     /**
-     * Nächste Weckzeit nach [now]: Beginn des Blocks „Aufstehen“, heute oder morgen. null = kein solcher Block.
+     * Nächste Weckzeit nach [now]: Beginn des Blocks „Aufstehen“ im Plan des jeweiligen Tages.
+     *
+     * @param plans Plan je Datum
+     * @param now aktueller Zeitpunkt
+     * @return Weckzeit, null = an keinem Tag ein solcher Block
+     */
+    fun nextWakeTime(plans: DayPlans, now: LocalDateTime): LocalDateTime? =
+        (0L..WAKE_LOOKAHEAD_DAYS).firstNotNullOfOrNull { offset ->
+            val date = now.toLocalDate().plusDays(offset)
+            wakeBlock(plans(date))?.let { date.atTime(it.start) }?.takeIf { it.isAfter(now) }
+        }
+
+    /**
+     * Nächste Weckzeit bei jeden Tag gleichem Plan.
      *
      * @param plan Blöcke des Tagesplans
      * @param now aktueller Zeitpunkt
-     * @return Zeitpunkt oder null
+     * @return Weckzeit oder null
      */
-    fun nextWakeTime(plan: List<PlanBlock>, now: LocalDateTime): LocalDateTime? {
-        val block = wakeBlock(plan) ?: return null
-        val today = now.toLocalDate().atTime(block.start)
-        return if (today.isAfter(now)) today else today.plusDays(1)
-    }
+    fun nextWakeTime(plan: List<PlanBlock>, now: LocalDateTime): LocalDateTime? = nextWakeTime({ plan }, now)
+
 
     /**
      * Punkte fürs Aufstehen: alle bis [WAKE_FULL_MINUTES] nach [wake], die Hälfte bis [WAKE_HALF_MINUTES], danach 0.
@@ -104,24 +128,57 @@ object WakeRules {
     }
 
     /**
-     * Die letzte Schlafzeit, die vor [now] begonnen hat: Beginn bis Ende des Blocks „Schlafen“. null = kein solcher Block.
+     * Schlafzeit, die an [date] beginnt: Block „Schlafen“ im Plan dieses Datums bis zum nächsten Block. Ist er der letzte,
+     * endet sie beim ersten Block des Folgetags (dessen Plan, z. B. Wochenende mit späterem Aufstehen).
+     *
+     * @param plans Plan je Datum
+     * @param date Datum
+     * @return Schlafzeit, null = kein Block „Schlafen“
+     */
+    fun sleepSpanOn(plans: DayPlans, date: LocalDate): SleepSpan? {
+        val sorted = plans(date).sortedBy { it.start }
+        val index = sorted.indexOfFirst { it.isTitled(SLEEP_TITLE) }
+        if (index < 0) return null
+        val block = sorted[index]
+        val from = date.atTime(block.start)
+        val to = sorted.getOrNull(index + 1)?.let { date.atTime(it.start) }
+            ?: plans(date.plusDays(1)).minByOrNull { it.start }?.let { date.plusDays(1).atTime(it.start) }
+        // Ohne brauchbares Ende (leerer Folgetag, gleiche Uhrzeit) gelten 24 Stunden.
+        return SleepSpan(from, to?.takeIf { it.isAfter(from) } ?: from.plusDays(1), block)
+    }
+
+    /**
+     * Letzte Schlafzeit, die bis [now] begonnen hat (heute oder an den zwei Tagen davor).
+     *
+     * @param plans Plan je Datum
+     * @param now aktueller Zeitpunkt
+     * @param fallback Ersatz für Tage ohne Block „Schlafen“
+     * @return Schlafzeit oder null
+     */
+    fun lastSleepSpan(plans: DayPlans, now: LocalDateTime, fallback: (LocalDate) -> SleepSpan? = { null }): SleepSpan? =
+        (0L..2L).mapNotNull { back -> now.toLocalDate().minusDays(back).let { sleepSpanOn(plans, it) ?: fallback(it) } }
+            .filter { !it.from.isAfter(now) }
+            .maxByOrNull { it.from }
+
+    /**
+     * Beginn und Ende der letzten Schlafzeit.
+     *
+     * @param plans Plan je Datum
+     * @param now aktueller Zeitpunkt
+     * @return Beginn und Ende oder null
+     */
+    fun lastSleepWindow(plans: DayPlans, now: LocalDateTime): Pair<LocalDateTime, LocalDateTime>? =
+        lastSleepSpan(plans, now)?.let { it.from to it.to }
+
+    /**
+     * Letzte Schlafzeit bei jeden Tag gleichem Plan.
      *
      * @param plan Blöcke des Tagesplans
      * @param now aktueller Zeitpunkt
      * @return Beginn und Ende oder null
      */
-    fun lastSleepWindow(plan: List<PlanBlock>, now: LocalDateTime): Pair<LocalDateTime, LocalDateTime>? {
-        val sorted = plan.sortedBy { it.start }
-        val index = sorted.indexOfFirst { it.isTitled(SLEEP_TITLE) }
-        if (index < 0) return null
-        val block = sorted[index]
-        val next = sorted[(index + 1) % sorted.size]
-        val minutes = ((minuteOf(next.start) - minuteOf(block.start)) % DAY_MINUTES + DAY_MINUTES) % DAY_MINUTES
-        val length = Duration.ofMinutes((if (minutes == 0) DAY_MINUTES else minutes).toLong())
-        var start = now.toLocalDate().atTime(block.start)
-        if (start.isAfter(now)) start = start.minusDays(1)
-        return start to start.plus(length)
-    }
+    fun lastSleepWindow(plan: List<PlanBlock>, now: LocalDateTime) = lastSleepWindow({ plan }, now)
+
 
     /**
      * Gezählte Bildschirmzeit zwischen [from] und [to]: Sitzungen bis [SLEEP_TOLERANCE_SECONDS] zählen nicht.
@@ -154,20 +211,33 @@ object WakeRules {
     /**
      * Wertet den Morgen aus: Aufsteh-Punkte nach Verspätung, Schlaf-Punkte nach Bildschirmzeit in der letzten Schlafzeit.
      *
+     * @param templates Vorlage je Datum (Block „Aufstehen“ am Tag von [wake])
+     * @param days Plan je Datum mit Terminen und Abend-Wahl (Block „Schlafen“)
+     * @param sessions Zeiträume mit eingeschaltetem Bildschirm
+     * @param wake Weckzeit
+     * @param tapped Zeitpunkt des Antippens
+     * @return Ergebnis des Morgens
+     */
+    fun scoreMorning(templates: DayPlans, days: DayPlans, sessions: List<ScreenSession>, wake: LocalDateTime, tapped: LocalDateTime): MorningScore {
+        val wakePts = wakeBlock(templates(wake.toLocalDate()))?.let { wakePoints(it.points, wake, tapped) } ?: 0
+        val span = lastSleepSpan(days, tapped)
+        val seconds = span?.let { countedScreenSeconds(sessions, it.from, minOf(it.to, tapped)) }
+        val sleepPts = span?.block?.let { sleepPoints(it.points, seconds ?: 0) } ?: 0
+        return MorningScore(wakePts, sleepPts, seconds?.let { (it + 59) / 60 }, Duration.between(wake, tapped).toMinutes().coerceAtLeast(0))
+    }
+
+    /**
+     * Morgen-Wertung bei jeden Tag gleichem Plan.
+     *
      * @param plan Blöcke des Tagesplans
      * @param sessions Zeiträume mit eingeschaltetem Bildschirm
      * @param wake Weckzeit
      * @param tapped Zeitpunkt des Antippens
      * @return Ergebnis des Morgens
      */
-    fun scoreMorning(plan: List<PlanBlock>, sessions: List<ScreenSession>, wake: LocalDateTime, tapped: LocalDateTime): MorningScore {
-        val wakePts = wakeBlock(plan)?.let { wakePoints(it.points, wake, tapped) } ?: 0
-        val sleepBlock = plan.firstOrNull { it.isTitled(SLEEP_TITLE) }
-        val window = lastSleepWindow(plan, tapped)
-        val seconds = window?.let { (from, to) -> countedScreenSeconds(sessions, from, minOf(to, tapped)) } ?: 0
-        val sleepPts = if (sleepBlock == null) 0 else sleepPoints(sleepBlock.points, seconds)
-        return MorningScore(wakePts, sleepPts, (seconds + 59) / 60, Duration.between(wake, tapped).toMinutes().coerceAtLeast(0))
-    }
+    fun scoreMorning(plan: List<PlanBlock>, sessions: List<ScreenSession>, wake: LocalDateTime, tapped: LocalDateTime): MorningScore =
+        scoreMorning({ plan }, { plan }, sessions, wake, tapped)
+
 
     // Am Namensanfang erkannt: „Aufstehen und Frühstück“ ist der Aufsteh-Block.
     /**

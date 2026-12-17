@@ -41,10 +41,10 @@ class RatingStore(private val context: Context) {
      *
      * @param day betroffener Tag
      * @param minutesLate Minuten nach der Weckzeit
-     * @param screenMinutes Minuten mit eingeschaltetem Bildschirm
+     * @param screenMinutes Minuten mit eingeschaltetem Bildschirm, null = kein Block „Schlafen“ (dann zählt nur das Aufstehen)
      */
-    fun recordMorning(day: LocalDate, minutesLate: Long, screenMinutes: Long) {
-        prefs.edit().putString("m:$day", "$minutesLate,$screenMinutes").apply()
+    fun recordMorning(day: LocalDate, minutesLate: Long, screenMinutes: Long?) {
+        prefs.edit().putString("m:$day", "$minutesLate,${screenMinutes ?: ""}").apply()
     }
 
     /**
@@ -53,8 +53,8 @@ class RatingStore(private val context: Context) {
      * @param day betroffener Tag
      * @return Verspätung und Bildschirm-Minuten oder null
      */
-    private fun morning(day: LocalDate): Pair<Long, Long>? =
-        prefs.getString("m:$day", null)?.split(',')?.let { p -> p.getOrNull(0)?.toLongOrNull()?.let { it to (p.getOrNull(1)?.toLongOrNull() ?: 0L) } }
+    private fun morning(day: LocalDate): Pair<Long, Long?>? =
+        prefs.getString("m:$day", null)?.split(',')?.let { p -> p.getOrNull(0)?.toLongOrNull()?.let { it to p.getOrNull(1)?.toLongOrNull() } }
 
     val streak: Streak
         get() = Streak(

@@ -3,6 +3,8 @@
  */
 package de.oscar.tagesplan.global.daten
 
+import de.oscar.tagesplan.global.logik.WeekRules.templateOn
+import de.oscar.tagesplan.global.logik.DayPlans
 import de.oscar.tagesplan.global.logik.WeekPlanMerge.removeDateJson
 import de.oscar.tagesplan.global.logik.WeekPlanMerge.removeAllDatesJson
 import de.oscar.tagesplan.global.logik.WeekPlanMerge.mergeWeekJson
@@ -115,6 +117,30 @@ class PlanStore(context: Context) {
      * @return Blöcke des Tages
      */
     fun forDay(date: LocalDate = LocalDate.now()): List<PlanBlock> = week().planFor(load(), date, eveningChoice(date))
+
+    /**
+     * Plan je Datum mit Terminen, wie Heute ihn zeigt (Schlafzeit, Nacht-Rating). Liest Plan und Wochenplan nur einmal.
+     *
+     * @return Funktion Datum → Blöcke
+     */
+    fun days(): DayPlans {
+        val base = load()
+        val week = week()
+        val choices = eveningChoices()
+        return { date -> week.planFor(base, date, choices.optString(date.toString()).ifEmpty { null }) }
+    }
+
+    /**
+     * Vorlage je Datum ohne Termine (Weckzeit, Aufsteh-Punkte), wie bei den Block-Weckern.
+     *
+     * @return Funktion Datum → Blöcke
+     */
+    fun templates(): DayPlans {
+        val base = load()
+        val week = week()
+        val choices = eveningChoices()
+        return { date -> week.templateOn(base, date, choices.optString(date.toString()).ifEmpty { null }) }
+    }
 
     /**
      * Abend-Wahl je Datum (nur dieser Tag; 35 Tage aufbewahrt, damit das Rating vergangene Tage richtig bewertet).

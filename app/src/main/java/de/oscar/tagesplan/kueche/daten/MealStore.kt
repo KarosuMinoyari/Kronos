@@ -348,7 +348,7 @@ class MealStore(private val context: Context) {
         val now = LocalDateTime.now()
         // Vor der Weckzeit gefrühstückt: der Morgen zählt trotzdem als aufgestanden (Punkte wie beim Wecker).
         if (alarm.wakeActive) {
-            nextWakeTime(PlanStore(context).load(), now)?.takeIf { it.toLocalDate() == now.toLocalDate() }?.let { alarm.morning = it }
+            nextWakeTime(PlanStore(context).templates(), now)?.takeIf { it.toLocalDate() == now.toLocalDate() }?.let { alarm.morning = it }
         }
         if (alarm.morning?.toLocalDate() == now.toLocalDate()) Alarm.wakeUp(context)
         AlarmService.silence(context) // klingelt er gerade, ist er sofort still

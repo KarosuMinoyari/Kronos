@@ -3,6 +3,9 @@
  */
 package de.oscar.tagesplan.einstellungen.ui
 
+import de.oscar.tagesplan.global.daten.PlanStore
+import de.oscar.tagesplan.global.logik.WakeRules.nextWakeTime
+import de.oscar.tagesplan.global.logik.WakeRules.WAKE_TITLE
 import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
@@ -61,7 +64,6 @@ import de.oscar.tagesplan.global.logik.PlanClock.formatClock
 import de.oscar.tagesplan.global.logik.WakeRules.SNOOZE_MINUTES
 import de.oscar.tagesplan.global.logik.WakeRules.WAKE_FULL_MINUTES
 import de.oscar.tagesplan.global.logik.WakeRules.WAKE_HALF_MINUTES
-import de.oscar.tagesplan.global.logik.WakeRules.wakeBlock
 import de.oscar.tagesplan.global.ui.SettingRow
 import de.oscar.tagesplan.global.ui.theme.BlockColors
 import de.oscar.tagesplan.global.ui.theme.Ink
@@ -89,14 +91,16 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { recheck++ }
     val status = remember(active, recheck, enabled, plan) { AlarmStatus.of(context) }
     val next = remember(active, recheck, enabled, plan) { Alarm.next(context) }
-    val wake = wakeBlock(plan)
+    // Nächste Weckzeit nach dem Plan des jeweiligen Tages; gilt auch bei ausgeschaltetem Wecker.
+    val nextWake = remember(active, recheck, plan) { nextWakeTime(PlanStore(context).templates(), LocalDateTime.now()) }
+    val wake = nextWake?.let { "„$WAKE_TITLE“ des Tages (Wochenplan und Daten zählen), als Nächstes ${DAY.format(it)} ${formatClock(it.toLocalTime())}" }
 
     SettingRow(
         label = "Wecker",
         hint = when {
-            wake == null -> "Kein Block „Aufstehen“ im Plan: es gibt keine Weckzeit."
-            !Alarm.repeats(context) -> "Klingelt zu Beginn von „${wake.title}“ (${formatClock(wake.start)}). Ohne Küche keine Wiederholung: „Aufstehen“ beendet ihn. Aus = sofort Ruhe."
-            else -> "Klingelt zu Beginn von „${wake.title}“ (${formatClock(wake.start)}) und alle $SNOOZE_MINUTES Minuten wieder, bis Frühstück abgehakt ist. " +
+            wake == null -> "Kein Block „Aufstehen“ im Plan (auch nicht im Wochenplan): es gibt keine Weckzeit."
+            !Alarm.repeats(context) -> "Klingelt zu Beginn von $wake. Ohne Küche keine Wiederholung: „Aufstehen“ beendet ihn. Aus = sofort Ruhe."
+            else -> "Klingelt zu Beginn von $wake und alle $SNOOZE_MINUTES Minuten wieder, bis Frühstück abgehakt ist. " +
                 "Aus = sofort Ruhe."
         },
         value = if (enabled) "AN" else "AUS",

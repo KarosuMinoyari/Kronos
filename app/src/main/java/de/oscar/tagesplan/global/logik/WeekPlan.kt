@@ -269,6 +269,17 @@ object WeekRules {
     }
 
     /**
+     * Vorlage für ein Datum ohne Termine (Datum vor Wochentag, sonst [base], Abend nach [choice]); danach richtet sich der Wecker.
+     *
+     * @param base normaler Tagesplan
+     * @param date Datum
+     * @param choice gewählte Variante
+     * @return Blöcke des Tages
+     */
+    fun WeekPlan?.templateOn(base: List<PlanBlock>, date: LocalDate, choice: String? = null): List<PlanBlock> =
+        this?.dayOn(date)?.templateFor(base, choice) ?: base
+
+    /**
      * Vorlage des Tages (sonst [base]); mit Abend-Wahl ersetzen ab „ab“ die Blöcke der gewählten Variante alle Blöcke von dort an.
      *
      * @param base normaler Tagesplan
