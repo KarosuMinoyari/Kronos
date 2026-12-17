@@ -38,29 +38,15 @@ import de.oscar.tagesplan.kueche.logik.Nutrient
 /**
  * Optionen → Küche: Schwelle der Einkaufsliste und tägliche Erinnerung.
  *
- * @return true, wenn die Benachrichtigungs-Erlaubnis fehlt
  */
 @Composable
-internal fun KitchenSettings(): Boolean {
+internal fun KitchenSettings() {
     val context = LocalContext.current
     val store = remember { KitchenStore(context) }
-    var kitchenOn by remember { mutableStateOf(store.kitchenOn) }
     var threshold by remember { mutableStateOf(store.threshold) }
     var reminderOn by remember { mutableStateOf(store.reminderOn) }
     var reminderAt by remember { mutableStateOf(store.reminderAt) }
     var editingTime by remember { mutableStateOf(false) }
-    SettingRow(
-        label = "Küche",
-        hint = "Aus: kein Küche-Tab, keine Teller, Schieber und Snack-Knöpfe, keine Erinnerungen, Recap oder Budget-Warnung. Alle Daten bleiben erhalten.",
-        value = if (kitchenOn) "AN" else "AUS",
-        valueColor = if (kitchenOn) BlockColors.Green else Ink.Tertiary,
-        modifier = Modifier.toggleable(kitchenOn, role = Role.Switch) { on ->
-            kitchenOn = on
-            store.kitchenOn = on
-            KitchenReminder.sync(context)
-        },
-    )
-    if (!kitchenOn) return false
     var currency by remember { mutableStateOf(Currency.symbol) }
     SortChips(Currency.options, currency, { it }, title = "Währung") {
         currency = it
@@ -156,5 +142,4 @@ internal fun KitchenSettings(): Boolean {
     } else {
         SettingRow("Uhrzeit der Erinnerung", formatClock(reminderAt), Ink.Primary, Modifier.clickable { editingTime = true })
     }
-    return true
 }

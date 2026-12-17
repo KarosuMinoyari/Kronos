@@ -3,6 +3,8 @@
  */
 package de.oscar.tagesplan.lock
 
+import de.oscar.tagesplan.global.logik.Feature
+import de.oscar.tagesplan.global.daten.FeatureStore
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -93,6 +95,8 @@ class LockCardActivity : ComponentActivity() {
                 // Nach dem Entsperren mitten in der Eingabe: ist sie fertig, schließt sich die Karte.
                 LaunchedEffect(Unit) { snapshotFlow { meals.input.active }.collect { active -> if (!active && unlockedDuringInput) finish() } }
                 // Nachts: vorläufiges Rating des Tages, neu gerechnet je Minute und nach jedem Öffnen.
+                // Ohne Küche keine Teller, kein Schieber, kein Snack-Knopf und kein leerer Platz dafür.
+                val kitchenOn = remember(now) { FeatureStore(this@LockCardActivity).isOn(Feature.Kitchen) }
                 val night = remember(now, meals.version, plan) {
                     val ratings = RatingStore(this@LockCardActivity)
                     nightAt(plan, now)?.takeIf { ratings.nightOn }?.let { NightRating(it.day, it.since, ratings.rate(it.day), ratings.streak.count) }
@@ -106,7 +110,7 @@ class LockCardActivity : ComponentActivity() {
                         EveningReminder.choose(this@LockCardActivity, LocalDate.now(), name)
                         loadPlan()
                     },
-                    meals = meals,
+                    meals = meals.takeIf { kitchenOn },
                     night = night,
                 )
                 MealSheet(meals)

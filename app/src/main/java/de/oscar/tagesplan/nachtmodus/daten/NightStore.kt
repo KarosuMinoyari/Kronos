@@ -3,6 +3,8 @@
  */
 package de.oscar.tagesplan.nachtmodus.daten
 
+import de.oscar.tagesplan.global.logik.Feature
+import de.oscar.tagesplan.global.daten.FeatureStore
 import android.content.Context
 import de.oscar.tagesplan.nachtmodus.logik.NightMode.DEFAULT_CLOCK_FROM
 import de.oscar.tagesplan.nachtmodus.logik.NightMode.DEFAULT_LOCK_FROM
@@ -14,6 +16,7 @@ import java.time.LocalTime
  * @param context Android-Context
  */
 class NightStore(context: Context) {
+    private val features = FeatureStore(context)
     private val prefs = context.getSharedPreferences("night", Context.MODE_PRIVATE)
 
     var clockOn: Boolean
@@ -22,6 +25,11 @@ class NightStore(context: Context) {
     var lockOn: Boolean
         get() = prefs.getBoolean("lockOn", false)
         set(v) = prefs.edit().putBoolean("lockOn", v).apply()
+
+    /** Nachtuhr wirkt: eigener Schalter und Funktion „Nachtmodus“ an. */
+    val clockActive: Boolean get() = clockOn && features.isOn(Feature.NightMode)
+    /** App-Sperre wirkt: eigener Schalter und Funktion „Nachtmodus“ an. */
+    val lockActive: Boolean get() = lockOn && features.isOn(Feature.NightMode)
     var clockFrom: LocalTime
         get() = prefs.getString("clockFrom", null)?.let(LocalTime::parse) ?: DEFAULT_CLOCK_FROM
         set(v) = prefs.edit().putString("clockFrom", v.toString()).apply()

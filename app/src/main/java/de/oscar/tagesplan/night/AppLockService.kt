@@ -67,7 +67,7 @@ class AppLockService : AccessibilityService() {
     private fun check() {
         val app = front ?: return
         val store = NightStore(this)
-        if (!store.lockOn || !inNight(LocalTime.now(), store.lockFrom, nightEnd(this)) || app in allowedApps(this)) return
+        if (!store.lockActive || !inNight(LocalTime.now(), store.lockFrom, nightEnd(this)) || app in allowedApps(this)) return
         startActivity(Intent(this, BlockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 

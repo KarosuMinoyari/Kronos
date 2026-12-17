@@ -48,7 +48,7 @@ object NightClock {
         val am = context.getSystemService(AlarmManager::class.java)
         val store = NightStore(context)
         am.cancel(intent(context))
-        if (!store.clockOn) return
+        if (!store.clockActive) return
         val at = nextStart(LocalDateTime.now(), store.clockFrom).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         if (Alarm.canExact(context)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent(context))
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent(context))
@@ -65,7 +65,7 @@ class NightClockReceiver : BroadcastReceiver() {
      */
     override fun onReceive(context: Context, intent: Intent) {
         // Ohne „Über anderen Apps anzeigen“ blockiert Android den Start aus dem Hintergrund.
-        if (NightStore(context).clockOn && Settings.canDrawOverlays(context)) {
+        if (NightStore(context).clockActive && Settings.canDrawOverlays(context)) {
             context.startActivity(Intent(context, NightClockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         NightClock.sync(context)

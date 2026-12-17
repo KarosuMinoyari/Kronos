@@ -95,6 +95,7 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
         label = "Wecker",
         hint = when {
             wake == null -> "Kein Block „Aufstehen“ im Plan: es gibt keine Weckzeit."
+            !Alarm.repeats(context) -> "Klingelt zu Beginn von „${wake.title}“ (${formatClock(wake.start)}). Ohne Küche keine Wiederholung: „Aufstehen“ beendet ihn. Aus = sofort Ruhe."
             else -> "Klingelt zu Beginn von „${wake.title}“ (${formatClock(wake.start)}) und alle $SNOOZE_MINUTES Minuten wieder, bis Frühstück abgehakt ist. " +
                 "Aus = sofort Ruhe."
         },

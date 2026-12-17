@@ -3,6 +3,8 @@
  */
 package de.oscar.tagesplan.app
 
+import de.oscar.tagesplan.global.logik.Features
+import de.oscar.tagesplan.global.logik.Feature
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,14 +50,32 @@ import kotlinx.coroutines.delay
  *
  * @property label Beschriftung
  * @property icon Symbol
+ * @property feature Funktion, zu der der Tab gehört; null = immer da
  */
-internal enum class Tab(val label: String, val icon: LineIcon) {
+internal enum class Tab(val label: String, val icon: LineIcon, val feature: Feature? = null) {
     Heute("Heute", LineIcon.Home),
-    Kalender("Kalender", LineIcon.Calendar),
-    Quests("Quests", LineIcon.Scroll),
-    Kueche("Küche", LineIcon.Kitchen),
-    Shop("Shop", LineIcon.Shop),
+    Kalender("Kalender", LineIcon.Calendar, Feature.Calendar),
+    Quests("Quests", LineIcon.Scroll, Feature.Quests),
+    Kueche("Küche", LineIcon.Kitchen, Feature.Kitchen),
+    Shop("Shop", LineIcon.Shop, Feature.Shop),
 }
+
+/**
+ * Tabs, deren Funktion an ist, in fester Reihenfolge.
+ *
+ * @param features Stand der Schalter
+ * @return sichtbare Tabs
+ */
+internal fun visibleTabs(features: Features): List<Tab> = Tab.entries.filter { t -> t.feature?.let(features::isOn) ?: true }
+
+/**
+ * Gewählter Tab nach einer Änderung der Schalter.
+ *
+ * @param tab bisher gewählter Tab
+ * @param features Stand der Schalter
+ * @return [tab], oder Heute, wenn er abgeschaltet wurde
+ */
+internal fun keepTab(tab: Tab, features: Features): Tab = if (tab in visibleTabs(features)) tab else Tab.Heute
 
 /**
  * Kurze Meldung nach einem Import über das Teilen-Menü; verschwindet nach einigen Sekunden oder mit ×.

@@ -38,9 +38,10 @@ import java.time.DayOfWeek
  * @param week Wochenplan
  * @param onImport wird mit dem Dateitext aufgerufen
  * @param onClear wird beim Entfernen aufgerufen
+ * @param eveningAsk Schalter zur Abend-Wahl, wenn die Küche aus ist, sonst null
  */
 @Composable
-internal fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport, onClear: () -> Unit) {
+internal fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport, onClear: () -> Unit, eveningAsk: (@Composable () -> Unit)?) {
     val context = LocalContext.current
     var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) } // Text, Fehler?
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -107,7 +108,9 @@ internal fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport
     message?.let { (text, error) ->
         Text(text, style = Type.RowHint, color = if (error) BlockColors.Red else BlockColors.Green, modifier = Modifier.padding(vertical = 8.dp))
     }
-    Text("Die Frage zur Abend-Wahl steht unter Optionen → Küche.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
+    // Ohne Küche gibt es deren Optionsseite nicht: der Schalter steht dann hier.
+    if (eveningAsk != null) eveningAsk()
+    else Text("Die Frage zur Abend-Wahl steht unter Optionen → Küche.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
     if (week != null) {
         ConfirmRow(
             label = "Wochenplan entfernen",

@@ -3,6 +3,8 @@
  */
 package de.oscar.tagesplan.alarm
 
+import de.oscar.tagesplan.global.logik.Feature
+import de.oscar.tagesplan.global.daten.FeatureStore
 import android.content.Context
 import de.oscar.tagesplan.global.logik.AlarmTones.DEFAULT_ALARM_VOLUME
 import de.oscar.tagesplan.global.logik.AlarmTones.alarmVolume
@@ -23,6 +25,7 @@ enum class AlarmKind { Wake, Repeat, Test, BlockEnd }
  * @param context Android-Context
  */
 class AlarmStore(context: Context) {
+    private val features = FeatureStore(context)
     private val prefs = context.getSharedPreferences("alarm", Context.MODE_PRIVATE)
 
     /**
@@ -45,10 +48,18 @@ class AlarmStore(context: Context) {
         get() = prefs.getBoolean("enabled", false)
         set(v) = prefs.edit().putBoolean("enabled", v).apply()
 
+    /** Funktion „Wecker“ (Optionen → Funktionen): aus = gar kein Wecker, auch kein Nap- und Probe-Wecker. */
+    val featureOn: Boolean get() = features.isOn(Feature.Alarm)
+    /** Morgenwecker wirkt: Schalter und Funktion an. Die Schalter selbst bleiben gespeichert. */
+    val wakeActive: Boolean get() = enabled && featureOn
+
     /** „Nap-Wecker“: alle Block-Wecker aus dem Wochenplan an/aus. Standard an (wirkt nur, wo eine Vorlage „wecker“ setzt). */
     var napEnabled: Boolean
         get() = prefs.getBoolean("napEnabled", true)
         set(v) = prefs.edit().putBoolean("napEnabled", v).apply()
+
+    /** Nap-Wecker wirkt: Schalter und Funktion an. */
+    val napActive: Boolean get() = napEnabled && featureOn
 
     /** Gewählter Weckton als URI (null = Standard-Weckton des Handys) und sein Name für die Anzeige. */
     var tone: String? get() = prefs.getString("tone", null); set(v) = put("tone", v)
@@ -106,7 +117,7 @@ object ScreenLog {
     fun on(context: Context) {
         val p = prefs(context)
         // Die Nachtuhr hält den Bildschirm an, ohne dass jemand am Handy ist.
-        if (NightClockActivity.visible || !AlarmStore(context).enabled || p.getLong("onSince", 0) > 0) return
+        if (NightClockActivity.visible || !AlarmStore(context).wakeActive || p.getLong("onSince", 0) > 0) return
         p.edit().putLong("onSince", System.currentTimeMillis()).apply()
     }
 

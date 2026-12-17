@@ -73,9 +73,10 @@ private val FpsLabels = mapOf(15 to "Sparsam", 30 to "Fl체ssig", 60 to "Sehr fl�
  * @param onPreview wird f체r die Vollbild-Vorschau aufgerufen
  * @param points Punkte
  * @param onUpgradeFrame wird zum Aufwerten eines Rahmens aufgerufen
+ * @param shopOn false = keine K채ufe und Upgrades anbieten
  */
 @Composable
-internal fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onShopChange: (ShopState) -> Unit, onPreview: (ShopItem) -> Unit, points: Int, onUpgradeFrame: (ShopItem) -> Unit) {
+internal fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, onShopChange: (ShopState) -> Unit, onPreview: (ShopItem) -> Unit, points: Int, onUpgradeFrame: (ShopItem) -> Unit, shopOn: Boolean) {
     val frame = shop.frameItem
     val color = shop.colorItem
     val paint = cardPaint(color.id)
@@ -111,7 +112,7 @@ internal fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, on
                 }
                 if (isSelected) Label("Aktiv", color = paint.accent)
             }
-            upgradePrice(shop.frameLevelOf(item.id))?.let { price ->
+            upgradePrice(shop.frameLevelOf(item.id))?.takeIf { shopOn }?.let { price ->
                 TextAction("St채rker machen: ${frameLevelLabel(shop.frameLevelOf(item.id) + 1)} f체r $price P", if (points >= price) Ink.Primary else Ink.Tertiary) {
                     if (points >= price) onUpgradeFrame(item)
                 }
@@ -185,7 +186,7 @@ internal fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, on
             }
         }
     }
-    if ((Frames + CardColors + Backgrounds).any { !shop.owns(it) }) {
+    if (shopOn && (Frames + CardColors + Backgrounds).any { !shop.owns(it) }) {
         Spacer(Modifier.height(12.dp))
         Text("Weitere Rahmen, Farben und Hintergr체nde gibt es im Shop.", style = Type.RowHint, color = Ink.Tertiary)
     }

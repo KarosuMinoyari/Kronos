@@ -3,6 +3,8 @@
  */
 package de.oscar.tagesplan.app
 
+import de.oscar.tagesplan.global.logik.Feature
+import de.oscar.tagesplan.global.daten.FeatureStore
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -119,14 +121,20 @@ fun KronosApp(
     val now = rememberNow(active)
     var tab by rememberSaveable { mutableStateOf(Tab.Heute) }
     var settings by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
-    var kitchenOn by remember { mutableStateOf(KitchenStore(context).kitchenOn) }
-    LaunchedEffect(settings) { kitchenOn = KitchenStore(context).kitchenOn }
-    LaunchedEffect(kitchenOn) { if (!kitchenOn && tab == Tab.Kueche) tab = Tab.Heute }
-    // Recap-Benachrichtigung angetippt: zur Küche, sie öffnet das Recap.
+    // Die Karte lässt sich auch unter Optionen → Sperrbildschirm schalten: beim Seitenwechsel neu lesen.
+    val featureStore = remember { FeatureStore(context) }
+    var features by remember { mutableStateOf(featureStore.load()) }
+    LaunchedEffect(settings, active) { features = featureStore.load() }
+    // Abgeschalteter Tab → Heute; Seite einer abgeschalteten Funktion → Kacheln.
+    LaunchedEffect(features) { tab = keepTab(tab, features) }
+    LaunchedEffect(settings, features) { if (settings?.feature?.let(features::isOn) == false) settings = SettingsPage.Home }
+    // Recap-Benachrichtigung angetippt: zur Küche, sie öffnet das Recap (ohne Küche verworfen).
     LaunchedEffect(RecapRequest.pending) {
         if (RecapRequest.pending) {
-            tab = Tab.Kueche
-            settings = null
+            if (features.isOn(Feature.Kitchen)) {
+                tab = Tab.Kueche
+                settings = null
+            } else RecapRequest.pending = false
         }
     }
     // Beim Start entfernte Shop-Artikel erstatten (idempotent, danach gespeichert).
@@ -278,6 +286,11 @@ fun KronosApp(
                                 quests = QuestState()
                                 questStore.save(quests)
                             },
+                            features = features,
+                            onFeature = { f, on ->
+                                switchFeature(context, f, on)
+                                features = featureStore.load()
+                            },
                         )
                     } else when (tab) {
                         Tab.Heute -> StartScreen(
@@ -289,8 +302,9 @@ fun KronosApp(
                             backgroundLevel = backgroundLevel(streak.count),
                             animate = active && shop.motion,
                             fps = shop.fps,
-                            cookHint = cookHint,
-                            mealSlot = { MealCheck(meals, now, dayPlan, active && shop.motion, snackList = true) },
+                            cookHint = cookHint.takeIf { features.isOn(Feature.Kitchen) },
+                            // Ohne Küche auch kein leerer Platz.
+                            mealSlot = if (features.isOn(Feature.Kitchen)) ({ MealCheck(meals, now, dayPlan, active && shop.motion, snackList = true) }) else null,
                             evening = week.openEvening(now.toLocalDate(), now.toLocalTime()),
                             eveningChoice = eveningChoice,
                             onEvening = { name ->
@@ -298,7 +312,7 @@ fun KronosApp(
                                 eveningPicked++
                             },
                         )
-                        Tab.Kalender -> CalendarScreen(now, plan, dayPlan, onPlanChange = changePlan, cookHint = cookHint)
+                        Tab.Kalender -> CalendarScreen(now, plan, dayPlan, onPlanChange = changePlan, cookHint = cookHint.takeIf { features.isOn(Feature.Kitchen) })
                         Tab.Quests -> QuestsScreen(
                             doneToday = doneToday,
                             settledDone = settledDone,
@@ -339,7 +353,7 @@ fun KronosApp(
                         }
                     }
                 }
-                TabBar(Tab.entries.filter { kitchenOn || it != Tab.Kueche }, tab.takeIf { settings == null }, accent) {
+                TabBar(visibleTabs(features), tab.takeIf { settings == null }, accent) {
                     settings = null
                     tab = it
                 }

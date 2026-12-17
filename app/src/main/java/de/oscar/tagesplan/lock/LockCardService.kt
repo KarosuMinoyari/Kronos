@@ -198,7 +198,7 @@ class LockCardService : Service() {
          * @param context Android-Context
          * @return true, wenn der Dienst gebraucht wird
          */
-        fun shouldRun(context: Context) = isEnabled(context) || AlarmStore(context).enabled
+        fun shouldRun(context: Context) = isEnabled(context) || AlarmStore(context).wakeActive
 
         /**
          * Startet oder stoppt den Dienst passend zu den Schaltern.

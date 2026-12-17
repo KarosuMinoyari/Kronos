@@ -3,6 +3,8 @@
  */
 package de.oscar.tagesplan.kueche.daten
 
+import de.oscar.tagesplan.global.logik.Feature
+import de.oscar.tagesplan.global.daten.FeatureStore
 import android.content.Context
 import de.oscar.tagesplan.R
 import de.oscar.tagesplan.global.logik.PlanClock.formatClock
@@ -45,6 +47,7 @@ import java.time.LocalTime
  * @param context Android-Context
  */
 class KitchenStore(context: Context) {
+    private val features = FeatureStore(context)
     private val prefs = context.getSharedPreferences("kitchen", Context.MODE_PRIVATE)
 
     var pantry: List<Ingredient>
@@ -68,10 +71,8 @@ class KitchenStore(context: Context) {
         get() = prefs.getString("dishes", null)?.let(::decodeDishes).orEmpty()
         set(v) = prefs.edit().putString("dishes", encodeDishes(v)).apply()
 
-    /** Ganze Küchenfunktion an/aus (erster Schalter in Optionen → Küche, Standard an). */
-    var kitchenOn: Boolean
-        get() = prefs.getBoolean("kitchenOn", true)
-        set(v) = prefs.edit().putBoolean("kitchenOn", v).apply()
+    /** Ganze Küchenfunktion an/aus (Optionen → Funktionen, Standard an); gespeichert über FeatureStore. */
+    val kitchenOn: Boolean get() = features.isOn(Feature.Kitchen)
 
     /** Währungszeichen für alle Preise der Küche. */
     var currency: String

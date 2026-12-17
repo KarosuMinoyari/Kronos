@@ -86,17 +86,17 @@ class AlarmService : Service() {
         val store = AlarmStore(this)
         val kind = store.pendingKind
         val skip = when (kind) {
-            AlarmKind.Test -> { store.testAt = null; false }
-            AlarmKind.Repeat -> !store.enabled || store.morning?.let { breakfastDone(QuestStore(this).load(), it.toLocalDate()) } ?: true
+            AlarmKind.Test -> { store.testAt = null; !store.featureOn }
+            AlarmKind.Repeat -> !store.wakeActive || !Alarm.repeats(this) || store.morning?.let { breakfastDone(QuestStore(this).load(), it.toLocalDate()) } ?: true
             AlarmKind.Wake -> {
                 val block = wakeBlock(PlanStore(this).load())
-                if (store.enabled && block != null) {
+                if (store.wakeActive && block != null) {
                     store.morning = (store.pendingAt ?: LocalDateTime.now()).toLocalDate().atTime(block.start)
                     store.repeatAt = null
                 }
-                !store.enabled || block == null
+                !store.wakeActive || block == null
             }
-            AlarmKind.BlockEnd -> !store.napEnabled
+            AlarmKind.BlockEnd -> !store.napActive
             null -> true
         }
         // Android verlangt den Vordergrund sofort; beim Überspringen ohne Vollbild, damit der Bildschirm nicht angeht.

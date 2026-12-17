@@ -82,7 +82,7 @@ class AlarmActivity : ComponentActivity() {
                 // Endet das Klingeln von selbst (nach einigen Minuten), schließt sich der Wecker.
                 LaunchedEffect(ringing, done) { if (ringing == null && !done) { delay(1500); if (!done) finish() } }
                 LaunchedEffect(done) { if (done) { delay(20_000); finish() } }
-                AlarmScreen(kind, summary, done, onWake = {
+                AlarmScreen(kind, summary, done, repeats = Alarm.repeats(this), onWake = {
                     if (kind.countsAsWake()) summary = Alarm.wakeUp(this)
                     done = true
                     AlarmService.dismiss(this)
@@ -103,11 +103,12 @@ class AlarmActivity : ComponentActivity() {
  * @param kind Art
  * @param summary Zusammenfassung des Morgens, null = keine
  * @param done true = bereits erledigt
+ * @param repeats true = klingelt bis zum Frühstück wieder
  * @param onWake wird beim Knopf „Aufstehen“ aufgerufen
  * @param onClose wird beim Schließen aufgerufen
  */
 @Composable
-private fun AlarmScreen(kind: AlarmKind, summary: String?, done: Boolean, onWake: () -> Unit, onClose: () -> Unit) {
+private fun AlarmScreen(kind: AlarmKind, summary: String?, done: Boolean, repeats: Boolean, onWake: () -> Unit, onClose: () -> Unit) {
     val now = rememberNow(true)
     val accent = BlockColors.Orange
     Box(
@@ -155,7 +156,7 @@ private fun AlarmScreen(kind: AlarmKind, summary: String?, done: Boolean, onWake
                     Text(line, style = Type.Hint, color = Ink.Primary)
                     Spacer(Modifier.height(6.dp))
                 }
-                if (kind.countsAsWake()) {
+                if (kind.countsAsWake() && repeats) {
                     Spacer(Modifier.height(10.dp))
                     Text("Frühstück unter Heute oder auf der Karte abhaken, sonst klingelt es in $SNOOZE_MINUTES Minuten wieder.", style = Type.RowHint, color = Ink.Secondary)
                 }

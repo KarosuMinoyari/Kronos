@@ -35,13 +35,15 @@ import java.time.LocalDate
  * @param points Punkte
  * @param onShopChange wird mit dem geänderten Shop-Stand aufgerufen
  * @param onUpgrade wird zum Aufwerten aufgerufen
+ * @param shopOn false = keine Käufe und Upgrades anbieten
  */
 @Composable
-internal fun EffectSettings(shop: ShopState, points: Int, onShopChange: (ShopState) -> Unit, onUpgrade: (LockEffect) -> Unit) {
+internal fun EffectSettings(shop: ShopState, points: Int, onShopChange: (ShopState) -> Unit, onUpgrade: (LockEffect) -> Unit, shopOn: Boolean) {
     val today = LocalDate.now()
     val active = shop.activeEffect(today)
     Text(
-        "Effekte gibt es im Shop: $EFFECT_RENT_PRICE P für $EFFECT_RENT_DAYS Tage. Stärkere Stufen bleiben dauerhaft.",
+        if (shopOn) "Effekte gibt es im Shop: $EFFECT_RENT_PRICE P für $EFFECT_RENT_DAYS Tage. Stärkere Stufen bleiben dauerhaft."
+        else "Der Shop ist ausgeschaltet. Gekaufte Effekte laufen bis zum Ablauf weiter.",
         style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp),
     )
     SettingRow(
@@ -65,7 +67,7 @@ internal fun EffectSettings(shop: ShopState, points: Int, onShopChange: (ShopSta
         val level = shop.effectLevelOf(effect)
         val chosen = shop.effectChoice == effect.id
         val source = listOfNotNull(
-            if (days > 0) "gekauft: noch $days ${if (days == 1L) "Tag" else "Tage"}" else "im Shop kaufbar",
+            if (days > 0) "gekauft: noch $days ${if (days == 1L) "Tag" else "Tage"}" else if (shopOn) "im Shop kaufbar" else "nicht gekauft",
             effectLevelLabel(effect, level),
         ).joinToString(" · ")
         SettingRow(
@@ -86,7 +88,7 @@ internal fun EffectSettings(shop: ShopState, points: Int, onShopChange: (ShopSta
             modifier = Modifier.selectable(chosen, enabled = available, role = Role.RadioButton) { onShopChange(shop.copy(effectChoice = effect.id)) },
         )
         val price = upgradePrice(level)
-        if (available && price != null) {
+        if (available && price != null && shopOn) {
             TextAction("Stärker machen: ${effectLevelLabel(effect, level + 1)} für $price P", if (points >= price) Ink.Primary else Ink.Tertiary) {
                 if (points >= price) onUpgrade(effect)
             }

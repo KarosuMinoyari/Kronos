@@ -40,14 +40,18 @@ import java.time.LocalTime
  *
  * @param plan Blöcke des Tagesplans
  * @param onPlanChange wird mit dem geänderten Plan aufgerufen
+ * @param calendarOn false = ohne Verweis auf den Kalender
  */
 @Composable
-internal fun PlanEditor(plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>?) -> Unit) {
+internal fun PlanEditor(plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>?) -> Unit, calendarOn: Boolean) {
     val blocks = plan.sortedBy { it.start }
     // Index des geöffneten Blocks; blocks.size = neuer Block.
     var editing by remember { mutableStateOf<Int?>(null) }
 
-    Text("Verschieben per Ziehen: Kalender → Bearbeiten, Griff ≡ rechts am Block.", style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
+    Text(
+        if (calendarOn) "Verschieben per Ziehen: Kalender → Bearbeiten, Griff ≡ rechts am Block."
+        else "Der Baukasten liegt im Kalender, der ist ausgeschaltet. Hier geht alles über Startzeiten.",
+        style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
     blocks.forEachIndexed { i, block ->
         if (editing == i) {
             BlockEditor(

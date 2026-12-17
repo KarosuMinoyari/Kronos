@@ -3,6 +3,8 @@
  */
 package de.oscar.tagesplan.einstellungen.ui
 
+import de.oscar.tagesplan.global.logik.Features
+import de.oscar.tagesplan.global.logik.Feature
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,15 +55,17 @@ import de.oscar.tagesplan.tagesplan.ui.WeekImportSection
  * @property title Titel
  * @property hint kurzer Hinweistext
  * @property icon Symbol
+ * @property feature Kachel nur, solange diese Funktion an ist; null = immer
  */
-enum class SettingsPage(val title: String, val hint: String, internal val icon: LineIcon) {
+enum class SettingsPage(val title: String, val hint: String, internal val icon: LineIcon, val feature: Feature? = null) {
     Home("Optionen", "", LineIcon.Gear),
+    Features("Funktionen", "Tabs und Bereiche ein- und ausschalten", LineIcon.Toggles),
     Graphics("Grafik", "Rahmen, Farbe, Hintergrund, Bewegung, Übergänge", LineIcon.Graphics),
-    Alarm("Wecker", "Weckton, Probe-Wecker, Erlaubnisse", LineIcon.Alarm),
+    Alarm("Wecker", "Weckton, Probe-Wecker, Erlaubnisse", LineIcon.Alarm, Feature.Alarm),
     Lock("Sperrbildschirm", "Karte, Erlaubnisse, Xiaomi", LineIcon.Lock),
     Plan("Tagesplan", "Blöcke, Punkte, Standard", LineIcon.Calendar),
-    Kitchen("Küche", "Essenszeiten, Einkauf, Kosten", LineIcon.Kitchen),
-    Night("Nachtmodus", "Nachtuhr, App-Sperre", LineIcon.Moon),
+    Kitchen("Küche", "Essenszeiten, Einkauf, Kosten", LineIcon.Kitchen, Feature.Kitchen),
+    Night("Nachtmodus", "Nachtuhr, App-Sperre", LineIcon.Moon, Feature.NightMode),
     App("App", "Quests, Punkte, Update, Version", LineIcon.Info),
 }
 
@@ -89,6 +93,8 @@ enum class SettingsPage(val title: String, val hint: String, internal val icon: 
  * @param onTodosChange wird mit der geänderten To-do-Liste aufgerufen
  * @param questsDown true = Erledigtes rutscht nach unten
  * @param onQuestsDown wird beim Umschalten dieser Option aufgerufen
+ * @param features Stand der Funktions-Schalter
+ * @param onFeature wird beim Umschalten einer Funktion aufgerufen
  */
 @Composable
 fun SettingsScreen(
@@ -112,6 +118,8 @@ fun SettingsScreen(
     onTodosChange: (List<TodoItem>) -> Unit,
     questsDown: Boolean = true,
     onQuestsDown: (Boolean) -> Unit = {},
+    features: Features = Features(),
+    onFeature: (Feature, Boolean) -> Unit = { _, _ -> },
 ) {
     Column(
         Modifier
@@ -124,12 +132,14 @@ fun SettingsScreen(
             Spacer(Modifier.height(4.dp))
         }
         when (page) {
-            SettingsPage.Home -> SettingsTiles(onOpen)
+            SettingsPage.Home -> SettingsTiles(onOpen, features)
+            SettingsPage.Features -> FeatureSettings(features, onFeature)
             SettingsPage.Graphics -> {
-                CardDesignSection(shop, active, streak, onShopChange, onPreview, points, onUpgradeFrame)
+                val shopOn = features.isOn(Feature.Shop)
+                CardDesignSection(shop, active, streak, onShopChange, onPreview, points, onUpgradeFrame, shopOn)
                 Spacer(Modifier.height(44.dp))
                 Section("Sperrbildschirm-Effekt")
-                EffectSettings(shop, points, onShopChange, onUpgradeEffect)
+                EffectSettings(shop, points, onShopChange, onUpgradeEffect, shopOn)
                 Spacer(Modifier.height(44.dp))
                 Section("Übergang beim Blockwechsel")
                 SwapSettings(plan)
@@ -138,13 +148,15 @@ fun SettingsScreen(
             SettingsPage.Lock -> LockCardSection(active)
             SettingsPage.Night -> NightSection(active)
             SettingsPage.Plan -> {
-                PlanEditor(plan, onPlanChange)
+                PlanEditor(plan, onPlanChange, calendarOn = features.isOn(Feature.Calendar))
                 Spacer(Modifier.height(44.dp))
                 Section("Wochenplan")
-                WeekImportSection(week, onImportWeek, onClearWeek)
+                val kitchenOff = !features.isOn(Feature.Kitchen)
+                WeekImportSection(week, onImportWeek, onClearWeek, eveningAsk = if (kitchenOff) ({ EveningAskRow() }) else null)
             }
             SettingsPage.Kitchen -> {
-                if (KitchenSettings()) FoodSettings(todos, onTodosChange)
+                KitchenSettings()
+                FoodSettings(todos, onTodosChange)
             }
             SettingsPage.App -> {
                 SettingRow(
@@ -177,10 +189,11 @@ fun SettingsScreen(
  * Große Kacheln, zwei pro Reihe: Icon oben, Name und kurzer Inhalt unten.
  *
  * @param onOpen wird beim Öffnen aufgerufen
+ * @param features Stand der Funktions-Schalter
  */
 @Composable
-private fun SettingsTiles(onOpen: (SettingsPage) -> Unit) {
-    SettingsPage.entries.drop(1).chunked(2).forEach { pair ->
+private fun SettingsTiles(onOpen: (SettingsPage) -> Unit, features: Features) {
+    SettingsPage.entries.drop(1).filter { p -> p.feature?.let(features::isOn) ?: true }.chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             pair.forEach { p ->
                 Column(
