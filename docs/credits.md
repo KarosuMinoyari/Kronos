@@ -28,3 +28,7 @@ Eigene Aufnahme-Ansicht mit CameraX (Apache-2.0, https://developer.android.com/j
 # Nährwerttabelle
 
 `app/src/main/res/raw/naehrwerte.csv` (seit 1.33.0, rund 70 gängige Zutaten, Werte je 100 g: Eiweiß, Ballaststoffe, Vitamin C, Eisen, Calcium, Magnesium, Vitamin A, Vitamin B12, Kalium; Gramm je Stück). Eigene Zusammenstellung grober, gerundeter Richtwerte, orientiert an USDA FoodData Central (U.S. Department of Agriculture, Agricultural Research Service; https://fdc.nal.usda.gov/, gemeinfrei bzw. CC0 1.0, https://fdc.nal.usda.gov/data-documentation/ unter „Data Use“). Keine Werte aus lizenzierten Tabellen (z. B. Bundeslebensmittelschlüssel). Nicht einzeln gegen die Quelle geprüft, daher nur grobe Orientierung, keine Ernährungsberatung. Standard-Tagesrichtwerte in `logic/Nutrition.kt` (`Nutrient.dailyDefault`) sind gerundete allgemeine Werte für Erwachsene und in den Optionen änderbar.
+
+# Weltkarte (seit 1.52.0)
+
+Länderflächen der Karte von Natural Earth (gemeinfrei, https://www.naturalearthdata.com/about/terms-of-use/), umgewandelt wie in `docs/karte-daten.md` beschrieben. Ein optionales Kartenbild (MBTiles) wählt der Nutzer selbst; dessen Quellenangabe (Metadatum `attribution`) steht unten auf der Karte.

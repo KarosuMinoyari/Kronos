@@ -11,9 +11,11 @@ class FeaturesTest {
     @Test
     fun standard_allesAn_kartenSchalterWieBisherAus() {
         val f = Features()
-        Feature.entries.filter { it != Feature.LockCard }.forEach { assertTrue(it.name, f.isOn(it)) }
+        Feature.entries.filter { it != Feature.LockCard && it != Feature.Map }.forEach { assertTrue(it.name, f.isOn(it)) }
         assertFalse(f.isOn(Feature.LockCard))
-        assertEquals(all, visibleTabs(f))
+        assertFalse(f.isOn(Feature.Map)) // braucht den Standort, daher erst auf Wunsch
+        assertEquals(all - AppTab.Karte, visibleTabs(f))
+        assertEquals(all, visibleTabs(f.with(Feature.Map, true)))
         assertTrue(f.breakfastRepeats)
     }
 
@@ -32,7 +34,7 @@ class FeaturesTest {
         assertEquals(listOf(AppTab.Heute, AppTab.Quests, AppTab.Kueche), visibleTabs(f))
         val none = Feature.entries.fold(Features()) { acc, x -> acc.with(x, false) }
         assertEquals(listOf(AppTab.Heute), visibleTabs(none)) // Heute bleibt immer
-        assertEquals(all, visibleTabs(none.with(Feature.Calendar, true).with(Feature.Quests, true).with(Feature.Kitchen, true).with(Feature.Shop, true)))
+        assertEquals(all, visibleTabs(none.with(Feature.Calendar, true).with(Feature.Quests, true).with(Feature.Kitchen, true).with(Feature.Shop, true).with(Feature.Map, true)))
     }
 
     @Test

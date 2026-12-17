@@ -106,6 +106,7 @@ private val AppTab.label get() = when (this) {
     AppTab.Quests -> "Quests"
     AppTab.Kueche -> "Küche"
     AppTab.Shop -> "Shop"
+    AppTab.Karte -> "Karte"
 }
 
 private val AppTab.icon get() = when (this) {
@@ -114,6 +115,7 @@ private val AppTab.icon get() = when (this) {
     AppTab.Quests -> LineIcon.Scroll
     AppTab.Kueche -> LineIcon.Kitchen
     AppTab.Shop -> LineIcon.Shop
+    AppTab.Karte -> LineIcon.Map
 }
 
 /**
@@ -423,6 +425,7 @@ fun KronosApp(
                                 questStore.save(q)
                             }
                         }
+                        AppTab.Karte -> MapScreen(active = active, onSettings = { settings = SettingsPage.Map })
                     }
                 }
                 TabBar(visibleTabs(features), tab.takeIf { settings == null }, accent) {

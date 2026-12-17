@@ -32,6 +32,7 @@ private val Feature.title get() = when (this) {
     Feature.Shop -> "Shop"
     Feature.Alarm -> "Wecker"
     Feature.LockCard -> "Sperrbildschirm-Karte"
+    Feature.Map -> "Karte"
 }
 
 private val Feature.offHint: String? get() = when (this) {
@@ -42,6 +43,7 @@ private val Feature.offHint: String? get() = when (this) {
     Feature.Shop -> null
     Feature.Alarm -> "Ohne Wecker auch keine Schlaf-Wertung."
     Feature.LockCard -> "Erscheint, wenn der Bildschirm ausgeht."
+    Feature.Map -> "Merkt sich im Hintergrund, wo du warst. Bleibt auf dem Handy."
 }
 
 /**
@@ -52,6 +54,7 @@ private val Feature.offHint: String? get() = when (this) {
 internal fun FeatureSettings(features: Features, onFeature: (Feature, Boolean) -> Unit) {
     val context = LocalContext.current
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val askLocation = rememberLocationRequest()
     Feature.entries.forEach { f ->
         if (f == Feature.Snacks && !features.isOn(Feature.Kitchen)) return@forEach
         val on = features.isOn(f)
@@ -64,6 +67,8 @@ internal fun FeatureSettings(features: Features, onFeature: (Feature, Boolean) -
             modifier = (if (f == Feature.Snacks) Modifier.padding(start = 16.dp) else Modifier).toggleable(on, role = Role.Switch) { value ->
                 onFeature(f, value)
                 // Karte braucht wie unter Optionen → Sperrbildschirm Benachrichtigungen und „Über anderen Apps anzeigen“.
+                // Karte braucht den Standort (danach „Immer erlauben“ unter Optionen → Karte).
+                if (f == Feature.Map && value) askLocation()
                 if (f == Feature.LockCard && value) {
                     val notifyOk = Build.VERSION.SDK_INT < 33 ||
                         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED

@@ -46,6 +46,7 @@ class FeatureStore(context: Context) {
                 Alarm.sync(context)
                 LockCardService.sync(context) // Dienst lief evtl. nur für die Schlaf-Wertung
             }
+            Feature.Map -> LockCardService.sync(context) // Aufzeichnung an bzw. aus
             else -> Unit
         }
     }

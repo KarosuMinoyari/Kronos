@@ -28,15 +28,19 @@ import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.formatRemaining
 import de.oscar.tagesplan.logic.millisToNextMinute
 import de.oscar.tagesplan.logic.planStatusAt
+import de.oscar.tagesplan.places.PlaceTracker
 import java.time.LocalTime
 
 /**
  * Vordergrunddienst: hält eine ruhige Benachrichtigung mit dem aktuellen Block aktuell
  * und öffnet beim Ausschalten des Bildschirms die Sperrbildschirm-Karte (wenn an).
  * Läuft auch, wenn nur der Wecker an ist: protokolliert dann Bildschirm an/aus für die Schlaf-Wertung ([ScreenLog]).
+ * Seit 1.52.0 auch für die Karte: zeichnet dann über [PlaceTracker] auf, wo man war (Diensttyp zusätzlich „location“).
  */
 class LockCardService : Service() {
     private val handler = Handler(Looper.getMainLooper())
+    private var tracker: PlaceTracker? = null
+    private var tracking: Boolean? = null
 
     private val tick = object : Runnable {
         override fun run() {
@@ -69,11 +73,7 @@ class LockCardService : Service() {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIFICATION_ID, buildNotification())
-        }
+        syncTracking()
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -84,19 +84,44 @@ class LockCardService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Auch Aufruf von refresh(): Plan kann sich geändert haben.
+        // Auch Aufruf von refresh(): Plan kann sich geändert haben, Aufzeichnung an/aus.
+        syncTracking()
         handler.removeCallbacks(tick)
         tick.run()
         return START_STICKY
     }
 
     override fun onDestroy() {
+        tracker?.stop()
         handler.removeCallbacks(tick)
         unregisterReceiver(screenReceiver)
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?) = null
+
+    /**
+     * Vordergrund mit passendem Typ: Standort nur, solange die Karte aufzeichnet. Lehnt Android den Typ ab (z. B. nach
+     * einem Neustart ohne „Immer erlauben“), läuft der Dienst ohne Aufzeichnung weiter.
+     */
+    private fun syncTracking() {
+        val want = PlaceTracker.wanted(this)
+        if (want == tracking) return
+        var on = want
+        if (Build.VERSION.SDK_INT >= 34) {
+            val special = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            on = want && runCatching {
+                startForeground(NOTIFICATION_ID, buildNotification(), special or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            }.isSuccess
+            if (!on) startForeground(NOTIFICATION_ID, buildNotification(), special)
+        } else if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIFICATION_ID, buildNotification(), if (want) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
+        } else {
+            startForeground(NOTIFICATION_ID, buildNotification())
+        }
+        tracking = want
+        if (on) (tracker ?: PlaceTracker(this).also { tracker = it }).start() else tracker?.stop()
+    }
 
     private fun showCard() {
         // Ohne "Über anderen Apps anzeigen" blockiert Android den Start aus dem Hintergrund.
@@ -140,9 +165,10 @@ class LockCardService : Service() {
             sync(context)
         }
 
-        /** Dienst läuft, solange Karte oder Wecker an ist (Wecker nur mit eingeschalteter Funktion). */
-        fun shouldRun(context: Context) = isEnabled(context) || AlarmStore(context).wakeActive
+        /** Dienst läuft, solange Karte, Wecker (nur mit eingeschalteter Funktion) oder die Aufzeichnung der Karte an ist. */
+        fun shouldRun(context: Context) = isEnabled(context) || AlarmStore(context).wakeActive || PlaceTracker.wanted(context)
 
+        /** Starten (oder Änderung übernehmen) bzw. beenden. */
         fun sync(context: Context) {
             val intent = Intent(context, LockCardService::class.java)
             if (shouldRun(context)) context.startForegroundService(intent) else context.stopService(intent)

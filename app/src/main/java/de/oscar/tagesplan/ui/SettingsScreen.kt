@@ -117,6 +117,7 @@ enum class SettingsPage(val title: String, val hint: String, internal val icon: 
     Lock("Sperrbildschirm", "Karte, Erlaubnisse, Xiaomi", LineIcon.Lock),
     Plan("Tagesplan", "Blöcke, Punkte, Standard", LineIcon.Calendar),
     Kitchen("Küche", "Essenszeiten, Einkauf, Kosten", LineIcon.Kitchen, Feature.Kitchen),
+    Map("Karte", "Aufzeichnung, Standort, Kartenbild", LineIcon.Map, Feature.Map),
     App("App", "Quests, Punkte, Update, Version", LineIcon.Info),
 }
 
@@ -185,6 +186,7 @@ fun SettingsScreen(
                 KitchenSettings()
                 FoodSettings(todos, onTodosChange)
             }
+            SettingsPage.Map -> MapSettings(active)
             SettingsPage.App -> {
                 SettingRow(
                     label = "Erledigte Quests nach unten",

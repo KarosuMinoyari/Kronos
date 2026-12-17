@@ -7,6 +7,8 @@ package de.oscar.tagesplan.logic
  */
 enum class Feature(val default: Boolean = true) {
     Calendar, Quests, Kitchen, Snacks, Shop, Alarm, LockCard(default = false),
+    /** Karte der besuchten Orte (seit 1.52.0): braucht den Standort, daher Standard aus. */
+    Map(default = false),
 }
 
 /** Stand aller Schalter; [isOn] beachtet Abhängigkeiten (Snacks gibt es nur mit Küche). */
@@ -26,7 +28,7 @@ data class Features(val off: Set<Feature> = Feature.entries.filterNot { it.defau
 
 /** Tabs der unteren Leiste, links nach rechts; [feature] null = immer da. */
 enum class AppTab(val feature: Feature?) {
-    Heute(null), Kalender(Feature.Calendar), Quests(Feature.Quests), Kueche(Feature.Kitchen), Shop(Feature.Shop),
+    Heute(null), Kalender(Feature.Calendar), Quests(Feature.Quests), Kueche(Feature.Kitchen), Shop(Feature.Shop), Karte(Feature.Map),
 }
 
 fun visibleTabs(features: Features): List<AppTab> = AppTab.entries.filter { t -> t.feature?.let(features::isOn) ?: true }
