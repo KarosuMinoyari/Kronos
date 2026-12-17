@@ -100,3 +100,28 @@ fun moveBlock(plan: List<PlanBlock>, index: Int, toMinute: Int): EditResult {
     val length = span(s[index], s[next])
     return placeBlock(blocks.filterIndexed { j, _ -> j != index }, blocks[index], toMinute, length)
 }
+
+/** So viele Schritte lassen sich im Baukasten zurücknehmen. */
+const val UNDO_LIMIT = 50
+
+/** Rückgängig-Liste des Baukastens: frühere Pläne, neuester zuletzt, höchstens [UNDO_LIMIT]. Gilt nur, solange er offen ist. */
+data class PlanHistory(val past: List<List<PlanBlock>> = emptyList()) {
+    val canUndo get() = past.isNotEmpty()
+
+    /** Merkt sich [before], wenn [after] wirklich etwas ändert. */
+    fun record(before: List<PlanBlock>, after: List<PlanBlock>): PlanHistory =
+        if (before.sortedBy { it.start } == after.sortedBy { it.start }) this
+        else PlanHistory((past + listOf(before)).takeLast(UNDO_LIMIT))
+
+    /** Der vorige Plan und die verkürzte Liste, oder null, wenn nichts zurückzunehmen ist. */
+    fun undo(): Pair<List<PlanBlock>, PlanHistory>? = past.lastOrNull()?.let { it to PlanHistory(past.dropLast(1)) }
+}
+
+/**
+ * Derselbe Block nach einer Änderung (für die Auswahl im Baukasten): unverändert gefunden, sonst der Block mit
+ * gleichem Namen und gleicher Farbe, dessen Start am nächsten liegt; null, wenn es keinen mehr gibt.
+ */
+fun followBlock(plan: List<PlanBlock>, old: PlanBlock): PlanBlock? =
+    plan.firstOrNull { it == old }
+        ?: plan.filter { it.title == old.title && it.color == old.color }
+            .minByOrNull { kotlin.math.abs(signedDelta(minuteOf(old.start), minuteOf(it.start))) }

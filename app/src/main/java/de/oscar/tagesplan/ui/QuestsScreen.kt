@@ -161,9 +161,8 @@ fun QuestsScreen(
 ) {
     val doneToday = quests.doneOn(today)
     var swapping by remember { mutableStateOf(false) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 32.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 0.dp, bottom = 32.dp)) {
         item {
-            Text("Kein Muss. Nur Bonus.", style = Type.Hint, color = Ink.Tertiary)
             SeasonRecap(quests, today, seasons, seasonSeen, onSeasonSeen)
             SeasonCard(quests, today, seasons)
             rating?.let { DayRatingCard(it, streak) }

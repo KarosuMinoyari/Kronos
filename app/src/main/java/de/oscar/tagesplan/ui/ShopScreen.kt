@@ -55,11 +55,10 @@ fun ShopScreen(points: Int, shop: ShopState, streak: Int, onPreview: (ShopItem) 
     val myPaint = cardPaint(shop.colorItem.id)
     val myFrame = shop.frameItem.id
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 32.dp)) {
-        item { Text("Punkte aus Quests hier eintauschen. Dein Guthaben steht oben rechts.", style = Type.Hint, color = Ink.Tertiary) }
         ShopCategory.entries.forEach { category ->
             val items = ShopItems.filter { it.category == category }
             item(key = category.name) {
-                Spacer(Modifier.height(40.dp))
+                Spacer(Modifier.height(if (category.ordinal == 0) 4.dp else 40.dp))
                 Row {
                     Label(category.title)
                     Spacer(Modifier.weight(1f))
