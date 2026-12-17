@@ -3,6 +3,10 @@
  */
 package de.oscar.tagesplan.tagesplan.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.Role
+import de.oscar.tagesplan.global.logik.PlanEditing.followBlock
+import de.oscar.tagesplan.global.logik.PlanHistory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
@@ -147,9 +151,10 @@ internal class Areas {
 
 /**
  * Baukasten: der Tag als maßstäbliche Zeitleiste, rechts eine Palette.
- * Bausteine lange drücken und in den Tag ziehen (rastet in 5 Minuten ein), Blöcke lange drücken und verschieben,
- * Griffe links an jeder Grenze ziehen ändert die Länge beider Nachbarn, Antippen öffnet den Editor,
- * Ziehen auf „Löschen“ entfernt. Jede Änderung geht sofort an [onPlanChange].
+ * Antippen wählt einen Block aus; nur der ausgewählte lässt sich verschieben (Griff ≡ oder lange drücken)
+ * und an seinen Griffen oben und unten in der Länge ändern. So verrutscht beim Scrollen nichts.
+ * Bausteine lange drücken und in den Tag ziehen (rastet in 5 Minuten ein), Ziehen auf „Löschen“ entfernt.
+ * Jede Änderung geht sofort an [onPlanChange]; „Rückgängig“ nimmt sie Schritt für Schritt zurück.
  *
  * @param now aktueller Zeitpunkt
  * @param plan Blöcke des Tagesplans
@@ -158,7 +163,6 @@ internal class Areas {
  */
 @Composable
 fun PlanBuilder(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>) -> Unit, onDone: () -> Unit) {
-    BackHandler(onBack = onDone)
     val haptic = LocalHapticFeedback.current
     val perMinutePx = with(LocalDensity.current) { PerMinute.toPx() }
     val scroll = rememberScrollState()
@@ -171,6 +175,12 @@ fun PlanBuilder(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<P
     var resizing by remember { mutableStateOf<Int?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Int?>(null) }
+    var selected by remember { mutableStateOf<PlanBlock?>(null) }
+    var history by remember { mutableStateOf(PlanHistory()) }
+    val selIndex = selected?.let { blocks.indexOf(it) }?.takeIf { it >= 0 }
+    val shownSel = selected?.let { followBlock(shown, it) } // in der Vorschau beim Längenändern
+    // Zurück hebt zuerst die Auswahl auf.
+    BackHandler { if (selected != null) selected = null else onDone() }
 
     LaunchedEffect(Unit) { scroll.scrollTo(((minuteOf(now.toLocalTime()) - 90) * perMinutePx).roundToInt().coerceAtLeast(0)) }
     LaunchedEffect(notice) { if (notice != null) { delay(3500); notice = null } }
@@ -218,13 +228,34 @@ fun PlanBuilder(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<P
     }
 
     /**
+     * Jede Änderung läuft hier durch: merkt den alten Stand fürs Rückgängig.
+     *
+     * @param p neuer Plan
+     * @param select danach ausgewählter Block; ohne Angabe folgt die Auswahl dem Block
+     */
+    fun change(p: List<PlanBlock>, select: PlanBlock? = selected?.let { followBlock(p, it) }) {
+        history = history.record(blocks, p)
+        selected = select
+        onPlanChange(p)
+    }
+
+    /** Nimmt die letzte Änderung zurück. */
+    fun undo() {
+        val (p, rest) = history.undo() ?: return
+        history = rest
+        selected = selected?.let { followBlock(p, it) }
+        onPlanChange(p)
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    /**
      * Übernimmt ein Ergebnis oder zeigt die Ablehnung.
      *
      * @param r Ergebnis der Änderung
-     * @param then wird nach Erfolg zusätzlich aufgerufen
+     * @param select liefert aus dem neuen Plan den danach ausgewählten Block
      */
-    fun apply(r: EditResult, then: (List<PlanBlock>) -> Unit = {}) = when (r) {
-        is EditResult.Ok -> { onPlanChange(r.plan); then(r.plan) }
+    fun apply(r: EditResult, select: (List<PlanBlock>) -> PlanBlock?) = when (r) {
+        is EditResult.Ok -> change(r.plan, select(r.plan))
         is EditResult.Rejected -> { notice = r.reason; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
     }
 
@@ -235,29 +266,40 @@ fun PlanBuilder(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<P
         val trash = isOverTrash()
         drag = null
         when {
-            d is Drag.Existing && trash -> apply(removeBlock(blocks, d.index))
+            d is Drag.Existing && trash -> apply(removeBlock(blocks, d.index)) { null }
             t == null -> Unit
             d is Drag.New -> apply(placeBlock(blocks, d.tpl.toBlock(), t, d.minutes)) { p ->
-                if (d.tpl.title == CustomPaletteTitle) editing = p.indexOfFirst { it.start == timeOf(t) }
+                val i = p.indexOfFirst { it.start == timeOf(t) }
+                if (d.tpl.title == CustomPaletteTitle) editing = i
+                p.getOrNull(i)
             }
-            d is Drag.Existing -> apply(moveBlock(blocks, d.index, t))
+            d is Drag.Existing -> apply(moveBlock(blocks, d.index, t)) { p -> p.firstOrNull { it.start == timeOf(t) } }
         }
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 28.dp, end = 12.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Label("Baukasten")
-                Spacer(Modifier.height(4.dp))
-                Text("Griff ≡ rechts ziehen verschiebt. Bausteine lange drücken. Griffe links ändern die Länge.", style = Type.RowHint, color = Ink.Tertiary)
+        Row(Modifier.fillMaxWidth().padding(start = 28.dp, end = 4.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Label("Baukasten")
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.heightIn(min = 48.dp).clickable(enabled = history.canUndo, role = Role.Button, onClick = ::undo).padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Label("Rückgängig", color = if (history.canUndo) Ink.Secondary else Ink.Tertiary.copy(alpha = 0.4f))
             }
-            Box(Modifier.heightIn(min = 48.dp).clickable(onClick = onDone).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onDone).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                 Label("Fertig", color = Ink.Primary)
             }
         }
-        Box(Modifier.fillMaxWidth().height(28.dp).padding(start = 28.dp, end = 12.dp), contentAlignment = Alignment.CenterStart) {
-            notice?.let { Text(it, style = Type.RowHint, color = BlockColors.Red, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
+        val selShown = shownSel?.let { shown.indexOf(it) }?.takeIf { it >= 0 }
+        ContextBar(
+            notice = notice,
+            block = selShown?.let { shown[it] }?.takeIf { current == null },
+            end = selShown?.let { shown[(it + 1) % shown.size].start },
+            onEdit = { editing = selIndex },
+            onClose = { selected = null },
+        )
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
         Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { areas.root = it }) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight().onGloballyPositioned { areas.viewport = it }.verticalScroll(scroll)) {
@@ -271,12 +313,21 @@ fun PlanBuilder(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<P
                         HourGrid()
                         daySegments(shown).forEach { seg ->
                             val index = shown.indexOf(seg.block)
+                            val isSelected = seg.block == shownSel
                             DayTile(
                                 startMin = seg.startSec / 60,
                                 endMin = seg.endSec / 60,
                                 block = seg.block,
                                 dimmed = (current as? Drag.Existing)?.index == index,
-                                onTap = { editing = index },
+                                selected = isSelected,
+                                faded = shownSel != null && !isSelected,
+                                onTap = {
+                                    if (isSelected) editing = index
+                                    else {
+                                        selected = seg.block
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                },
                                 areas = areas,
                                 onPickUp = { p ->
                                     val start = minuteOf(seg.block.start)
@@ -293,23 +344,28 @@ fun PlanBuilder(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<P
                             )
                         }
                         NowLine(minuteOf(now.toLocalTime()))
-                        if (shown.size > 1) shown.forEachIndexed { i, b ->
-                            BoundaryHandle(
-                                minute = minuteOf(b.start),
-                                active = resizing == i,
-                                perMinutePx = perMinutePx,
-                                gestureKey = blocks,
-                                onStart = { resizing = i },
-                                onChange = { m ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    draft = resizeBoundary(blocks, i, m)
-                                },
-                                onEnd = {
-                                    draft?.let(onPlanChange)
-                                    draft = null
-                                    resizing = null
-                                },
-                            )
+                        // Griffe nur am ausgewählten Block: oben sein Start, unten der Start des nächsten.
+                        if (selIndex != null && current == null && shown.size > 1) {
+                            val color = blocks[selIndex].color
+                            listOf(selIndex, (selIndex + 1) % blocks.size).distinct().forEach { i ->
+                                BoundaryHandle(
+                                    minute = minuteOf(shown[i].start),
+                                    color = color,
+                                    active = resizing == i,
+                                    perMinutePx = perMinutePx,
+                                    gestureKey = blocks,
+                                    onStart = { resizing = i },
+                                    onChange = { m ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        draft = resizeBoundary(blocks, i, m)
+                                    },
+                                    onEnd = {
+                                        draft?.let { change(it) }
+                                        draft = null
+                                        resizing = null
+                                    },
+                                )
+                            }
                         }
                         if (current != null && target != null) DropPreview(target, current)
                     }
@@ -344,13 +400,13 @@ fun PlanBuilder(now: LocalDateTime, plan: List<PlanBlock>, onPlanChange: (List<P
                 onSave = { edited ->
                     val p = blocks.toMutableList().apply { set(i, edited) }
                     validatePlan(p) ?: run {
-                        onPlanChange(p)
+                        change(p, edited)
                         editing = null
                         null
                     }
                 },
                 onDelete = {
-                    apply(removeBlock(blocks, i))
+                    apply(removeBlock(blocks, i)) { null }
                     editing = null
                 },
                 onCancel = { editing = null },

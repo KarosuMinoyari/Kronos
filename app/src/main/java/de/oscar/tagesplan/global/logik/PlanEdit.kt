@@ -29,6 +29,37 @@ sealed interface EditResult {
     data class Rejected(val reason: String) : EditResult
 }
 
+/** So viele Schritte lassen sich im Baukasten zurücknehmen. */
+const val UNDO_LIMIT = 50
+
+/**
+ * Rückgängig-Liste des Baukastens; gilt nur, solange er offen ist.
+ *
+ * @property past frühere Pläne, neuester zuletzt, höchstens [UNDO_LIMIT]
+ */
+data class PlanHistory(val past: List<List<PlanBlock>> = emptyList()) {
+    /** true, wenn ein Schritt zurückgenommen werden kann. */
+    val canUndo get() = past.isNotEmpty()
+
+    /**
+     * Merkt sich den alten Stand, wenn sich wirklich etwas ändert.
+     *
+     * @param before Plan vor der Änderung
+     * @param after Plan nach der Änderung
+     * @return neue Liste, sonst diese
+     */
+    fun record(before: List<PlanBlock>, after: List<PlanBlock>): PlanHistory =
+        if (before.sortedBy { it.start } == after.sortedBy { it.start }) this
+        else PlanHistory((past + listOf(before)).takeLast(UNDO_LIMIT))
+
+    /**
+     * Ein Schritt zurück.
+     *
+     * @return voriger Plan und verkürzte Liste, oder null
+     */
+    fun undo(): Pair<List<PlanBlock>, PlanHistory>? = past.lastOrNull()?.let { it to PlanHistory(past.dropLast(1)) }
+}
+
 /** Regeln des Baukastens: Blöcke einfügen, verschieben, ändern. */
 object PlanEditing {
     const val DAY_MINUTES = 24 * 60
@@ -165,6 +196,19 @@ object PlanEditing {
      * @return Minuten mit Vorzeichen
      */
     private fun signedDelta(from: Int, to: Int) = Math.floorMod(to - from + DAY_MINUTES / 2, DAY_MINUTES) - DAY_MINUTES / 2
+
+    /**
+     * Derselbe Block nach einer Änderung (für die Auswahl im Baukasten): unverändert gefunden, sonst der mit gleichem
+     * Namen und gleicher Farbe, dessen Start am nächsten liegt.
+     *
+     * @param plan geänderter Plan
+     * @param old bisher ausgewählter Block
+     * @return Block oder null, wenn es keinen mehr gibt
+     */
+    fun followBlock(plan: List<PlanBlock>, old: PlanBlock): PlanBlock? =
+        plan.firstOrNull { it == old }
+            ?: plan.filter { it.title == old.title && it.color == old.color }
+                .minByOrNull { kotlin.math.abs(signedDelta(minuteOf(old.start), minuteOf(it.start))) }
 
     /**
      * Startzeiten aller Blöcke.

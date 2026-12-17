@@ -3,6 +3,12 @@
  */
 package de.oscar.tagesplan.tagesplan.ui
 
+import de.oscar.tagesplan.global.logik.PlanEditing.minuteOf
+import java.time.LocalTime
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -83,15 +89,18 @@ internal fun NowLine(minute: Int) {
 }
 
 /**
- * Ein Stück eines Blocks in der Zeitleiste; Lage und Höhe gleiten weich nach jeder Änderung.
+ * Ein Stück eines Blocks in der Zeitleiste; Lage und Höhe gleiten weich nach jeder Änderung. Antippen wählt aus
+ * (ausgewählt: öffnet den Editor). Verschieben geht nur ausgewählt: Griff ≡ sofort, sonst lange drücken.
  *
- * @param startMin Beginn in Minuten seit Mitternacht
- * @param endMin Ende in Minuten seit Mitternacht
+ * @param startMin Beginn in Minuten
+ * @param endMin Ende in Minuten
  * @param block Block des Tagesplans
- * @param dimmed true = abgedunkelt
+ * @param dimmed true = wird gerade gezogen
+ * @param selected true = ausgewählt
+ * @param faded true = ein anderer Block ist ausgewählt
  * @param onTap wird beim Antippen aufgerufen
- * @param areas Lage der Ablageflächen
- * @param onPickUp wird beim Aufnehmen aufgerufen
+ * @param areas Lage der Flächen
+ * @param onPickUp wird beim Aufheben aufgerufen
  * @param onMove wird bei jeder Bewegung des Fingers aufgerufen
  * @param onDrop wird beim Loslassen aufgerufen
  * @param onCancel wird beim Abbrechen aufgerufen
@@ -102,6 +111,8 @@ internal fun DayTile(
     startMin: Int,
     endMin: Int,
     block: PlanBlock,
+    selected: Boolean,
+    faded: Boolean,
     dimmed: Boolean,
     onTap: () -> Unit,
     areas: Areas,
@@ -114,7 +125,15 @@ internal fun DayTile(
     val glide = spring<androidx.compose.ui.unit.Dp>(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)
     val top by animateDpAsState(PerMinute * startMin, glide, label = "top")
     val height by animateDpAsState(PerMinute * (endMin - startMin), glide, label = "height")
-    val alpha by animateFloatAsState(if (dimmed) 0.25f else 1f, label = "alpha")
+    val alpha by animateFloatAsState(
+        when {
+            dimmed -> 0.25f
+            faded -> 0.55f
+            else -> 1f
+        },
+        label = "alpha",
+    )
+    val fill by animateFloatAsState(if (selected) 0.24f else 0.10f, label = "fill")
     val here = remember { arrayOfNulls<LayoutCoordinates>(1) }
     Row(
         Modifier
@@ -124,22 +143,26 @@ internal fun DayTile(
             .padding(start = Gutter, end = 8.dp, bottom = 1.dp)
             .graphicsLayer { this.alpha = alpha }
             .onGloballyPositioned { here[0] = it }
-            .background(block.color.copy(alpha = 0.10f))
+            .background(block.color.copy(alpha = fill))
+            .then(if (selected) Modifier.border(1.dp, block.color) else Modifier)
             .clipToBounds()
             .pointerInput(gestureKey) { detectTapGestures { onTap() } }
-            .pointerInput(gestureKey) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { onPickUp(areas.toRoot(here[0], it)) },
-                    onDrag = { change, amount ->
-                        change.consume()
-                        onMove(amount)
-                    },
-                    onDragEnd = onDrop,
-                    onDragCancel = onCancel,
-                )
-            },
+            .then(
+                if (!selected) Modifier
+                else Modifier.pointerInput(gestureKey) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { onPickUp(areas.toRoot(here[0], it)) },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            onMove(amount)
+                        },
+                        onDragEnd = onDrop,
+                        onDragCancel = onCancel,
+                    )
+                },
+            ),
     ) {
-        Box(Modifier.width(3.dp).fillMaxHeight().background(block.color))
+        Box(Modifier.width(if (selected) 4.dp else 3.dp).fillMaxHeight().background(block.color))
         val minutes = endMin - startMin
         if (minutes >= 12) {
             Column(Modifier.weight(1f).padding(start = 8.dp, top = 3.dp, end = 4.dp)) {
@@ -155,36 +178,40 @@ internal fun DayTile(
         } else {
             Spacer(Modifier.weight(1f))
         }
-        // Griff rechts: sofort ziehen verschiebt den Block (ohne langes Drücken).
-        val gripAt = remember { arrayOfNulls<LayoutCoordinates>(1) }
-        Box(
-            Modifier
-                .width(40.dp)
-                .fillMaxHeight()
-                .onGloballyPositioned { gripAt[0] = it }
-                .semantics { contentDescription = "${block.title} verschieben" }
-                .pointerInput(gestureKey) {
-                    detectDragGestures(
-                        onDragStart = { onPickUp(areas.toRoot(gripAt[0], it)) },
-                        onDrag = { change, amount ->
-                            change.consume()
-                            onMove(amount)
-                        },
-                        onDragEnd = onDrop,
-                        onDragCancel = onCancel,
-                    )
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            GripLines(Ink.Secondary)
+        // Griff rechts, nur am ausgewählten Block: sofort ziehen verschiebt ihn (ohne langes Drücken).
+        if (selected) {
+            val gripAt = remember { arrayOfNulls<LayoutCoordinates>(1) }
+            Box(
+                Modifier
+                    .width(40.dp)
+                    .fillMaxHeight()
+                    .onGloballyPositioned { gripAt[0] = it }
+                    .semantics { contentDescription = "${block.title} verschieben" }
+                    .pointerInput(gestureKey) {
+                        detectDragGestures(
+                            onDragStart = { onPickUp(areas.toRoot(gripAt[0], it)) },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                onMove(amount)
+                            },
+                            onDragEnd = onDrop,
+                            onDragCancel = onCancel,
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                GripLines(block.color)
+            }
         }
     }
 }
 
 /**
- * Griff an einer Grenze (links im Rand): senkrecht ziehen verlegt die Grenze, rastet in 5 Minuten ein.
+ * Griff an einer Grenze des ausgewählten Blocks: Balken mittig auf der Kante, senkrecht ziehen verlegt die Grenze
+ * (rastet in 5 Minuten ein, beide Nachbarn passen sich an). Die Uhrzeit steht links im Rand.
  *
  * @param minute Minute seit Mitternacht
+ * @param color Farbe des ausgewählten Blocks
  * @param active true = wird gerade gezogen
  * @param perMinutePx Höhe einer Minute in px
  * @param gestureKey Schlüssel, bei dessen Wechsel die Geste neu startet
@@ -195,6 +222,7 @@ internal fun DayTile(
 @Composable
 internal fun BoundaryHandle(
     minute: Int,
+    color: Color,
     active: Boolean,
     perMinutePx: Float,
     gestureKey: Any,
@@ -204,46 +232,56 @@ internal fun BoundaryHandle(
 ) {
     val y = PerMinute * minute
     Box(
-        Modifier
-            .offset(x = Gutter - 30.dp, y = y - 12.dp)
-            .width(30.dp)
-            .height(24.dp)
-            .pointerInput(gestureKey) {
-                var origin = 0
-                var moved = 0f
-                var last = -1
-                detectVerticalDragGestures(
-                    onDragStart = {
-                        origin = minute
-                        moved = 0f
-                        last = minute
-                        onStart()
-                    },
-                    onVerticalDrag = { change, dy ->
-                        change.consume()
-                        moved += dy
-                        val m = snapMinute(origin + moved / perMinutePx)
-                        if (m != last) {
-                            last = m
-                            onChange(m)
-                        }
-                    },
-                    onDragEnd = onEnd,
-                    onDragCancel = onEnd,
-                )
-            },
-        contentAlignment = Alignment.CenterEnd,
+        Modifier.offset(y = y - 18.dp).fillMaxWidth().height(36.dp).padding(start = Gutter, end = 48.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.padding(end = 2.dp).width(if (active) 18.dp else 12.dp).height(3.dp).background(if (active) Ink.Primary else Ink.Secondary))
+        Box(
+            Modifier
+                .width(88.dp)
+                .height(36.dp)
+                .semantics { contentDescription = "Grenze ${formatClock(timeOf(minute))} verschieben" }
+                .pointerInput(gestureKey) {
+                    var origin = 0
+                    var moved = 0f
+                    var last = -1
+                    detectVerticalDragGestures(
+                        onDragStart = {
+                            origin = minute
+                            moved = 0f
+                            last = minute
+                            onStart()
+                        },
+                        onVerticalDrag = { change, dy ->
+                            change.consume()
+                            moved += dy
+                            val m = snapMinute(origin + moved / perMinutePx)
+                            if (m != last) {
+                                last = m
+                                onChange(m)
+                            }
+                        },
+                        onDragEnd = onEnd,
+                        onDragCancel = onEnd,
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .background(Ink.Background)
+                    .padding(horizontal = 3.dp, vertical = 3.dp)
+                    .width(if (active) 44.dp else 32.dp)
+                    .height(4.dp)
+                    .background(if (active) Ink.Primary else color),
+            )
+        }
     }
-    if (active) {
-        Text(
-            formatClock(timeOf(minute)),
-            style = Type.Clock,
-            color = Ink.Primary,
-            modifier = Modifier.offset(x = Gutter + 10.dp, y = y - 20.dp).background(Ink.Background).padding(horizontal = 4.dp),
-        )
-    }
+    Text(
+        formatClock(timeOf(minute)),
+        style = Type.Clock,
+        color = if (active) Ink.Primary else color,
+        modifier = Modifier.offset(x = 2.dp, y = y - 8.dp).background(Ink.Background).padding(horizontal = 2.dp),
+    )
 }
 
 /**
@@ -383,6 +421,55 @@ internal fun Ghost(drag: Drag, pointer: Offset, target: Int?, overTrash: Boolean
                 },
                 style = Type.Clock.copy(fontSize = 11.sp),
                 color = if (overTrash) BlockColors.Red else Ink.Secondary,
+            )
+        }
+    }
+}
+
+/**
+ * Zeile unter der Kopfzeile, immer gleich hoch: abgelehnte Änderung (rot), sonst der ausgewählte Block mit
+ * Uhrzeiten und „Bearbeiten“, sonst ein kurzer Hinweis.
+ *
+ * @param notice Meldung einer abgelehnten Änderung
+ * @param block ausgewählter Block
+ * @param end sein Ende
+ * @param onEdit öffnet den Editor
+ * @param onClose hebt die Auswahl auf
+ */
+@Composable
+internal fun ContextBar(notice: String?, block: PlanBlock?, end: LocalTime?, onEdit: () -> Unit, onClose: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 28.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        when {
+            notice != null -> Text(notice, style = Type.RowHint, color = BlockColors.Red, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            block != null -> {
+                Box(Modifier.size(8.dp).background(block.color))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(block.title, style = TileTitle, color = Ink.Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${formatClock(block.start)}–${end?.let(::formatClock) ?: ""}" +
+                            (end?.let { " · ${Math.floorMod(minuteOf(it) - minuteOf(block.start), DAY_MINUTES).let { m -> if (m == 0) DAY_MINUTES else m }} MIN" } ?: ""),
+                        style = Type.Clock.copy(fontSize = 11.sp),
+                        color = Ink.Tertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onEdit).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                    Label("Bearbeiten", color = block.color)
+                }
+                Box(
+                    Modifier.size(44.dp).semantics { contentDescription = "Auswahl aufheben" }.clickable(role = Role.Button, onClick = onClose),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("×", style = Type.RowTitle, color = Ink.Tertiary)
+                }
+            }
+            else -> Text(
+                "Block antippen zum Auswählen. Bausteine rechts lange drücken und in den Tag ziehen.",
+                style = Type.RowHint,
+                color = Ink.Tertiary,
+                maxLines = 2,
             )
         }
     }
