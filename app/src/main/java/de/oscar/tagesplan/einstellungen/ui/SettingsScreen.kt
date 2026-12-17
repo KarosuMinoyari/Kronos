@@ -3,6 +3,7 @@
  */
 package de.oscar.tagesplan.einstellungen.ui
 
+import de.oscar.tagesplan.tagesplan.logik.ImportNotice
 import de.oscar.tagesplan.global.logik.Features
 import de.oscar.tagesplan.global.logik.Feature
 import androidx.compose.foundation.background
@@ -34,7 +35,6 @@ import de.oscar.tagesplan.global.daten.ShopItem
 import de.oscar.tagesplan.global.daten.TodoItem
 import de.oscar.tagesplan.global.logik.LockEffect
 import de.oscar.tagesplan.global.logik.ShopState
-import de.oscar.tagesplan.global.logik.WeekImport
 import de.oscar.tagesplan.global.logik.WeekPlan
 import de.oscar.tagesplan.global.ui.ConfirmRow
 import de.oscar.tagesplan.global.ui.Icon
@@ -105,7 +105,7 @@ fun SettingsScreen(
     plan: List<PlanBlock>,
     onPlanChange: (List<PlanBlock>?) -> Unit,
     week: WeekPlan?,
-    onImportWeek: (String) -> WeekImport,
+    onImportWeek: (String) -> ImportNotice,
     onClearWeek: () -> Unit,
     onRemoveDate: (String?) -> Unit,
     points: Int,

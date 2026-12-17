@@ -31,9 +31,13 @@ So baust du jeden Tag auf:
 6. Tage ohne Termine bleiben leere Listen [].
 7. Termine, die jede Woche gleich stattfinden, kommen in "wochenplan". Termine an einem einzelnen Datum (z. B. Prüfung, Blockveranstaltung) kommen unter "daten" mit dem Datum als Schlüssel ("JJJJ-MM-TT") und einer Liste von Terminen. Fällt an einem Datum alles aus (Feiertag, vorlesungsfrei), trage es als {"modus":"ersetzen","notiz":"..."} ein, Zeiträume als "JJJJ-MM-TT bis JJJJ-MM-TT". Steht im Plan, von wann bis wann das Semester läuft, trage es als "zeitraum" ein.
 8. Wenn etwas im Bild nicht lesbar ist, rate nicht: lass den Termin weg und nenne ihn unter dem JSON.
+9. Nur wenn unten Aufgaben stehen, ergänze neben "wochenplan" das Feld "aufgaben" (Liste), sonst lass es weg. Jede Aufgabe: {"titel":"...","stufe":"leicht|mittel|schwer","wann":"taeglich|wochentage|einmal|laenger"}. Dazu je nach "wann": "einmal" braucht "datum"; "wochentage" braucht "tage" (aus "mo","di","mi","do","fr","sa","so"); "taeglich" und "wochentage" dürfen "von", "bis" und "ausser" (Liste von Daten) haben; "laenger" braucht "von" (Beginn) und darf "dauer" (1–28 Tage) oder "woche":true, "anzahl" (1–20) und "wiederholen" haben. Optional "uhrzeit":"HH:MM". Daten als "JJJJ-MM-TT". Keine anderen Felder, keine erfundenen Aufgaben.
 
 Zusatztermine (nicht auf dem Bild, bitte ebenfalls aufnehmen):
 Format je Zeile: Wochentag oder Datum, Beginn, Ende, Titel
+keine
+
+Aufgaben (To-dos für die App, keine Termine):
 keine
 
 Gib zuerst das vollständige JSON in einem einzigen Codeblock aus, danach höchstens eine kurze Liste mit Unklarheiten.

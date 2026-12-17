@@ -95,7 +95,8 @@ object WeekPlanParser {
         val strictTypes = version != 1
         if (version == 3) {
             root.keys().forEach { k ->
-                if (k !in setOf("version", "wochenplan", "zeitraum", "daten")) throw Invalid("Unbekanntes Feld „$k“. Erlaubt: version, wochenplan, zeitraum, daten.")
+                // „aufgaben“ liest TaskImportRules (eigene Aufgaben), hier nur erlaubt.
+                if (k !in setOf("version", "wochenplan", "zeitraum", "daten", "aufgaben")) throw Invalid("Unbekanntes Feld „$k“. Erlaubt: version, wochenplan, zeitraum, daten, aufgaben.")
             }
             if (!root.has("wochenplan") && !root.has("daten")) throw Invalid("Weder „wochenplan“ noch „daten“ vorhanden.")
         } else {

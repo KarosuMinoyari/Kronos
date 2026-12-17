@@ -3,6 +3,8 @@
  */
 package de.oscar.tagesplan.app
 
+import de.oscar.tagesplan.tagesplan.logik.ShareImport.weekLoadSummary
+import de.oscar.tagesplan.tagesplan.logik.ShareImport.importText
 import de.oscar.tagesplan.global.logik.DailyRules.syncDaily
 import de.oscar.tagesplan.global.daten.DailyStore
 import de.oscar.tagesplan.global.daten.DailyDay
@@ -68,7 +70,6 @@ import de.oscar.tagesplan.global.logik.PlanClock.planStatusAt
 import de.oscar.tagesplan.global.logik.QuestRules.blockQuest
 import de.oscar.tagesplan.global.logik.QuestSort
 import de.oscar.tagesplan.global.logik.TodoRules.completeTodo
-import de.oscar.tagesplan.global.logik.WeekImport
 import de.oscar.tagesplan.global.logik.WeekRules.openEvening
 import de.oscar.tagesplan.global.logik.WeekRules.planFor
 import de.oscar.tagesplan.global.ui.Label
@@ -153,7 +154,11 @@ fun KronosApp(
     var plan by remember { mutableStateOf(planStore.load()) }
     var week by remember { mutableStateOf(planStore.week()) }
     // Import über das Teilen-Menü hat den Wochenplan geändert: neu laden.
-    LaunchedEffect(imported) { if (imported > 0) week = planStore.week() }
+    LaunchedEffect(imported) {
+        if (imported > 0) {
+            week = planStore.week()
+        }
+    }
     // Angezeigt wird der Plan des heutigen Wochentags (Vorlage oder Tagesplan, plus Termine); bearbeitet wird immer der Tagesplan.
     // Abend-Wahl des Tages (auch aus der Benachrichtigung): bei jedem Minutentakt und nach einer Wahl neu gelesen.
     var eveningPicked by remember { mutableStateOf(0) }
@@ -163,6 +168,8 @@ fun KronosApp(
     var preview by remember { mutableStateOf<ShopItem?>(null) }
     val todoStore = remember { TodoStore(context) }
     var todos by remember { mutableStateOf(todoStore.load()) }
+    // Ein Import über das Teilen-Menü kann auch Aufgaben gebracht haben.
+    LaunchedEffect(imported) { if (imported > 0) todos = todoStore.load() }
     val view = remember { ViewStore(context) }
     val todoUi = remember { TodoUi(view.todoSort) }
     var questSort by remember { mutableStateOf(view.questSort) }
@@ -266,9 +273,13 @@ fun KronosApp(
                             onPlanChange = changePlan,
                             week = week,
                             onImportWeek = { json ->
-                                planStore.importWeek(json).also {
-                                    if (it is WeekImport.Ok) {
-                                        week = it.week
+                                importText(
+                                    json, hadWeek = week != null, importWeek = planStore::importWeek,
+                                    importTasks = { items -> todoStore.merge(items).also { todos = todoStore.load() } },
+                                    weekSummary = ::weekLoadSummary,
+                                ).also {
+                                    if (!it.error) {
+                                        week = planStore.week()
                                         LockCardService.refresh(context)
                                         Alarm.sync(context) // Block-Wecker des neuen Wochenplans ersetzen die alten
                                         EveningReminder.sync(context)

@@ -3,8 +3,8 @@
  */
 package de.oscar.tagesplan.tagesplan.ui
 
+import de.oscar.tagesplan.tagesplan.logik.ImportNotice
 import java.time.LocalDate
-import de.oscar.tagesplan.tagesplan.logik.ShareImport.importSummary
 import de.oscar.tagesplan.global.logik.WeekRules.dateLabel
 import de.oscar.tagesplan.global.logik.DateMode
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.R
 import de.oscar.tagesplan.global.logik.PlanClock.formatClock
 import de.oscar.tagesplan.global.logik.PlanEditing.timeOf
-import de.oscar.tagesplan.global.logik.WeekImport
 import de.oscar.tagesplan.global.logik.WeekPlan
 import de.oscar.tagesplan.global.logik.WeekRules.dayName
 import de.oscar.tagesplan.global.ui.ConfirmRow
@@ -46,7 +45,7 @@ import java.time.DayOfWeek
  * @param eveningAsk Schalter zur Abend-Wahl, wenn die Küche aus ist, sonst null
  */
 @Composable
-internal fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport, onClear: () -> Unit, onRemoveDate: (String?) -> Unit, eveningAsk: (@Composable () -> Unit)?) {
+internal fun WeekImportSection(week: WeekPlan?, onImport: (String) -> ImportNotice, onClear: () -> Unit, onRemoveDate: (String?) -> Unit, eveningAsk: (@Composable () -> Unit)?) {
     val context = LocalContext.current
     var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) } // Text, Fehler?
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -55,15 +54,7 @@ internal fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport
         message = when {
             bytes == null -> "Die Datei ließ sich nicht öffnen." to true
             bytes.size > MAX_IMPORT_BYTES -> "Die Datei ist zu groß (über 1 MB)." to true
-            else -> when (val r = onImport(bytes.toString(Charsets.UTF_8))) {
-                is WeekImport.Ok -> (
-                    if (!r.hasWeek) importSummary(r, hadWeek = true)
-                    else "Wochenplan geladen: ${r.week.days.values.sumOf { it.entries.size }} Termine, " +
-                        "${r.week.days.values.count { it.template != null }} Tage mit eigener Vorlage" +
-                        (if (r.newDates > 0) ", ${r.newDates} ${if (r.newDates == 1) "Datum" else "Daten"}." else ".")
-                    ) to false
-                is WeekImport.Error -> "Nicht geladen: ${r.message} Der bisherige Plan bleibt." to true
-            }
+            else -> onImport(bytes.toString(Charsets.UTF_8)).let { it.text to it.error }
         }
     }
     val template = remember { context.resources.openRawResource(R.raw.wochenplan_vorlage).use { it.readBytes().toString(Charsets.UTF_8) } }
@@ -74,7 +65,8 @@ internal fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport
     }
     Text(
         "Termine je Wochentag aus einer JSON-Datei, auf Wunsch mit eigener Tagesvorlage. Sie liegen über dem Tagesplan des Tages; an Tagen ohne Eintrag gilt der normale Tagesplan. " +
-            "Einzelne Daten und Zeiträume (z. B. Prüfung, Feiertag, Ferien) gehen dem Wochentag vor.",
+            "Einzelne Daten und Zeiträume (z. B. Prüfung, Feiertag, Ferien) gehen dem Wochentag vor. " +
+            "Eigene Aufgaben aus der Datei („aufgaben“) kommen in die Quests; nochmal laden ersetzt sie.",
         style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp),
     )
     if (week != null && (week.validFrom != null || week.validTo != null)) {

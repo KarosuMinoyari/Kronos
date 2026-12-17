@@ -83,7 +83,8 @@ object TodoRules {
     fun legacyTodoOrder(items: List<TodoItem>): List<TodoItem> = items.sortedBy { it.time ?: LocalTime.MAX }
 
     /**
-     * Eine Zeile pro Eintrag: ID, Uhrzeit (leer = keine), Punkte, Name, Stufe, Zeitplan. Ältere Zeilen haben nur vier Spalten.
+     * Eine Zeile pro Eintrag: ID, Uhrzeit (leer = keine), Punkte, Name, Stufe, Zeitplan, von, bis,
+     * Ausnahmetage mit Komma (leer = keine). Ältere Zeilen haben die hinteren Spalten nicht.
      *
      * @param items Einträge der To-do-Liste
      * @return Speichertext
@@ -92,6 +93,7 @@ object TodoRules {
         listOf(
             it.id, it.time?.let(::formatClock).orEmpty(), it.points.toString(), it.name.replace('\t', ' ').replace('\n', ' '),
             it.level.code.toString(), encodeTaskPlan(it.plan),
+            it.from?.toString().orEmpty(), it.to?.toString().orEmpty(), it.skip.sorted().joinToString(","),
         ).joinToString("\t")
     }
 
@@ -109,6 +111,9 @@ object TodoRules {
                 f[0], f[3], f[1].takeIf { it.isNotBlank() }?.let { parseClock(it)!! }, f[2].toInt().coerceIn(0, MAX_TODO_POINTS),
                 TaskLevel.entries.firstOrNull { it.code == f.getOrNull(4)?.firstOrNull() } ?: TaskLevel.Easy,
                 decodeTaskPlan(f.getOrNull(5)),
+                f.getOrNull(6)?.takeIf { it.isNotBlank() }?.let(LocalDate::parse),
+                f.getOrNull(7)?.takeIf { it.isNotBlank() }?.let(LocalDate::parse),
+                f.getOrNull(8).orEmpty().split(',').filter { it.isNotBlank() }.map(LocalDate::parse).toSet(),
             )
         }
     }.getOrNull()

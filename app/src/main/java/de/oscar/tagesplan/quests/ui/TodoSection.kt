@@ -4,8 +4,9 @@
  */
 package de.oscar.tagesplan.quests.ui
 
+import de.oscar.tagesplan.global.logik.TaskRules.windowLabel
+import de.oscar.tagesplan.global.logik.TaskRules.taskLabel
 import java.time.LocalDate
-import de.oscar.tagesplan.global.logik.TaskRules.planLabel
 import de.oscar.tagesplan.global.logik.TaskRules.isOver
 import de.oscar.tagesplan.global.logik.TaskRules.isDueOn
 import de.oscar.tagesplan.global.logik.XpRules.budgetLeft
@@ -196,7 +197,7 @@ internal fun LazyListScope.todoSection(
 private fun todoHint(item: TodoItem, amount: Int, done: Boolean): String = listOfNotNull(
     item.time?.let(::formatClock),
     item.level.label,
-    planLabel(item.plan).takeIf { item.plan != TaskPlan.Daily },
+    taskLabel(item).takeIf { item.plan != TaskPlan.Daily || windowLabel(item) != null },
     when {
         done -> null
         amount == 0 -> "Tagesbudget voll"
@@ -223,7 +224,7 @@ private fun TodoEditRow(item: TodoItem, today: LocalDate, grip: @Composable () -
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(item.name, style = Type.RowTitle, color = if (over) Ink.Tertiary else Ink.Primary)
-                Text(listOfNotNull(item.level.label, planLabel(item.plan), "vorbei".takeIf { over }).joinToString(" · "), style = Type.RowHint, color = Ink.Tertiary)
+                Text(listOfNotNull(item.level.label, taskLabel(item), "vorbei".takeIf { over }).joinToString(" · "), style = Type.RowHint, color = Ink.Tertiary)
             }
             Text("›", style = Type.RowTitle, color = Ink.Tertiary)
         }

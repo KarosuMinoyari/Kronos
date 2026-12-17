@@ -118,11 +118,15 @@ object TaskRules {
      * @return true, wenn dran
      */
     fun isDueOn(item: TodoItem, date: LocalDate): Boolean = when (val p = item.plan) {
-        TaskPlan.Daily -> true
-        is TaskPlan.Weekdays -> date.dayOfWeek in p.days
+        TaskPlan.Daily -> inWindow(item, date)
+        is TaskPlan.Weekdays -> date.dayOfWeek in p.days && inWindow(item, date)
         is TaskPlan.Once -> p.date == date
         is TaskPlan.Span -> false
     }
+
+    /** Täglich und Wochentage: innerhalb von „von“ bis „bis“ und kein Ausnahmetag (ohne Angaben immer). */
+    private fun inWindow(item: TodoItem, date: LocalDate) =
+        (item.from == null || !date.isBefore(item.from)) && (item.to == null || !date.isAfter(item.to)) && date !in item.skip
 
     /**
      * Zeitraum einer längeren Aufgabe, der [date] enthält.
@@ -148,7 +152,8 @@ object TaskRules {
     private fun firstStart(span: TaskPlan.Span) = if (span.week) span.start.with(DayOfWeek.MONDAY) else span.start
 
     /**
-     * Ob eine Aufgabe nicht mehr kommt: längere ohne laufenden Zeitraum oder einmalige in der Vergangenheit.
+     * Ob eine Aufgabe nicht mehr kommt: längere ohne laufenden Zeitraum, einmalige in der Vergangenheit oder
+     * tägliche/Wochentags-Aufgabe nach ihrem „bis“.
      *
      * @param item Aufgabe
      * @param today heutiges Datum
@@ -157,7 +162,7 @@ object TaskRules {
     fun isOver(item: TodoItem, today: LocalDate): Boolean = when (val p = item.plan) {
         is TaskPlan.Once -> p.date.isBefore(today)
         is TaskPlan.Span -> periodOn(item, today) == null && !today.isBefore(firstStart(p))
-        else -> false
+        else -> item.to?.isBefore(today) == true
     }
 
     /**
@@ -217,6 +222,43 @@ object TaskRules {
         is TaskPlan.Once -> "%02d.%02d.".format(plan.date.dayOfMonth, plan.date.monthValue)
         is TaskPlan.Span -> (if (plan.week) "Woche" else "${plan.days} Tage") +
             (if (plan.target > 1) " · ${plan.target}×" else "") + (if (plan.repeat) " · wiederholt" else "")
+    }
+
+    /** „19.12.“ */
+    private fun short(d: LocalDate) = "%02d.%02d.".format(d.dayOfMonth, d.monthValue)
+
+    /**
+     * Zeitplan samt Zeitraum der Aufgabe („täglich · 19.12.–12.02. · ohne 01.01.“). Längere mit n Tagen nennen ihren
+     * Beginn, damit gleichnamige auseinanderzuhalten sind.
+     *
+     * @param item Aufgabe
+     * @return Text
+     */
+    fun taskLabel(item: TodoItem): String {
+        val start = (item.plan as? TaskPlan.Span)?.takeIf { !it.week }?.let { "ab ${short(it.start)}" }
+        return listOfNotNull(planLabel(item.plan), windowLabel(item) ?: start).joinToString(" · ")
+    }
+
+    /**
+     * Zeitraum und Ausnahmen bei täglich und Wochentagen.
+     *
+     * @param item Aufgabe
+     * @return Text, null = keine
+     */
+    fun windowLabel(item: TodoItem): String? {
+        if (item.plan !is TaskPlan.Daily && item.plan !is TaskPlan.Weekdays) return null
+        val range = when {
+            item.from != null && item.to != null -> "${short(item.from)}–${short(item.to)}"
+            item.from != null -> "ab ${short(item.from)}"
+            item.to != null -> "bis ${short(item.to)}"
+            else -> null
+        }
+        val skip = when (item.skip.size) {
+            0 -> null
+            in 1..2 -> "ohne " + item.skip.sorted().joinToString(", ") { short(it) }
+            else -> "ohne ${item.skip.size} Tage"
+        }
+        return listOfNotNull(range, skip).joinToString(" · ").ifEmpty { null }
     }
 
     /**

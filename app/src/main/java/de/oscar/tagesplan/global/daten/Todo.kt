@@ -3,6 +3,8 @@
  */
 package de.oscar.tagesplan.global.daten
 
+import de.oscar.tagesplan.global.logik.TaskImportRules.mergeTasks
+import de.oscar.tagesplan.global.logik.TaskMerge
 import java.time.LocalDate
 import de.oscar.tagesplan.global.logik.TaskPlan
 import de.oscar.tagesplan.global.logik.TaskLevel
@@ -27,7 +29,8 @@ val DefaultTodos: List<TodoItem> = listOf(
 /**
  * Eintrag der To-do-Liste. [id] nie ändern (gespeichert, verknüpft Abhaken und Wecker). [time] ordnet den Eintrag einer
  * Uhrzeit zu (nur Anzeige und Sortierung). Mahlzeiten bringen feste [points] (0 bis [MAX_TODO_POINTS]) und sind
- * täglich; eigene Aufgaben bringen XP nach [level] und sind nach [plan] dran.
+ * täglich; eigene Aufgaben bringen XP nach [level] und sind nach [plan] dran. [from], [to] und [skip] gibt es nur bei
+ * täglich und Wochentagen und nur aus einer importierten Datei.
  *
  * @property id eindeutige ID
  * @property name Name
@@ -35,6 +38,9 @@ val DefaultTodos: List<TodoItem> = listOf(
  * @property points Punkte (Mahlzeiten)
  * @property level Stufe (eigene Aufgaben)
  * @property plan Zeitplan (eigene Aufgaben)
+ * @property from gilt ab (eingeschlossen), null = offen
+ * @property to gilt bis (eingeschlossen), null = offen
+ * @property skip Ausnahmetage
  */
 data class TodoItem(
     val id: String,
@@ -43,6 +49,9 @@ data class TodoItem(
     val points: Int = 0,
     val level: TaskLevel = TaskLevel.Easy,
     val plan: TaskPlan = TaskPlan.Daily,
+    val from: LocalDate? = null,
+    val to: LocalDate? = null,
+    val skip: Set<LocalDate> = emptySet(),
 ) {
     /** Mahlzeit (Frühstück, Mittag, Abend): Teller auf Heute, feste Punkte, kein Budget. */
     val isMeal: Boolean get() = Meal.entries.any { it.todoId == id }
@@ -70,6 +79,18 @@ class TodoStore(context: Context) {
     fun load(): List<TodoItem> {
         val items = prefs.getString("items", null)?.let(::decodeTodos) ?: return DefaultTodos
         return if (prefs.getBoolean("ordered", false)) items else legacyTodoOrder(items)
+    }
+
+    /**
+     * Aufgaben aus einer Datei übernehmen (gleiche ID ersetzt, neue ans Ende) und speichern.
+     *
+     * @param incoming geprüfte Aufgaben
+     * @return Zählung
+     */
+    fun merge(incoming: List<TodoItem>): TaskMerge {
+        val (items, result) = mergeTasks(load(), incoming)
+        save(items)
+        return result
     }
 
     /**

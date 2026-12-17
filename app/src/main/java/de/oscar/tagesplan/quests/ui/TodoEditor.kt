@@ -4,6 +4,7 @@
  */
 package de.oscar.tagesplan.quests.ui
 
+import de.oscar.tagesplan.global.logik.TaskRules.windowLabel
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
@@ -116,6 +117,11 @@ internal fun TodoEditor(initial: TodoItem, canDelete: Boolean, onSave: (TodoItem
             Label("Wann")
             SortChips(PlanKind.entries, kind, { it.label }, title = "") { kind = it }
             Spacer(Modifier.height(10.dp))
+            // Zeitraum und Ausnahmen kommen nur aus einer Datei und bleiben beim Speichern.
+            windowLabel(initial.copy(plan = TaskPlan.Daily)).takeIf { kind == PlanKind.Daily || kind == PlanKind.Weekdays }?.let {
+                Text("Aus der Datei: $it", style = Type.RowHint, color = Ink.Tertiary)
+                Spacer(Modifier.height(6.dp))
+            }
             when (kind) {
                 PlanKind.Daily -> {}
                 PlanKind.Weekdays -> DayChips(days) { days = it }

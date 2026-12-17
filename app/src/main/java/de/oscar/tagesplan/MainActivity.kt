@@ -3,6 +3,7 @@
  */
 package de.oscar.tagesplan
 
+import de.oscar.tagesplan.global.daten.TodoStore
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -106,7 +107,7 @@ class MainActivity : ComponentActivity() {
             else -> return
         }
         val hadWeek = planStore.week() != null
-        notice = importShared(bytes, hadWeek, planStore::importWeek)
+        notice = importShared(bytes, hadWeek, planStore::importWeek, importTasks = TodoStore(this)::merge)
         if (notice?.error == false) {
             imported++
             LockCardService.refresh(this)

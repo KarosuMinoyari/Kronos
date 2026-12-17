@@ -36,5 +36,9 @@
         { "von": "09:00", "bis": "11:00", "titel": "Prüfung A", "ort": "Halle 1", "typ": "uni" }
       ]
     }
-  }
+  },
+  "aufgaben": [
+    { "titel": "Für Prüfung A lernen", "stufe": "schwer", "wann": "wochentage", "tage": ["sa", "so"], "von": "2027-01-16", "bis": "2027-02-14" },
+    { "titel": "Gym", "wann": "laenger", "von": "2027-01-04", "woche": true, "anzahl": 3, "wiederholen": true }
+  ]
 }
