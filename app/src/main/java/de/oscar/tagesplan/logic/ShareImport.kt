@@ -1,5 +1,6 @@
 package de.oscar.tagesplan.logic
 
+import de.oscar.tagesplan.data.TodoItem
 import org.json.JSONObject
 
 /*
@@ -31,34 +32,70 @@ fun extractJson(text: String): String {
     return if (from >= 0 && to > from) t.substring(from, to + 1) else t
 }
 
-/** Format am Inhalt erkennen: ein JSON-Objekt mit Feld „wochenplan“ ist ein Wochenplan (Version 1 und 2). */
+/** Format am Inhalt erkennen: ein JSON-Objekt mit Feld „wochenplan“, „daten“ oder „aufgaben“ ist eine Wochenplan-Datei. */
 fun detectImport(text: String): ImportKind {
     val root = runCatching { JSONObject(extractJson(text)) }.getOrNull() ?: return ImportKind.Unknown
-    return if (root.has("wochenplan") || root.has("daten")) ImportKind.WeekPlan else ImportKind.Unknown
+    return if (root.has("wochenplan") || root.has("daten") || root.has("aufgaben")) ImportKind.WeekPlan else ImportKind.Unknown
 }
 
 /**
  * Geteilten Inhalt übernehmen. [bytes] null = nicht lesbar. [hadWeek]: es gab schon einen Wochenplan (wird ersetzt).
- * [importWeek] ist der vorhandene Wochenplan-Import (prüft und speichert nur bei Erfolg). Fehler ändern nichts.
+ * [importWeek] ist der vorhandene Wochenplan-Import (prüft und speichert nur bei Erfolg), [importTasks] übernimmt
+ * die Aufgaben aus „aufgaben“. Fehler ändern nichts.
  */
-fun importShared(bytes: ByteArray?, hadWeek: Boolean, importWeek: (String) -> WeekImport): ImportNotice {
+fun importShared(
+    bytes: ByteArray?,
+    hadWeek: Boolean,
+    importWeek: (String) -> WeekImport,
+    importTasks: (List<TodoItem>) -> TaskMerge = { TaskMerge(0, it.size) },
+): ImportNotice {
     if (bytes == null) return ImportNotice("Die geteilte Datei ließ sich nicht öffnen.", error = true)
     if (bytes.size > MAX_IMPORT_BYTES) return ImportNotice("Die Datei ist zu groß (über 1 MB). Nichts geändert.", error = true)
-    val text = extractJson(bytes.toString(Charsets.UTF_8))
-    return when (detectImport(text)) {
-        ImportKind.WeekPlan -> when (val r = importWeek(text)) {
-            is WeekImport.Ok -> ImportNotice(importSummary(r, hadWeek), error = false)
-            is WeekImport.Error -> ImportNotice("Nicht übernommen: ${r.message} Der bisherige Plan bleibt.", error = true)
-        }
-        ImportKind.Unknown -> {
-            // Kein JSON: die bekannte Meldung des Wochenplan-Imports; gültiges JSON in fremdem Format: unbekannt.
-            val parsed = parseWeekPlan(text)
-            val reason = if (parsed is WeekImport.Error && runCatching { JSONObject(text) }.isFailure) parsed.message
-            else "Unbekanntes Format. Kronos kann Wochenpläne (Feld „wochenplan“ oder „daten“) übernehmen."
-            ImportNotice("Nicht übernommen: $reason Nichts geändert.", error = true)
-        }
-    }
+    return importText(bytes.toString(Charsets.UTF_8), hadWeek, importWeek, importTasks)
 }
+
+/**
+ * Text einer Wochenplan-Datei übernehmen (Teilen-Menü und Optionen). Erst werden die Aufgaben geprüft, dann der
+ * Wochenplan-Teil („wochenplan“, „daten“) geladen, zuletzt die Aufgaben gespeichert: ein Fehler irgendwo ändert nichts.
+ * [weekSummary] formuliert die Meldung zum Wochenplan-Teil.
+ */
+fun importText(
+    raw: String,
+    hadWeek: Boolean,
+    importWeek: (String) -> WeekImport,
+    importTasks: (List<TodoItem>) -> TaskMerge,
+    weekSummary: (WeekImport.Ok, Boolean) -> String = ::importSummary,
+): ImportNotice {
+    val text = extractJson(raw)
+    if (detectImport(text) == ImportKind.Unknown) {
+        // Kein JSON: die bekannte Meldung des Wochenplan-Imports; gültiges JSON in fremdem Format: unbekannt.
+        val parsed = parseWeekPlan(text)
+        val reason = if (parsed is WeekImport.Error && runCatching { JSONObject(text) }.isFailure) parsed.message
+        else "Unbekanntes Format. Kronos kann Wochenpläne (Feld „wochenplan“, „daten“ oder „aufgaben“) übernehmen."
+        return ImportNotice("Nicht übernommen: $reason Nichts geändert.", error = true)
+    }
+    val tasks = when (val t = parseTaskImport(text)) {
+        is TaskImport.Error -> return ImportNotice("Nicht übernommen: ${t.message} Nichts geändert.", error = true)
+        is TaskImport.Ok -> t.items
+        null -> null
+    }
+    val root = JSONObject(text)
+    val weekText = if (root.has("wochenplan") || root.has("daten")) {
+        when (val r = importWeek(text)) {
+            is WeekImport.Ok -> weekSummary(r, hadWeek)
+            is WeekImport.Error -> return ImportNotice("Nicht übernommen: ${r.message} Der bisherige Plan bleibt.", error = true)
+        }
+    } else null
+    val taskText = tasks?.let { taskSummary(importTasks(it)) }
+    return ImportNotice(listOfNotNull(weekText, taskText).joinToString(" "), error = false)
+}
+
+/** Meldung in Optionen → Wochenplan nach „Wochenplan laden“ (mit Zahl der Termine und Vorlagen). */
+fun weekLoadSummary(r: WeekImport.Ok, hadWeek: Boolean): String =
+    if (!r.hasWeek) importSummary(r, hadWeek = true)
+    else "Wochenplan geladen: ${r.week.days.values.sumOf { it.entries.size }} Termine, " +
+        "${r.week.days.values.count { it.template != null }} Tage mit eigener Vorlage" +
+        (if (r.newDates > 0) ", ${r.newDates} ${if (r.newDates == 1) "Datum" else "Daten"}." else ".")
 
 /** Meldung nach einem Import: Wochentage (ersetzt) und/oder einzelne Daten (ergänzt). */
 fun importSummary(r: WeekImport.Ok, hadWeek: Boolean): String {

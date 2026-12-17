@@ -40,11 +40,15 @@ fun moveTodo(items: List<TodoItem>, from: Int, to: Int): List<TodoItem> {
 /** Listen von vor 1.14.0 wurden nach Uhrzeit angezeigt: einmalig so übernehmen, Einträge ohne Uhrzeit ans Ende. */
 fun legacyTodoOrder(items: List<TodoItem>): List<TodoItem> = items.sortedBy { it.time ?: LocalTime.MAX }
 
-/** Eine Zeile pro Eintrag: ID, Uhrzeit (leer = keine), Punkte, Name, Stufe, Plan (seit 1.46.0; ältere Zeilen ohne die beiden). */
+/**
+ * Eine Zeile pro Eintrag: ID, Uhrzeit (leer = keine), Punkte, Name, Stufe, Plan (seit 1.46.0), von, bis, Ausnahmetage
+ * mit Komma (seit 1.49.0, leer = keine). Ältere Zeilen haben die hinteren Spalten nicht.
+ */
 fun encodeTodos(items: List<TodoItem>): String = items.joinToString("\n") {
     listOf(
         it.id, it.time?.let(::formatClock).orEmpty(), it.points.toString(), it.name.replace('\t', ' ').replace('\n', ' '),
         it.level.code.toString(), encodeTaskPlan(it.plan),
+        it.from?.toString().orEmpty(), it.to?.toString().orEmpty(), it.skip.sorted().joinToString(","),
     ).joinToString("\t")
 }
 
@@ -56,6 +60,9 @@ fun decodeTodos(text: String): List<TodoItem>? = runCatching {
         TodoItem(
             f[0], f[3], f[1].takeIf { it.isNotBlank() }?.let { parseClock(it)!! }, f[2].toInt().coerceIn(0, MAX_TODO_POINTS),
             TaskLevel.of(f.getOrNull(4)?.firstOrNull()), decodeTaskPlan(f.getOrNull(5)),
+            f.getOrNull(6)?.takeIf { it.isNotBlank() }?.let(LocalDate::parse),
+            f.getOrNull(7)?.takeIf { it.isNotBlank() }?.let(LocalDate::parse),
+            f.getOrNull(8).orEmpty().split(',').filter { it.isNotBlank() }.map(LocalDate::parse).toSet(),
         )
     }
 }.getOrNull()

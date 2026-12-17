@@ -2,7 +2,7 @@
 
 Kronos kann einen Wochenplan als JSON-Datei laden, auf zwei Wegen:
 - **Optionen → Tagesplan → Wochenplan → Wochenplan laden**.
-- **Teilen**: Datei oder Text (z. B. die Antwort aus einem KI-Chat) über das Android-Teilen-Menü an Kronos schicken, oder im Dateimanager „Öffnen mit Kronos“. Kronos erkennt den Wochenplan am Feld `wochenplan` oder `daten` (Version 1 bis 3), übernimmt ihn sofort und zeigt oben „Wochenplan übernommen: n Tage“ (beim Ersetzen mit dem Zusatz „bisherige Wochentage ersetzt“) bzw. „n Daten übernommen“. Ungültige oder fremde Inhalte ändern nichts und zeigen eine Fehlermeldung. Dateien über 1 MB werden abgelehnt. Gelesen werden nur lokale Inhalte, kein Netz; die Datei selbst wird nicht gespeichert (nur der geprüfte Wochenplan, wie beim Laden in den Optionen).
+- **Teilen**: Datei oder Text (z. B. die Antwort aus einem KI-Chat) über das Android-Teilen-Menü an Kronos schicken, oder im Dateimanager „Öffnen mit Kronos“. Kronos erkennt den Wochenplan am Feld `wochenplan`, `daten` oder `aufgaben` (Version 1 bis 3), übernimmt ihn sofort und zeigt oben „Wochenplan übernommen: n Tage“ (beim Ersetzen mit dem Zusatz „bisherige Wochentage ersetzt“) bzw. „n Daten übernommen“. Ungültige oder fremde Inhalte ändern nichts und zeigen eine Fehlermeldung. Dateien über 1 MB werden abgelehnt. Gelesen werden nur lokale Inhalte, kein Netz; die Datei selbst wird nicht gespeichert (nur der geprüfte Wochenplan, wie beim Laden in den Optionen).
 
 Jeder Wochentag kann zwei Dinge haben:
 - **Termine** (Uni, Pause, Mensa, Nachhilfe) mit Beginn und Ende.
@@ -20,6 +20,8 @@ Die App nimmt automatisch den heutigen Wochentag und baut den Tag so auf:
 „Eingefügt“ heißt: Während eines Termins wird der Termin angezeigt. An seinem Ende geht der Block weiter, der dort ohnehin laufen würde.
 
 Seit Version 3 gibt es außerdem **einzelne Daten und Zeiträume** (`daten`, z. B. Prüfung, Feiertag, Ferien), die dem Wochentag vorgehen, und einen **Gültigkeitszeitraum** der Wochentage (`zeitraum`, z. B. das Semester). Siehe [Daten](#daten-seit-version-3).
+
+Seit Kronos 1.49.0 kann dieselbe Datei auch **eigene Aufgaben** mitbringen (`aufgaben`, erscheinen im Quests-Tab). Siehe [Aufgaben](#aufgaben-seit-kronos-1490).
 
 ## Aufbau (Version 3)
 
@@ -188,6 +190,44 @@ So wird ein Tag mit Eintrag aufgebaut:
 - Einträge unter `daten` kommen immer zu den bisherigen dazu. Ein bisheriger Eintrag fällt weg, wenn ein neuer denselben Zeitraum hat oder sich mit ihm unerlaubt überschneidet. Liegt er ganz in einem neuen (oder umgekehrt), bleiben beide.
 - Einträge, die vor mehr als 40 Tagen endeten, fallen beim nächsten Laden weg (bis dahin braucht sie das Tages-Rating).
 - In den Optionen stehen die kommenden Daten; zweimal Tippen entfernt einen Eintrag, „Alle Daten entfernen“ alle (Wochentage bleiben).
+
+## Aufgaben (seit Kronos 1.49.0)
+
+Optionales Feld `aufgaben` (nur `"version": 3`): eine Liste eigener Aufgaben, dieselben wie im Quests-Tab unter „Bearbeiten“. Eine Datei darf nur `aufgaben` enthalten (dann bleibt der Wochenplan unverändert) oder sie zusammen mit `wochenplan`/`daten` bringen.
+
+```json
+{
+  "version": 3,
+  "aufgaben": [
+    { "titel": "Koffer packen", "wann": "einmal", "datum": "2026-12-20", "stufe": "mittel" },
+    { "titel": "2 h Lernen", "stufe": "schwer", "von": "2026-12-19", "bis": "2027-02-12", "ausser": ["2027-01-01"] },
+    { "titel": "2 h Lernen (Wochenende)", "wann": "wochentage", "tage": ["sa", "so"], "von": "2027-01-16", "bis": "2027-02-07" },
+    { "titel": "Miete überweisen", "wann": "laenger", "von": "2026-12-22", "dauer": 10 },
+    { "titel": "Gym", "wann": "laenger", "von": "2026-12-21", "woche": true, "anzahl": 3, "wiederholen": true }
+  ]
+}
+```
+
+| Feld | Pflicht | Bedeutung |
+|------|---------|-----------|
+| `titel` | ja | Name der Aufgabe. |
+| `stufe` | nein | `leicht` (10 XP, Standard), `mittel` (15), `schwer` (20); längere Aufgaben ×3. |
+| `uhrzeit` | nein | `"HH:MM"`, nur Anzeige und Sortierung. |
+| `wann` | nein | `taeglich` (Standard), `wochentage`, `einmal`, `laenger` (auch mit Umlauten geschrieben). |
+| `datum` | bei `einmal` | Der Tag der Aufgabe. |
+| `tage` | bei `wochentage` | Liste aus `mo`, `di`, `mi`, `do`, `fr`, `sa`, `so`. |
+| `von`, `bis` | nein | Bei `taeglich`/`wochentage`: gilt nur von … bis (beide eingeschlossen, je optional). Bei `laenger`: `von` ist der Beginn (Pflicht), `bis` gibt es dort nicht. |
+| `ausser` | nein | Bei `taeglich`/`wochentage`: Liste von Daten, an denen die Aufgabe nicht dran ist. |
+| `dauer` | nein | Bei `laenger`: 1–28 Tage (Standard 7). |
+| `woche` | nein | Bei `laenger`: `true` = Kalenderwoche Mo–So statt `dauer`. |
+| `anzahl` | nein | Bei `laenger`: wie oft bis fertig, 1–20 (Standard 1). |
+| `wiederholen` | nein | Bei `laenger`: `true` = danach beginnt gleich der nächste Zeitraum. |
+| `id` | nein | Eigene Kennung (a–z, 0–9, `-`, `_`). Ohne: aus Titel und Beginn gebildet. |
+
+- Daten wie überall als `"2026-12-17"` oder `"17.12.2026"`. Felder, die zur gewählten Art nicht passen, und unbekannte Felder werden mit Fehlermeldung abgelehnt („Aufgabe 3 („Koffer packen“): …“).
+- **Nochmal laden** ersetzt Aufgaben mit derselben Kennung an ihrem Platz (Haken und Fortschritt bleiben), neue kommen ans Ende. Selbst angelegte Aufgaben bleiben unberührt. Aufgaben, die in einer neuen Datei fehlen, werden nicht gelöscht (von Hand unter „Bearbeiten“). Zwei Aufgaben mit gleichem Titel und Beginn brauchen deshalb ein eigenes `id`.
+- Zeitraum und Ausnahmen kommen nur aus der Datei; der Editor zeigt sie („Aus der Datei: …“) und behält sie beim Speichern. Nach `bis` gilt die Aufgabe als „vorbei“.
+- Erst werden die Aufgaben geprüft, dann der Wochenplan-Teil geladen, zuletzt die Aufgaben gespeichert: ein Fehler irgendwo ändert nichts. Meldung z. B. „67 Daten übernommen. Wochentage unverändert. 14 Aufgaben übernommen.“
 
 ## Regeln
 

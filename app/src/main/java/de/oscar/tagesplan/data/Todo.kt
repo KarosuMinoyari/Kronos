@@ -3,7 +3,9 @@ package de.oscar.tagesplan.data
 import android.content.Context
 import de.oscar.tagesplan.logic.Meal
 import de.oscar.tagesplan.logic.TaskLevel
+import de.oscar.tagesplan.logic.TaskMerge
 import de.oscar.tagesplan.logic.TaskPlan
+import de.oscar.tagesplan.logic.mergeTasks
 import de.oscar.tagesplan.logic.decodeTodos
 import de.oscar.tagesplan.logic.encodeTodos
 import de.oscar.tagesplan.logic.legacyTodoOrder
@@ -13,7 +15,8 @@ import java.time.LocalTime
 /**
  * Eintrag der To-do-Liste. [id] nie ändern (gespeichert, verknüpft Abhaken und Wecker). [time] ordnet einer Uhrzeit zu
  * (nur Anzeige und Sortierung). Mahlzeiten bringen feste [points] (0 bis [MAX_TODO_POINTS]); eigene Aufgaben XP nach
- * [level] und sind nach [plan] dran (seit 1.46.0, vorher immer täglich mit Punkten).
+ * [level] und sind nach [plan] dran (seit 1.46.0, vorher immer täglich mit Punkten). Nur bei täglich und Wochentagen
+ * (seit 1.49.0, aus dem Import): gilt von [from] bis [to] (eingeschlossen, null = offen), nicht an den Tagen in [skip].
  */
 data class TodoItem(
     val id: String,
@@ -22,6 +25,9 @@ data class TodoItem(
     val points: Int = 0,
     val level: TaskLevel = TaskLevel.Easy,
     val plan: TaskPlan = TaskPlan.Daily,
+    val from: LocalDate? = null,
+    val to: LocalDate? = null,
+    val skip: Set<LocalDate> = emptySet(),
 ) {
     /** Mahlzeit (Frühstück, Mittag, Abend): Teller auf Heute, feste Punkte, kein Budget. */
     val isMeal: Boolean get() = Meal.entries.any { it.todoId == id }
@@ -51,6 +57,13 @@ class TodoStore(context: Context) {
     fun load(): List<TodoItem> {
         val items = prefs.getString("items", null)?.let(::decodeTodos) ?: return DefaultTodos
         return if (prefs.getBoolean("ordered", false)) items else legacyTodoOrder(items)
+    }
+
+    /** Aufgaben aus einer Datei übernehmen (gleiche ID ersetzt, neue ans Ende) und speichern. */
+    fun merge(incoming: List<TodoItem>): TaskMerge {
+        val (items, result) = mergeTasks(load(), incoming)
+        save(items)
+        return result
     }
 
     fun save(items: List<TodoItem>) {

@@ -73,7 +73,7 @@ import de.oscar.tagesplan.lock.LockCardService
 import de.oscar.tagesplan.logic.formatClock
 import de.oscar.tagesplan.logic.parseClock
 import de.oscar.tagesplan.logic.validatePlan
-import de.oscar.tagesplan.logic.WeekImport
+import de.oscar.tagesplan.logic.ImportNotice
 import de.oscar.tagesplan.logic.MAX_IMPORT_BYTES
 import de.oscar.tagesplan.data.readImport
 import de.oscar.tagesplan.logic.EFFECT_AUTO
@@ -97,7 +97,6 @@ import java.time.LocalDate
 import de.oscar.tagesplan.logic.WeekPlan
 import de.oscar.tagesplan.logic.DateMode
 import de.oscar.tagesplan.logic.dateLabel
-import de.oscar.tagesplan.logic.importSummary
 import de.oscar.tagesplan.logic.dayName
 import de.oscar.tagesplan.logic.timeOf
 import java.time.DayOfWeek
@@ -133,7 +132,7 @@ fun SettingsScreen(
     plan: List<PlanBlock>,
     onPlanChange: (List<PlanBlock>?) -> Unit,
     week: WeekPlan?,
-    onImportWeek: (String) -> WeekImport,
+    onImportWeek: (String) -> ImportNotice,
     onClearWeek: () -> Unit,
     onRemoveDate: (String?) -> Unit,
     points: Int,
@@ -604,7 +603,7 @@ private fun PlanEditor(plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>?) -
 
 /** Wochenplan als JSON-Datei laden (Format: docs/wochenplan-format.md), Übersicht je Tag, entfernen. */
 @Composable
-private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport, onClear: () -> Unit, onRemoveDate: (String?) -> Unit, kitchenOn: Boolean) {
+private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> ImportNotice, onClear: () -> Unit, onRemoveDate: (String?) -> Unit, kitchenOn: Boolean) {
     val context = LocalContext.current
     var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) } // Text, Fehler?
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -613,15 +612,7 @@ private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport,
         message = when {
             bytes == null -> "Die Datei ließ sich nicht öffnen." to true
             bytes.size > MAX_IMPORT_BYTES -> "Die Datei ist zu groß (über 1 MB)." to true
-            else -> when (val r = onImport(bytes.toString(Charsets.UTF_8))) {
-                is WeekImport.Ok -> (
-                    if (!r.hasWeek) importSummary(r, hadWeek = true)
-                    else "Wochenplan geladen: ${r.week.days.values.sumOf { it.entries.size }} Termine, " +
-                        "${r.week.days.values.count { it.template != null }} Tage mit eigener Vorlage" +
-                        (if (r.newDates > 0) ", ${r.newDates} ${if (r.newDates == 1) "Datum" else "Daten"}." else ".")
-                    ) to false
-                is WeekImport.Error -> "Nicht geladen: ${r.message} Der bisherige Plan bleibt." to true
-            }
+            else -> onImport(bytes.toString(Charsets.UTF_8)).let { it.text to it.error }
         }
     }
     val template = remember { context.resources.openRawResource(R.raw.wochenplan_vorlage).use { it.readBytes().toString(Charsets.UTF_8) } }
@@ -632,7 +623,8 @@ private fun WeekImportSection(week: WeekPlan?, onImport: (String) -> WeekImport,
     }
     Text(
         "Termine je Wochentag aus einer JSON-Datei, auf Wunsch mit eigener Tagesvorlage. Sie liegen über dem Tagesplan des Tages; an Tagen ohne Eintrag gilt der normale Tagesplan. " +
-            "Einzelne Daten und Zeiträume (z. B. Prüfung, Feiertag, Ferien) gehen dem Wochentag vor.",
+            "Einzelne Daten und Zeiträume (z. B. Prüfung, Feiertag, Ferien) gehen dem Wochentag vor. " +
+            "Eigene Aufgaben aus der Datei („aufgaben“) kommen in die Quests; nochmal laden ersetzt sie, statt sie zu verdoppeln.",
         style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp),
     )
     if (week != null && (week.validFrom != null || week.validTo != null)) {

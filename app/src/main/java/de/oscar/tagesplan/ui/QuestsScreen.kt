@@ -121,7 +121,8 @@ import de.oscar.tagesplan.logic.levelFor
 import de.oscar.tagesplan.logic.longQuest
 import de.oscar.tagesplan.logic.parseTaskDate
 import de.oscar.tagesplan.logic.periodOn
-import de.oscar.tagesplan.logic.planLabel
+import de.oscar.tagesplan.logic.taskLabel
+import de.oscar.tagesplan.logic.windowLabel
 import de.oscar.tagesplan.logic.progressKey
 import de.oscar.tagesplan.logic.seasonOf
 import de.oscar.tagesplan.logic.seasonResult
@@ -758,7 +759,7 @@ private fun DragGrip(onStart: () -> Unit, onDrag: (Float) -> Unit, onEnd: () -> 
 private fun todoHint(item: TodoItem, amount: Int, done: Boolean): String? = listOfNotNull(
     item.time?.let(::formatClock),
     item.level.label,
-    planLabel(item.plan).takeIf { item.plan != TaskPlan.Daily },
+    taskLabel(item).takeIf { item.plan != TaskPlan.Daily || windowLabel(item) != null },
     when {
         done -> null
         amount == 0 -> "Tagesbudget voll"
@@ -778,7 +779,7 @@ private fun TodoEditRow(item: TodoItem, today: LocalDate, grip: @Composable () -
             Column(Modifier.weight(1f)) {
                 Text(item.name, style = Type.RowTitle, color = if (item.isOver(today)) Ink.Tertiary else Ink.Primary)
                 Text(
-                    listOfNotNull(item.level.label, planLabel(item.plan), "vorbei".takeIf { item.isOver(today) }).joinToString(" · "),
+                    listOfNotNull(item.level.label, taskLabel(item), "vorbei".takeIf { item.isOver(today) }).joinToString(" · "),
                     style = Type.RowHint, color = Ink.Tertiary,
                 )
             }
@@ -841,6 +842,15 @@ internal fun TodoEditor(initial: TodoItem, canDelete: Boolean, onSave: (TodoItem
             when (kind) {
                 PlanKind.Daily -> Text("Jeden Tag. XP zählen zum Tagesbudget von $OWN_DAILY_BUDGET XP.", style = Type.RowHint, color = Ink.Tertiary)
                 PlanKind.Weekdays -> DayChips(days) { days = it }
+                else -> {}
+            }
+            // Zeitraum und Ausnahmen kommen nur aus einer Datei (Optionen → Tagesplan → Wochenplan) und bleiben beim Speichern.
+            windowLabel(initial.copy(plan = TaskPlan.Daily)).takeIf { kind == PlanKind.Daily || kind == PlanKind.Weekdays }?.let {
+                Spacer(Modifier.height(6.dp))
+                Text("Aus der Datei: $it", style = Type.RowHint, color = Ink.Tertiary)
+            }
+            when (kind) {
+                PlanKind.Daily, PlanKind.Weekdays -> {}
                 PlanKind.Once -> Field("Datum (TT.MM.JJJJ)", date, { date = it }, KeyboardType.Number, mono = true)
                 PlanKind.Span -> {
                     SortChips(listOf(true, false), week, { if (it) "Kalenderwoche" else "Tage" }, title = "Zeitraum") { week = it }

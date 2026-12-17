@@ -86,7 +86,8 @@ import de.oscar.tagesplan.logic.dinnerHint
 import de.oscar.tagesplan.logic.dinnerOn
 import de.oscar.tagesplan.logic.millisToNextMinute
 import de.oscar.tagesplan.logic.planStatusAt
-import de.oscar.tagesplan.logic.WeekImport
+import de.oscar.tagesplan.logic.importText
+import de.oscar.tagesplan.logic.weekLoadSummary
 import de.oscar.tagesplan.update.AutoUpdate
 import de.oscar.tagesplan.data.RatingStore
 import de.oscar.tagesplan.logic.LockEffect
@@ -170,6 +171,8 @@ fun KronosApp(
     var preview by remember { mutableStateOf<ShopItem?>(null) }
     val todoStore = remember { TodoStore(context) }
     var todos by remember { mutableStateOf(todoStore.load()) }
+    // Import über das Teilen-Menü kann auch Aufgaben gebracht haben.
+    LaunchedEffect(imported) { if (imported > 0) todos = todoStore.load() }
     val view = remember { ViewStore(context) }
     val todoUi = remember { TodoUi(view.todoSort) }
     var questSort by remember { mutableStateOf(view.questSort) }
@@ -273,9 +276,13 @@ fun KronosApp(
                             onPlanChange = changePlan,
                             week = week,
                             onImportWeek = { json ->
-                                planStore.importWeek(json).also {
-                                    if (it is WeekImport.Ok) {
-                                        week = it.week
+                                importText(
+                                    json, hadWeek = week != null, importWeek = planStore::importWeek,
+                                    importTasks = { items -> todoStore.merge(items).also { todos = todoStore.load() } },
+                                    weekSummary = ::weekLoadSummary,
+                                ).also {
+                                    if (!it.error) {
+                                        week = planStore.week()
                                         LockCardService.refresh(context)
                                         Alarm.sync(context) // Block-Wecker des neuen Wochenplans ersetzen die alten
                                         de.oscar.tagesplan.alarm.EveningReminder.sync(context)

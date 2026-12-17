@@ -15,6 +15,7 @@ import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.alarm.Alarm
 import de.oscar.tagesplan.data.QuestStore
 import de.oscar.tagesplan.data.ShopStore
+import de.oscar.tagesplan.data.TodoStore
 import de.oscar.tagesplan.data.readImport
 import de.oscar.tagesplan.lock.LockCardService
 import de.oscar.tagesplan.logic.ImportNotice
@@ -26,7 +27,7 @@ class MainActivity : ComponentActivity() {
     // Nur während die App sichtbar ist, läuft die Minuten-Aktualisierung.
     // Nicht "visible" nennen: kollidiert mit Activity.setVisible() (Build-Fehler).
     private var shown by mutableStateOf(false)
-    // Ergebnis eines Imports über das Teilen-Menü; imported zählt hoch, damit die App den Wochenplan neu lädt.
+    // Ergebnis eines Imports über das Teilen-Menü; imported zählt hoch, damit die App Wochenplan und Aufgaben neu lädt.
     private var notice by mutableStateOf<ImportNotice?>(null)
     private var imported by mutableIntStateOf(0)
     private lateinit var planStore: PlanStore
@@ -77,7 +78,7 @@ class MainActivity : ComponentActivity() {
             else -> return
         }
         val hadWeek = planStore.week() != null
-        notice = importShared(bytes, hadWeek, planStore::importWeek)
+        notice = importShared(bytes, hadWeek, planStore::importWeek, importTasks = TodoStore(this)::merge)
         if (notice?.error == false) {
             imported++
             LockCardService.refresh(this)
