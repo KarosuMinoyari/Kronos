@@ -110,7 +110,7 @@
             android:exported="false" />
 
         <activity
-            android:name=".night.NightClockActivity"
+            android:name=".nachtmodus.ui.NightClockActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
@@ -119,11 +119,11 @@
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 
         <receiver
-            android:name=".night.NightClockReceiver"
+            android:name=".nachtmodus.logik.NightClockReceiver"
             android:exported="false" />
 
         <activity
-            android:name=".night.BlockActivity"
+            android:name=".nachtmodus.ui.BlockActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"

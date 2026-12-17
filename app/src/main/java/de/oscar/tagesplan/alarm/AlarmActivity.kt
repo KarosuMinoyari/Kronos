@@ -1,6 +1,8 @@
+/*
+ * Vollbild-Wecker über dem Sperrbildschirm.
+ */
 package de.oscar.tagesplan.alarm
 
-import de.oscar.tagesplan.logic.SNOOZE_MINUTES
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -35,13 +37,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.oscar.tagesplan.logic.formatClock
-import de.oscar.tagesplan.ui.Label
-import de.oscar.tagesplan.ui.rememberNow
-import de.oscar.tagesplan.ui.theme.BlockColors
-import de.oscar.tagesplan.ui.theme.Ink
-import de.oscar.tagesplan.ui.theme.TagesplanTheme
-import de.oscar.tagesplan.ui.theme.Type
+import de.oscar.tagesplan.global.logik.PlanClock.formatClock
+import de.oscar.tagesplan.global.logik.WakeRules.SNOOZE_MINUTES
+import de.oscar.tagesplan.global.ui.Label
+import de.oscar.tagesplan.global.ui.rememberNow
+import de.oscar.tagesplan.global.ui.theme.BlockColors
+import de.oscar.tagesplan.global.ui.theme.Ink
+import de.oscar.tagesplan.global.ui.theme.TagesplanTheme
+import de.oscar.tagesplan.global.ui.theme.Type
 import kotlinx.coroutines.delay
 
 /** Vollbild-Wecker über dem Sperrbildschirm: große Uhrzeit, ein Knopf „Aufstehen“, danach kurz die Morgen-Wertung. */

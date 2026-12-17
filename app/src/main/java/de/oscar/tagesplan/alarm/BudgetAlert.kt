@@ -1,3 +1,6 @@
+/*
+ * Benachrichtigung bei fast ausgeschöpftem Monatsbudget.
+ */
 package de.oscar.tagesplan.alarm
 
 import android.app.Notification
@@ -8,11 +11,11 @@ import android.content.Context
 import android.content.Intent
 import de.oscar.tagesplan.MainActivity
 import de.oscar.tagesplan.R
-import de.oscar.tagesplan.data.KitchenStore
-import de.oscar.tagesplan.data.MealStore
-import de.oscar.tagesplan.logic.budgetReached
-import de.oscar.tagesplan.logic.formatEuro
-import de.oscar.tagesplan.logic.monthSpent
+import de.oscar.tagesplan.kueche.daten.KitchenStore
+import de.oscar.tagesplan.kueche.daten.MealStore
+import de.oscar.tagesplan.kueche.logik.MealCosts.formatEuro
+import de.oscar.tagesplan.kueche.logik.SnackBudget.budgetReached
+import de.oscar.tagesplan.kueche.logik.SnackBudget.monthSpent
 import java.time.LocalDate
 import java.time.YearMonth
 

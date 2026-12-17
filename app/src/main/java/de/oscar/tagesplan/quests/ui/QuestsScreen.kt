@@ -1,0 +1,68 @@
+/*
+ * Tab Quests.
+ */
+package de.oscar.tagesplan.quests.ui
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import de.oscar.tagesplan.global.daten.ExtraQuests
+import de.oscar.tagesplan.global.daten.Quest
+import de.oscar.tagesplan.global.daten.RatedDay
+import de.oscar.tagesplan.global.logik.QuestSort
+import de.oscar.tagesplan.global.ui.Label
+import de.oscar.tagesplan.global.ui.SectionHeader
+import de.oscar.tagesplan.global.ui.SortChips
+import de.oscar.tagesplan.global.ui.theme.Ink
+import de.oscar.tagesplan.global.ui.theme.Type
+import de.oscar.tagesplan.quests.logik.QuestSorting.sortQuests
+import java.time.LocalDate
+
+/**
+ * Quests: Morgen-Wertung des Weckers und freiwillige Extra-Quests (sortierbar). Das Guthaben steht oben in der Kopfzeile.
+ * Die tägliche To-do-Liste liegt seit 1.15.0 in der Küche ([todoSection]).
+ */
+@Composable
+fun QuestsScreen(
+    doneToday: Set<String>,
+    settledDone: Set<String>,
+    onToggle: (Quest) -> Unit,
+    sort: QuestSort,
+    onSort: (QuestSort) -> Unit,
+    morningSummary: String? = null,
+    rating: RatedDay? = null,
+    streak: Int = 0,
+    ratings: Map<LocalDate, Int> = emptyMap(),
+    today: LocalDate = LocalDate.now(),
+    todos: LazyListScope.() -> Unit = {},
+) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 32.dp)) {
+        item {
+            Text("Kein Muss. Nur Bonus.", style = Type.Hint, color = Ink.Tertiary)
+            rating?.let { DayRatingCard(it, streak) }
+            StreakOverview(ratings, today)
+            morningSummary?.let {
+                Spacer(Modifier.height(28.dp))
+                Label("Heute Morgen")
+                Spacer(Modifier.height(8.dp))
+                it.lines().forEach { line -> Text(line, style = Type.RowHint, color = Ink.Secondary) }
+            }
+            SectionHeader("Extra-Quests", "heute ${ExtraQuests.count { it.id in doneToday }}/${ExtraQuests.size}")
+            SortChips(QuestSort.entries, sort, { it.label }, onSelect = onSort)
+        }
+        // Sortiert nach dem „gesetzten“ Stand: eine gerade abgehakte Quest springt erst nach ihrer Animation.
+        items(sortQuests(ExtraQuests, sort, settledDone), key = { it.id }) { quest ->
+            QuestRow(quest, done = quest.id in doneToday, onToggle = { onToggle(quest) }, modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = glideSpec()))
+        }
+        todos()
+    }
+}

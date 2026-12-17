@@ -1,0 +1,50 @@
+/*
+ * Plant den Start der Nachtuhr.
+ */
+package de.oscar.tagesplan.nachtmodus.logik
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import de.oscar.tagesplan.alarm.Alarm
+import de.oscar.tagesplan.global.daten.PlanStore
+import de.oscar.tagesplan.global.logik.WakeRules.wakeBlock
+import de.oscar.tagesplan.nachtmodus.daten.NightStore
+import de.oscar.tagesplan.nachtmodus.logik.NightMode.NIGHT_END_FALLBACK
+import de.oscar.tagesplan.nachtmodus.logik.NightMode.nextStart
+import de.oscar.tagesplan.nachtmodus.ui.NightClockActivity
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+
+/** Die Nacht endet zur Aufstehzeit des Tagesplans (wie der Wecker). */
+fun nightEnd(context: Context): LocalTime = wakeBlock(PlanStore(context).load())?.start ?: NIGHT_END_FALLBACK
+
+/** Startet die Nachtuhr zur eingestellten Zeit (eigener Alarm, unabhängig vom Wecker). */
+object NightClock {
+    private fun intent(context: Context) =
+        PendingIntent.getBroadcast(context, 0, Intent(context, NightClockReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    fun sync(context: Context) {
+        val am = context.getSystemService(AlarmManager::class.java)
+        val store = NightStore(context)
+        am.cancel(intent(context))
+        if (!store.clockOn) return
+        val at = nextStart(LocalDateTime.now(), store.clockFrom).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        if (Alarm.canExact(context)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent(context))
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent(context))
+    }
+}
+
+class NightClockReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        // Ohne „Über anderen Apps anzeigen“ blockiert Android den Start aus dem Hintergrund.
+        if (NightStore(context).clockOn && Settings.canDrawOverlays(context)) {
+            context.startActivity(Intent(context, NightClockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        NightClock.sync(context)
+    }
+}

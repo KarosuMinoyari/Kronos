@@ -1,3 +1,6 @@
+/*
+ * Plant den einen Systemwecker und empfängt ihn.
+ */
 package de.oscar.tagesplan.alarm
 
 import android.app.AlarmManager
@@ -7,17 +10,17 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import de.oscar.tagesplan.MainActivity
-import de.oscar.tagesplan.data.PlanStore
-import de.oscar.tagesplan.data.Quest
-import de.oscar.tagesplan.data.QuestStore
-import de.oscar.tagesplan.data.RatingStore
-import de.oscar.tagesplan.logic.REPEAT_LIMIT_MINUTES
-import de.oscar.tagesplan.logic.SNOOZE_MINUTES
-import de.oscar.tagesplan.logic.breakfastDone
-import de.oscar.tagesplan.logic.formatClock
-import de.oscar.tagesplan.logic.nextBlockAlarm
-import de.oscar.tagesplan.logic.nextWakeTime
-import de.oscar.tagesplan.logic.scoreMorning
+import de.oscar.tagesplan.global.daten.PlanStore
+import de.oscar.tagesplan.global.daten.Quest
+import de.oscar.tagesplan.global.daten.QuestStore
+import de.oscar.tagesplan.global.daten.RatingStore
+import de.oscar.tagesplan.global.logik.PlanClock.formatClock
+import de.oscar.tagesplan.global.logik.TodoRules.breakfastDone
+import de.oscar.tagesplan.global.logik.WakeRules.REPEAT_LIMIT_MINUTES
+import de.oscar.tagesplan.global.logik.WakeRules.SNOOZE_MINUTES
+import de.oscar.tagesplan.global.logik.WakeRules.nextWakeTime
+import de.oscar.tagesplan.global.logik.WakeRules.scoreMorning
+import de.oscar.tagesplan.global.logik.WeekRules.nextBlockAlarm
 import java.time.LocalDateTime
 import java.time.ZoneId
 

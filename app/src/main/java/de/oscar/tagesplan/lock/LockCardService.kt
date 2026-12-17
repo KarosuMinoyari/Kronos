@@ -1,3 +1,6 @@
+/*
+ * Vordergrunddienst der Sperrbildschirm-Karte und Empfänger für den Neustart.
+ */
 package de.oscar.tagesplan.lock
 
 import android.app.Notification
@@ -22,12 +25,17 @@ import de.oscar.tagesplan.MainActivity
 import de.oscar.tagesplan.R
 import de.oscar.tagesplan.alarm.Alarm
 import de.oscar.tagesplan.alarm.AlarmStore
+import de.oscar.tagesplan.alarm.EveningReminder
+import de.oscar.tagesplan.alarm.KitchenReminder
+import de.oscar.tagesplan.alarm.RecapReminder
 import de.oscar.tagesplan.alarm.ScreenLog
-import de.oscar.tagesplan.data.PlanStore
-import de.oscar.tagesplan.logic.formatClock
-import de.oscar.tagesplan.logic.formatRemaining
-import de.oscar.tagesplan.logic.millisToNextMinute
-import de.oscar.tagesplan.logic.planStatusAt
+import de.oscar.tagesplan.global.daten.PlanStore
+import de.oscar.tagesplan.global.logik.PlanClock.formatClock
+import de.oscar.tagesplan.global.logik.PlanClock.formatRemaining
+import de.oscar.tagesplan.global.logik.PlanClock.millisToNextMinute
+import de.oscar.tagesplan.global.logik.PlanClock.planStatusAt
+import de.oscar.tagesplan.nachtmodus.logik.NightClock
+import de.oscar.tagesplan.nachtmodus.ui.NightClockActivity
 import java.time.LocalTime
 
 /**
@@ -102,7 +110,7 @@ class LockCardService : Service() {
         // Ohne "Über anderen Apps anzeigen" blockiert Android den Start aus dem Hintergrund.
         if (!Settings.canDrawOverlays(this)) return
         // Die Nachtuhr bleibt oben, bis sie weggewischt wird.
-        if (de.oscar.tagesplan.night.NightClockActivity.open) return
+        if (NightClockActivity.open) return
         // Nicht über ein laufendes Telefonat legen (Näherungssensor schaltet den Bildschirm aus).
         val mode = getSystemService(AudioManager::class.java).mode
         if (mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_RINGTONE) return
@@ -168,9 +176,9 @@ class BootReceiver : BroadcastReceiver() {
         if (!ok) return
         if (LockCardService.shouldRun(context)) context.startForegroundService(Intent(context, LockCardService::class.java))
         Alarm.sync(context)
-        de.oscar.tagesplan.alarm.KitchenReminder.sync(context)
-        de.oscar.tagesplan.alarm.EveningReminder.sync(context)
-        de.oscar.tagesplan.alarm.RecapReminder.sync(context)
-        de.oscar.tagesplan.night.NightClock.sync(context)
+        KitchenReminder.sync(context)
+        EveningReminder.sync(context)
+        RecapReminder.sync(context)
+        NightClock.sync(context)
     }
 }

@@ -1,3 +1,6 @@
+/*
+ * Einstieg der App: startet die Oberfläche und verarbeitet Intents (Teilen-Import, Rückblick).
+ */
 package de.oscar.tagesplan
 
 import android.content.Intent
@@ -11,16 +14,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import de.oscar.tagesplan.data.PlanStore
 import de.oscar.tagesplan.alarm.Alarm
-import de.oscar.tagesplan.data.QuestStore
-import de.oscar.tagesplan.data.ShopStore
-import de.oscar.tagesplan.data.readImport
+import de.oscar.tagesplan.alarm.EveningReminder
+import de.oscar.tagesplan.alarm.KitchenReminder
+import de.oscar.tagesplan.alarm.RecapReminder
+import de.oscar.tagesplan.app.KronosApp
+import de.oscar.tagesplan.global.daten.PlanStore
+import de.oscar.tagesplan.global.daten.QuestStore
+import de.oscar.tagesplan.global.daten.ShopStore
+import de.oscar.tagesplan.global.ui.theme.TagesplanTheme
+import de.oscar.tagesplan.kueche.ui.RecapRequest
 import de.oscar.tagesplan.lock.LockCardService
-import de.oscar.tagesplan.logic.ImportNotice
-import de.oscar.tagesplan.logic.importShared
-import de.oscar.tagesplan.ui.KronosApp
-import de.oscar.tagesplan.ui.theme.TagesplanTheme
+import de.oscar.tagesplan.nachtmodus.logik.NightClock
+import de.oscar.tagesplan.tagesplan.daten.ImportReader.readImport
+import de.oscar.tagesplan.tagesplan.logik.ImportNotice
+import de.oscar.tagesplan.tagesplan.logik.ShareImport.importShared
 
 class MainActivity : ComponentActivity() {
     // Nur während die App sichtbar ist, läuft die Minuten-Aktualisierung.
@@ -39,10 +47,10 @@ class MainActivity : ComponentActivity() {
         // Dienst nach App-Start sicher laufen lassen, falls das System ihn beendet hat.
         LockCardService.sync(this)
         Alarm.sync(this)
-        de.oscar.tagesplan.alarm.KitchenReminder.sync(this)
-        de.oscar.tagesplan.alarm.EveningReminder.sync(this)
-        de.oscar.tagesplan.alarm.RecapReminder.sync(this)
-        de.oscar.tagesplan.night.NightClock.sync(this)
+        KitchenReminder.sync(this)
+        EveningReminder.sync(this)
+        RecapReminder.sync(this)
+        NightClock.sync(this)
         // Nur beim ersten Start mit diesem Intent: nach Drehen (savedInstanceState) nicht nochmal importieren.
         if (savedInstanceState == null) {
             handleShare(intent)
@@ -66,7 +74,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleRecap(intent: Intent?) {
-        if (intent?.getBooleanExtra(de.oscar.tagesplan.alarm.RecapReminder.OPEN_RECAP, false) == true) de.oscar.tagesplan.ui.RecapRequest.pending = true
+        if (intent?.getBooleanExtra(RecapReminder.OPEN_RECAP, false) == true) RecapRequest.pending = true
     }
 
     /** Geteilte Datei (oder geteilter Text) direkt einlesen. Nur lokale Inhalte, nie Netz; die Datei wird nicht gespeichert. */
@@ -83,7 +91,7 @@ class MainActivity : ComponentActivity() {
             imported++
             LockCardService.refresh(this)
             Alarm.sync(this) // Block-Wecker des neuen Wochenplans
-            de.oscar.tagesplan.alarm.EveningReminder.sync(this)
+            EveningReminder.sync(this)
         }
     }
 

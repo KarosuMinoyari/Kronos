@@ -1,0 +1,36 @@
+/*
+ * Zeitregeln des Nachtmodus.
+ */
+package de.oscar.tagesplan.nachtmodus.logik
+
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+/** Zeitregeln des Nachtmodus. */
+object NightMode {
+    val DEFAULT_CLOCK_FROM: LocalTime = LocalTime.of(21, 30)
+
+    val DEFAULT_LOCK_FROM: LocalTime = LocalTime.of(22, 0)
+
+    /** Ende der Nacht ohne Block „Aufstehen“ im Plan. */
+    val NIGHT_END_FALLBACK: LocalTime = LocalTime.of(6, 0)
+
+    /** Liegt [now] in [from, to), auch über Mitternacht? Gleiche Zeiten = nie. */
+    fun inNight(now: LocalTime, from: LocalTime, to: LocalTime): Boolean = when {
+        from == to -> false
+        from < to -> now >= from && now < to
+        else -> now >= from || now < to
+    }
+
+    /** Nächstes [from] echt nach [now]. */
+    fun nextStart(now: LocalDateTime, from: LocalTime): LocalDateTime {
+        val today = now.toLocalDate().atTime(from)
+        return if (today.isAfter(now)) today else today.plusDays(1)
+    }
+
+    /** Versatz gegen Einbrennen in Schritten (je -2..2), wechselt alle 3 Minuten. */
+    fun burnInStep(minute: Long): Pair<Int, Int> {
+        val k = minute / 3
+        return (k % 5 - 2).toInt() to (k / 5 % 5 - 2).toInt()
+    }
+}

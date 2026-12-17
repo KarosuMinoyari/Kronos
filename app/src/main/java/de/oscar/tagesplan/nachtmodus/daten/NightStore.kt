@@ -1,0 +1,27 @@
+/*
+ * Einstellungen des Nachtmodus.
+ */
+package de.oscar.tagesplan.nachtmodus.daten
+
+import android.content.Context
+import de.oscar.tagesplan.nachtmodus.logik.NightMode.DEFAULT_CLOCK_FROM
+import de.oscar.tagesplan.nachtmodus.logik.NightMode.DEFAULT_LOCK_FROM
+import java.time.LocalTime
+
+/** Nachtmodus: zwei getrennte Schalter und ihre Startzeiten (SharedPreferences „night“). Standard aus. */
+class NightStore(context: Context) {
+    private val prefs = context.getSharedPreferences("night", Context.MODE_PRIVATE)
+
+    var clockOn: Boolean
+        get() = prefs.getBoolean("clockOn", false)
+        set(v) = prefs.edit().putBoolean("clockOn", v).apply()
+    var lockOn: Boolean
+        get() = prefs.getBoolean("lockOn", false)
+        set(v) = prefs.edit().putBoolean("lockOn", v).apply()
+    var clockFrom: LocalTime
+        get() = prefs.getString("clockFrom", null)?.let(LocalTime::parse) ?: DEFAULT_CLOCK_FROM
+        set(v) = prefs.edit().putString("clockFrom", v.toString()).apply()
+    var lockFrom: LocalTime
+        get() = prefs.getString("lockFrom", null)?.let(LocalTime::parse) ?: DEFAULT_LOCK_FROM
+        set(v) = prefs.edit().putString("lockFrom", v.toString()).apply()
+}

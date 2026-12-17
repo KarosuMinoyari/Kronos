@@ -1,8 +1,11 @@
+/*
+ * App-weite Initialisierung beim Prozessstart.
+ */
 package de.oscar.tagesplan
 
 import android.app.Application
-import de.oscar.tagesplan.data.KitchenStore
-import de.oscar.tagesplan.logic.Currency
+import de.oscar.tagesplan.kueche.daten.KitchenStore
+import de.oscar.tagesplan.kueche.logik.Currency
 
 /** Setzt beim Prozessstart das Währungszeichen, damit auch Sperrbildschirm-Karte und Benachrichtigungen es kennen. */
 class KronosApplication : Application() {

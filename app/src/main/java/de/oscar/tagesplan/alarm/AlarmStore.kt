@@ -1,9 +1,13 @@
+/*
+ * Gespeicherter Wecker-Zustand und Protokoll Bildschirm an/aus.
+ */
 package de.oscar.tagesplan.alarm
 
 import android.content.Context
-import de.oscar.tagesplan.logic.DEFAULT_ALARM_VOLUME
-import de.oscar.tagesplan.logic.ScreenSession
-import de.oscar.tagesplan.logic.alarmVolume
+import de.oscar.tagesplan.global.logik.AlarmTones.DEFAULT_ALARM_VOLUME
+import de.oscar.tagesplan.global.logik.AlarmTones.alarmVolume
+import de.oscar.tagesplan.global.logik.ScreenSession
+import de.oscar.tagesplan.nachtmodus.ui.NightClockActivity
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -69,7 +73,7 @@ object ScreenLog {
     fun on(context: Context) {
         val p = prefs(context)
         // Die Nachtuhr hält den Bildschirm an, ohne dass jemand am Handy ist.
-        if (de.oscar.tagesplan.night.NightClockActivity.visible || !AlarmStore(context).enabled || p.getLong("onSince", 0) > 0) return
+        if (NightClockActivity.visible || !AlarmStore(context).enabled || p.getLong("onSince", 0) > 0) return
         p.edit().putLong("onSince", System.currentTimeMillis()).apply()
     }
 

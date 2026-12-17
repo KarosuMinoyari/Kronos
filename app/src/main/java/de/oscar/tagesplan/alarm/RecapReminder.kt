@@ -1,3 +1,6 @@
+/*
+ * Benachrichtigung zum Wochen-Rückblick.
+ */
 package de.oscar.tagesplan.alarm
 
 import android.app.AlarmManager
@@ -10,12 +13,12 @@ import android.content.Context
 import android.content.Intent
 import de.oscar.tagesplan.MainActivity
 import de.oscar.tagesplan.R
-import de.oscar.tagesplan.data.KitchenStore
-import de.oscar.tagesplan.data.MealStore
-import de.oscar.tagesplan.logic.formatEuro
-import de.oscar.tagesplan.logic.nextRecap
-import de.oscar.tagesplan.logic.weekRecap
-import de.oscar.tagesplan.logic.weekStart
+import de.oscar.tagesplan.kueche.daten.KitchenStore
+import de.oscar.tagesplan.kueche.daten.MealStore
+import de.oscar.tagesplan.kueche.logik.MealCosts.formatEuro
+import de.oscar.tagesplan.kueche.logik.OverviewStats.nextRecap
+import de.oscar.tagesplan.kueche.logik.OverviewStats.weekRecap
+import de.oscar.tagesplan.kueche.logik.OverviewStats.weekStart
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId

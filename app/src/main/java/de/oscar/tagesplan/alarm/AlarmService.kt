@@ -1,3 +1,6 @@
+/*
+ * Vordergrunddienst, der den Wecker klingeln lässt.
+ */
 package de.oscar.tagesplan.alarm
 
 import android.app.Notification
@@ -11,6 +14,7 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -21,20 +25,19 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
 import de.oscar.tagesplan.R
-import de.oscar.tagesplan.data.QuestStore
-import de.oscar.tagesplan.logic.RING_MINUTES
-import de.oscar.tagesplan.logic.breakfastDone
-import de.oscar.tagesplan.logic.toneCandidates
-import de.oscar.tagesplan.logic.ALARM_RAMP_MS
-import de.oscar.tagesplan.logic.DEFAULT_ALARM_VOLUME
-import de.oscar.tagesplan.logic.alarmVolume
-import de.oscar.tagesplan.logic.rampVolume
-import android.net.Uri
-import de.oscar.tagesplan.logic.wakeBlock
-import de.oscar.tagesplan.data.PlanStore
+import de.oscar.tagesplan.global.daten.PlanStore
+import de.oscar.tagesplan.global.daten.QuestStore
+import de.oscar.tagesplan.global.logik.AlarmTones.ALARM_RAMP_MS
+import de.oscar.tagesplan.global.logik.AlarmTones.DEFAULT_ALARM_VOLUME
+import de.oscar.tagesplan.global.logik.AlarmTones.alarmVolume
+import de.oscar.tagesplan.global.logik.AlarmTones.rampVolume
+import de.oscar.tagesplan.global.logik.AlarmTones.toneCandidates
+import de.oscar.tagesplan.global.logik.TodoRules.breakfastDone
+import de.oscar.tagesplan.global.logik.WakeRules.RING_MINUTES
+import de.oscar.tagesplan.global.logik.WakeRules.wakeBlock
+import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import java.time.LocalDateTime
 
 /**
  * Klingelt: Wecker-Ton über den Alarm-Kanal mit langsam steigender Lautstärke, Vibration,

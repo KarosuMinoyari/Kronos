@@ -1,3 +1,6 @@
+/*
+ * Frage „Wo isst du heute?“ als Benachrichtigung.
+ */
 package de.oscar.tagesplan.alarm
 
 import android.app.AlarmManager
@@ -10,12 +13,12 @@ import android.content.Context
 import android.content.Intent
 import de.oscar.tagesplan.MainActivity
 import de.oscar.tagesplan.R
-import de.oscar.tagesplan.data.PlanStore
+import de.oscar.tagesplan.global.daten.PlanStore
+import de.oscar.tagesplan.global.logik.PlanClock.formatClock
+import de.oscar.tagesplan.global.logik.PlanEditing.timeOf
+import de.oscar.tagesplan.global.logik.WeekRules.nextEveningAsk
+import de.oscar.tagesplan.global.logik.WeekRules.variantLabel
 import de.oscar.tagesplan.lock.LockCardService
-import de.oscar.tagesplan.logic.formatClock
-import de.oscar.tagesplan.logic.nextEveningAsk
-import de.oscar.tagesplan.logic.timeOf
-import de.oscar.tagesplan.logic.variantLabel
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId

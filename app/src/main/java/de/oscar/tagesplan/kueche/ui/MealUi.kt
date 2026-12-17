@@ -1,0 +1,76 @@
+/*
+ * Zustand der Essens-Eingabe (ViewModel).
+ */
+package de.oscar.tagesplan.kueche.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import de.oscar.tagesplan.global.logik.Meal
+import de.oscar.tagesplan.kueche.logik.Dish
+import de.oscar.tagesplan.kueche.logik.InputKind
+import de.oscar.tagesplan.kueche.logik.MealCosts.formatCents
+import de.oscar.tagesplan.kueche.logik.MealInput
+import de.oscar.tagesplan.kueche.logik.Snack
+
+/** So lange bleibt eine offene Eingabe nach dem Zurückkehren (Entsperren, Galerie, Kamera) erhalten. */
+private const val INPUT_KEEP_MS = 10 * 60 * 1000L
+
+/**
+ * Essens-Check für Heute und Sperrbildschirm-Karte: offene Eingabe und Änderungszähler. Ein ViewModel mit gespeichertem
+ * Zustand: Kalorien, Preis und Auswahl überstehen Entsperren, Galerie, Kamera und Neuaufbau der Activity (seit 1.42.0).
+ * [onChanged] nach jedem Speichern.
+ */
+class MealUi(private val saved: SavedStateHandle = SavedStateHandle()) : ViewModel() {
+    var onChanged: () -> Unit = {}
+    var input by mutableStateOf(MealInput.decode(saved.get<String>("input")))
+        private set
+    var version by mutableIntStateOf(0)
+    private var touched = saved.get<Long>("touched") ?: 0L
+
+    val open: Meal? get() = input.meal.takeIf { input.kind == InputKind.Meal }
+    val away get() = input.away
+
+    fun update(change: (MealInput) -> MealInput) {
+        input = change(input)
+        touched = System.currentTimeMillis()
+        saved["input"] = input.encode()
+        saved["touched"] = touched
+    }
+
+    fun openMeal(meal: Meal, away: Boolean, dish: Dish?) =
+        update { MealInput(InputKind.Meal, meal, away, target = "Price", dishId = dish?.id, amounts = dish?.ingredients.orEmpty()) }
+
+    /** [editing] = vorhandenen Snack ändern (Werte vorausgefüllt). */
+    fun openSnack(editing: Snack? = null) = update {
+        MealInput(
+            InputKind.Snack, snackId = editing?.id,
+            typed = editing?.let { mapOf("Kcal" to it.kcal.toString(), "Price" to formatCents(it.cents)) }.orEmpty(),
+        )
+    }
+
+    fun close() = update { MealInput() }
+
+    fun changed() {
+        version++
+        onChanged()
+    }
+
+    /** Eine liegengebliebene Eingabe (länger als [INPUT_KEEP_MS] nicht berührt) verwerfen. */
+    fun dropStale(now: Long = System.currentTimeMillis()) {
+        if (input.active && now - touched > INPUT_KEEP_MS) close()
+    }
+}
+
+fun mealUiOf(activity: ComponentActivity): MealUi = ViewModelProvider(activity)[MealUi::class.java]
+
+internal tailrec fun android.content.Context.componentActivity(): ComponentActivity? = when (this) {
+    is ComponentActivity -> this
+    is android.content.ContextWrapper -> baseContext.componentActivity()
+    else -> null
+}

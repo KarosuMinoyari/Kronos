@@ -1,3 +1,6 @@
+/*
+ * Erinnerung mit der Einkaufsliste und Hinweis bei knappem Vorrat.
+ */
 package de.oscar.tagesplan.alarm
 
 import android.app.AlarmManager
@@ -10,9 +13,9 @@ import android.content.Context
 import android.content.Intent
 import de.oscar.tagesplan.MainActivity
 import de.oscar.tagesplan.R
-import de.oscar.tagesplan.data.KitchenStore
-import de.oscar.tagesplan.logic.Ingredient
-import de.oscar.tagesplan.logic.formatIngredient
+import de.oscar.tagesplan.kueche.daten.KitchenStore
+import de.oscar.tagesplan.kueche.logik.Ingredient
+import de.oscar.tagesplan.kueche.logik.Ingredients.formatIngredient
 import java.time.LocalDateTime
 import java.time.ZoneId
 
