@@ -61,7 +61,7 @@ internal fun LockCardSection(active: Boolean) {
     )
     SettingRow(
         label = "Sperrbildschirm-Karte",
-        hint = "Erscheint, wenn der Bildschirm ausgeht. Wischen schließt sie (Geste siehe unten).",
+        hint = "Erscheint, wenn der Bildschirm ausgeht.",
         value = if (enabled) "AN" else "AUS",
         valueColor = if (enabled) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(enabled, role = Role.Switch) { on ->
@@ -75,7 +75,6 @@ internal fun LockCardSection(active: Boolean) {
     var swipeUp by remember { mutableStateOf(view.lockSwipeUp) }
     SettingRow(
         label = "Karte schließen durch",
-        hint = "Nach oben wischen oder zur Seite wischen. Gilt sofort für die Karte.",
         value = if (swipeUp) "NACH OBEN" else "ZUR SEITE",
         valueColor = Ink.Primary,
         modifier = Modifier.toggleable(swipeUp, role = Role.Switch) { on -> swipeUp = on; view.lockSwipeUp = on },

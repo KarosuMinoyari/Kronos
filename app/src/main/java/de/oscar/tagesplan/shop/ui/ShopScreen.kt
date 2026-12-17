@@ -72,11 +72,10 @@ fun ShopScreen(points: Int, shop: ShopState, streak: Int, onPreview: (ShopItem) 
     val myPaint = cardPaint(shop.colorItem.id)
     val myFrame = shop.frameItem.id
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 32.dp)) {
-        item { Text("Punkte aus Quests hier eintauschen. Dein Guthaben steht oben rechts.", style = Type.Hint, color = Ink.Tertiary) }
         ShopCategory.entries.forEach { category ->
             val items = ShopItems.filter { it.category == category }
             item(key = category.name) {
-                Spacer(Modifier.height(40.dp))
+                Spacer(Modifier.height(if (category.ordinal == 0) 4.dp else 40.dp))
                 Row {
                     Label(category.title)
                     Spacer(Modifier.weight(1f))
@@ -88,7 +87,7 @@ fun ShopScreen(points: Int, shop: ShopState, streak: Int, onPreview: (ShopItem) 
                     ShopCategory.Color -> "Lange drücken: Karte mit deinem Rahmen in dieser Farbe."
                     ShopCategory.Background -> "Kauf bleibt dauerhaft. Die Stufe folgt deiner Streak: " +
                         (2..BG_MAX_LEVEL).joinToString(", ") { "Stufe $it ab ${backgroundLevelStreak(it)} Tagen" } + ". Lange drücken: Karte mit diesem Hintergrund, Wischen zeigt alle Stufen."
-                    ShopCategory.Effect -> "Kauf gilt $EFFECT_RENT_DAYS Tage und wird gleich aktiv; nochmal kaufen verlängert. Stärkere Stufen gegen Punkte unter Optionen → Grafik. Lange drücken: Vorschau."
+                    ShopCategory.Effect -> "Gilt $EFFECT_RENT_DAYS Tage, nochmal kaufen verlängert. Stufen unter Optionen → Grafik. Lange drücken: Vorschau."
                 }
                 Text(hint, style = Type.RowHint, color = Ink.Tertiary)
                 Spacer(Modifier.height(12.dp))
@@ -115,7 +114,7 @@ fun ShopScreen(points: Int, shop: ShopState, streak: Int, onPreview: (ShopItem) 
         }
         item {
             Spacer(Modifier.height(20.dp))
-            Text("Gekaufte Rahmen, Farben und Hintergründe wählst du unter Optionen → Grafik, dort auch den Effekt und deine Streak.", style = Type.RowHint, color = Ink.Tertiary)
+            Text("Gekauftes auswählen: Optionen → Grafik.", style = Type.RowHint, color = Ink.Tertiary)
         }
     }
 }

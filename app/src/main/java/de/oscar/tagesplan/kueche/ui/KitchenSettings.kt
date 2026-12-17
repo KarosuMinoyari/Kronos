@@ -69,7 +69,7 @@ internal fun KitchenSettings() {
     var editingRefs by remember { mutableStateOf(false) }
     SettingRow(
         label = "Nährwerte",
-        hint = "Netzdiagramm der Woche in der Küchen-Übersicht und im Recap. Grobe Richtwerte, keine Ernährungsberatung.",
+        hint = "Grobe Richtwerte.",
         value = if (nutritionOn) "AN" else "AUS",
         valueColor = if (nutritionOn) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(nutritionOn, role = Role.Switch) { on -> nutritionOn = on; store.nutritionOn = on },
@@ -107,14 +107,14 @@ internal fun KitchenSettings() {
     var lowAlert by remember { mutableStateOf(store.lowAlertOn) }
     SettingRow(
         label = "Hinweis bei knappen Standardsachen",
-        hint = "Benachrichtigung, sobald eine Standardsache unter ihre Mindestmenge fällt. Auf der Einkaufsliste und im Tagesplan steht sie trotzdem.",
+        hint = "Benachrichtigung, sobald eine Standardsache unter ihre Mindestmenge fällt.",
         value = if (lowAlert) "AN" else "AUS",
         valueColor = if (lowAlert) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(lowAlert, role = Role.Switch) { on -> lowAlert = on; store.lowAlertOn = on },
     )
     SettingRow(
         label = "Erinnerung",
-        hint = "Ruhige Benachrichtigung mit der Einkaufsliste, nur wenn etwas draufsteht.",
+        hint = "Nur wenn etwas auf der Einkaufsliste steht.",
         value = if (reminderOn) "AN" else "AUS",
         valueColor = if (reminderOn) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(reminderOn, role = Role.Switch) { on ->

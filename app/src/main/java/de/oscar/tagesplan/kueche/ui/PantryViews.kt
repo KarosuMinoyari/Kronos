@@ -206,7 +206,7 @@ internal fun PantryEditor(
         Field("Kategorie (optional)", category, { category = it.take(24) })
         SettingRow(
             label = "Standardsache",
-            hint = "Soll immer da sein. Unter der Mindestmenge: Einkaufsliste, Tagesplan und Benachrichtigung.",
+            hint = "Unter der Mindestmenge kommt sie auf die Einkaufsliste.",
             value = if (staple) "AN" else "AUS",
             valueColor = if (staple) BlockColors.Green else Ink.Tertiary,
             modifier = Modifier.toggleable(staple, role = Role.Switch) { staple = it },

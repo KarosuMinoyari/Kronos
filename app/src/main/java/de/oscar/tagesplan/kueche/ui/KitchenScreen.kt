@@ -236,7 +236,7 @@ fun KitchenScreen(today: LocalDate, active: Boolean, motion: Boolean, onChange: 
                                     onlineBusy = false
                                 }
                             }
-                            Text(onlineMsg ?: "Hebt die Lokal-Regel nur für diesen Knopfdruck auf: der Name des Gerichts geht an Open Food Facts. Selbst gekocht wird aus den Zutaten gerechnet (plus 10 % für Öl).", style = Type.RowHint, color = Ink.Tertiary)
+                            Text(onlineMsg ?: "Sendet nur die Namen auswärts gegessener Gerichte an Open Food Facts.", style = Type.RowHint, color = Ink.Tertiary)
                             if (nutritionOn) {
                                 Header("Nährwerte", "diese Woche")
                                 NutritionOverview(meals, today, table, refs, preferred, onList, motion, facts, records, store.kcalGoal, addFood)

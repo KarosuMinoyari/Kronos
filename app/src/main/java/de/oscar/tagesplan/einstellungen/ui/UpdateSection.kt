@@ -150,7 +150,7 @@ internal fun UpdateSection(active: Boolean) {
     TokenRows(hasToken, onSave = { tokens.save(it); hasToken = true }, onClear = { tokens.clear(); hasToken = false })
     SettingRow(
         label = "Automatisch nach Updates suchen",
-        hint = "Fragt beim Öffnen der App einmal bei GitHub nach (mit dem gespeicherten Token). Eine neue Version wird nur angezeigt; installiert wird erst, wenn du es bestätigst.",
+        hint = "Einmal beim Öffnen der App.",
         value = if (autoCheck) "AN" else "AUS",
         valueColor = if (autoCheck) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(autoCheck, role = Role.Switch) { autoCheck = it; tokens.autoCheck = it },

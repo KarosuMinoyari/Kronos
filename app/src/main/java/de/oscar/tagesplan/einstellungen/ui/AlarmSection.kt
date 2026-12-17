@@ -99,9 +99,8 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
         label = "Wecker",
         hint = when {
             wake == null -> "Kein Block „Aufstehen“ im Plan (auch nicht im Wochenplan): es gibt keine Weckzeit."
-            !Alarm.repeats(context) -> "Klingelt zu Beginn von $wake. Ohne Küche keine Wiederholung: „Aufstehen“ beendet ihn. Aus = sofort Ruhe."
-            else -> "Klingelt zu Beginn von $wake und alle $SNOOZE_MINUTES Minuten wieder, bis Frühstück abgehakt ist. " +
-                "Aus = sofort Ruhe."
+            !Alarm.repeats(context) -> "Klingelt zu Beginn von $wake. Ohne Küche keine Wiederholung: „Aufstehen“ beendet ihn."
+            else -> "Klingelt zu Beginn von $wake und alle $SNOOZE_MINUTES Minuten wieder, bis Frühstück abgehakt ist."
         },
         value = if (enabled) "AN" else "AUS",
         valueColor = if (enabled) BlockColors.Green else Ink.Tertiary,
@@ -150,9 +149,9 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
     SettingRow(
         label = "Weckton",
         hint = when {
-            tone == null -> "Standard-Weckton des Handys. Antippen: Alarmtöne des Handys, Tippen spielt kurz vor."
-            !toneOk -> "„${toneName ?: "Gewählter Ton"}“ ist nicht mehr verfügbar: es klingelt der Standard-Weckton. Antippen zum Ändern."
-            else -> "„${toneName ?: "Eigener Ton"}“. Antippen: Alarmtöne des Handys, Tippen spielt kurz vor."
+            tone == null -> "Standard-Weckton des Handys."
+            !toneOk -> "„${toneName ?: "Gewählter Ton"}“ ist nicht mehr verfügbar: es klingelt der Standard-Weckton."
+            else -> "„${toneName ?: "Eigener Ton"}“"
         },
         value = if (tone == null || !toneOk) "STANDARD" else "EIGEN",
         valueColor = if (tone != null && !toneOk) BlockColors.Red else Ink.Secondary,
@@ -170,7 +169,6 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
     )
     SettingRow(
         label = "Eigene Audiodatei",
-        hint = "Musik oder Aufnahme vom Handy als Weckton. Wird nach der Auswahl kurz vorgespielt.",
         value = "WÄHLEN",
         valueColor = Ink.Secondary,
         modifier = Modifier.clickable { pickFile.launch(arrayOf("audio/*")) },
@@ -183,8 +181,7 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
             Text("${volume.roundToInt()} %", style = Type.Clock, color = Ink.Primary)
         }
         Text(
-            "Anteil an der Wecker-Lautstärke des Handys (Systemeinstellung). 100 % = so laut wie dort eingestellt. " +
-                "Der Wecker startet leise und erreicht diesen Wert nach 1 Minute. Nie unter $MIN_ALARM_VOLUME %, damit er nicht stumm ist." +
+            "Anteil an der Wecker-Lautstärke des Handys. Startet leise und erreicht diesen Wert nach 1 Minute." +
                 if (!status.volume) " Achtung: Die Wecker-Lautstärke des Handys steht auf 0." else "",
             style = Type.RowHint,
             color = if (status.volume) Ink.Tertiary else BlockColors.Red,
@@ -213,8 +210,7 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
     var nap by remember { mutableStateOf(store.napEnabled) }
     SettingRow(
         label = "Nap-Wecker",
-        hint = "Klingelt am Ende von Blöcken, die in der Wochenplan-Vorlage „wecker“: true haben, nur an deren Wochentag. " +
-            "Gleicher Ton und gleiche Lautstärke, ohne Punkte, ohne Wiederholung. Gilt unabhängig vom Wecker oben.",
+        hint = "Klingelt am Ende von Blöcken, die in der Wochenplan-Vorlage „wecker“: true haben. Ohne Punkte, ohne Wiederholung.",
         value = if (nap) "AN" else "AUS",
         valueColor = if (nap) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(nap, role = Role.Switch) { on ->
@@ -226,7 +222,7 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
     )
     SettingRow(
         label = "Probe-Wecker in 1 Minute",
-        hint = "Testet Ton, Vollbild und Sperrbildschirm. Bildschirm ausschalten und warten. Ohne Punkte, ohne Wiederholung.",
+        hint = "Bildschirm ausschalten und warten.",
         value = "TESTEN",
         valueColor = Ink.Secondary,
         modifier = Modifier.clickable {

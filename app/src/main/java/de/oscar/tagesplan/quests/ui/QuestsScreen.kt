@@ -1,9 +1,10 @@
 /*
- * Tab Quests: Saison (SeasonCard.kt), Tages-Rating, Streak, Tagesquests (DailyRows.kt) und darunter die eigenen Aufgaben
- * (TodoSection.kt). Den Stand hält app/KronosApp.kt.
+ * Tab Quests: Saison (SeasonCard.kt), eigene Aufgaben (TodoSection.kt), Tagesquests (DailyRows.kt), darunter Tages-Rating,
+ * Streak und Morgen-Wertung. Den Stand hält app/KronosApp.kt.
  */
 package de.oscar.tagesplan.quests.ui
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -37,8 +38,8 @@ import de.oscar.tagesplan.quests.logik.QuestSorting.sortQuests
 import java.time.LocalDate
 
 /**
- * Quests: Saison, Morgen-Wertung des Weckers, zufällige Tagesquests (sortierbar, einmal am Tag tauschen) und eigene Aufgaben
- * ([todoSection]). Das Guthaben steht oben in der Kopfzeile.
+ * Quests: oben die Saison, dann die eigenen Aufgaben ([todoSection]), dann die zufälligen Tagesquests (sortierbar, einmal am
+ * Tag tauschen), darunter Tages-Rating, Streak und Morgen-Wertung. Das Guthaben steht oben in der Kopfzeile.
  *
  * @param quests Punktestand, XP und erledigte Quests
  * @param settledDone Erledigt-Stand für die Sortierung (nach der Animation)
@@ -78,31 +79,27 @@ fun QuestsScreen(
 ) {
     val doneToday = quests.doneOn(today)
     var swapping by remember { mutableStateOf(false) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 32.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, bottom = 32.dp)) {
         item {
-            Text("Kein Muss. Nur Bonus.", style = Type.Hint, color = Ink.Tertiary)
             SeasonRecap(quests, today, seasons, seasonSeen, onSeasonSeen)
             SeasonCard(quests, today, seasons)
-            rating?.let { DayRatingCard(it, streak) }
-            StreakOverview(ratings, today)
-            morningSummary?.let {
-                Spacer(Modifier.height(28.dp))
-                Label("Heute Morgen")
-                Spacer(Modifier.height(8.dp))
-                it.lines().forEach { line -> Text(line, style = Type.RowHint, color = Ink.Secondary) }
-            }
-            if (daily != null) {
-                val open = daily.quests.any { it.id !in doneToday }
-                SectionHeader(
-                    "Tagesquests",
-                    "heute ${daily.quests.count { it.id in doneToday }}/${daily.quests.size}",
-                    action = when {
-                        swapping -> "ABBRECHEN"
-                        !daily.rerolled && open -> "TAUSCHEN"
-                        else -> null
-                    },
-                ) { swapping = !swapping }
-                if (!swapping) SortChips(QuestSort.entries, sort, { it.label }, onSelect = onSort)
+        }
+        todos()
+        if (daily != null) item {
+            val open = daily.quests.any { it.id !in doneToday }
+            SectionHeader(
+                "Tagesquests",
+                "heute ${daily.quests.count { it.id in doneToday }}/${daily.quests.size}",
+                action = when {
+                    swapping -> "ABBRECHEN"
+                    !daily.rerolled && open -> "TAUSCHEN"
+                    else -> null
+                },
+            ) { swapping = !swapping }
+            if (swapping) {
+                Text("Offene Quest antippen, um sie zu tauschen. Einmal am Tag.", style = Type.RowHint, color = Ink.Secondary, modifier = Modifier.padding(top = 10.dp))
+            } else {
+                SortChips(QuestSort.entries, sort, { it.label }, onSelect = onSort)
             }
         }
         if (daily != null) {
@@ -124,6 +121,15 @@ fun QuestsScreen(
             }
             item(key = DAILY_BONUS_ID) { BonusRow(DAILY_BONUS_ID in doneToday, quests.paid(DAILY_BONUS_ID, today) ?: DAILY_ALL_BONUS) }
         }
-        todos()
+        item {
+            rating?.let { DayRatingCard(it, streak) }
+            StreakOverview(ratings, today)
+            morningSummary?.let {
+                Spacer(Modifier.height(28.dp))
+                Label("Heute Morgen")
+                Spacer(Modifier.height(8.dp))
+                it.lines().forEach { line -> Text(line, style = Type.RowHint, color = Ink.Secondary) }
+            }
+        }
     }
 }

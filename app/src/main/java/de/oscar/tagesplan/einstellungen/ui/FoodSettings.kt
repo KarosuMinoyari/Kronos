@@ -67,7 +67,7 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
     Spacer(Modifier.height(32.dp))
     Label("Essenszeiten")
     Text(
-        "Folgen den Essens-Blöcken des heutigen Tagesplans (30 Min davor bis 30 Min danach, Frühstück 15). In dieser Zeit sind Schieber und Teller unter Heute und auf der Karte bedienbar. Antippen: Name, Punkte und die Uhrzeit, die ohne Essens-Block gilt.",
+        "Schieber und Teller sind 30 Min vor bis 30 Min nach dem Essens-Block bedienbar (Frühstück 15). Die Uhrzeit hier gilt nur ohne Essens-Block.",
         style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp),
     )
     Meal.entries.forEach { m ->
@@ -99,7 +99,7 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
         "ALLE $SNOOZE_MINUTES MIN",
         Ink.Secondary,
         Modifier,
-        hint = "Klingelt, bis das Frühstück abgehakt ist. Ein und aus, Ton und Lautstärke unter Optionen → Wecker.",
+        hint = "Klingelt, bis das Frühstück abgehakt ist.",
     )
 
     EveningAskRow()
@@ -144,7 +144,6 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
     }, KeyboardType.Decimal, mono = true)
     SettingRow(
         label = "Warnung bei 80 %",
-        hint = "Einmal im Monat eine ruhige Benachrichtigung, sobald gekochte, auswärts gegessene Mahlzeiten und Snacks 80 % des Budgets erreichen. Der Zwischenstand steht im Wochen-Recap.",
         value = if (alertOn) "AN" else "AUS",
         valueColor = if (alertOn) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(alertOn, role = Role.Switch) { alertOn = it; store.budgetAlertOn = it },
@@ -156,7 +155,7 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { camera = it }
     SettingRow(
         label = "Kamera für Fotos",
-        hint = "Nährwert-Schild und Kassenbon werden direkt in der App aufgenommen, auch auf dem Sperrbildschirm ohne Entsperren. Gelesen wird nur auf dem Handy, das Foto wird nie gespeichert. Einmal hier erlauben.",
+        hint = "Für Nährwert-Schild und Kassenbon. Fotos werden nicht gespeichert.",
         value = if (camera) "ERLAUBT" else "ERLAUBEN",
         valueColor = if (camera) BlockColors.Green else Ink.Secondary,
         modifier = Modifier.clickable(enabled = !camera) { askCamera.launch(android.Manifest.permission.CAMERA) },
@@ -167,7 +166,6 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
     var tableOpen by remember { mutableStateOf(false) }
     SettingRow(
         label = "Mindestmengen und Preise",
-        hint = "Alle Zutaten des Vorrats auf einen Blick, direkt änderbar.",
         value = if (tableOpen) "ZU" else "AUF",
         valueColor = Ink.Secondary,
         modifier = Modifier.clickable { tableOpen = !tableOpen },

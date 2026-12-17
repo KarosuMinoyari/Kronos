@@ -37,16 +37,15 @@ private val Feature.title get() = when (this) {
     Feature.NightMode -> "Nachtmodus"
 }
 
-/** Was beim Ausschalten verschwindet. */
-private val Feature.offHint get() = when (this) {
-    Feature.Calendar -> "Aus: kein Kalender-Tab und kein Baukasten. Den Tagesplan bearbeitest du unter Optionen → Tagesplan."
-    Feature.Quests -> "Aus: kein Quests-Tab (Extra-Quests, To-do-Liste, Rating, Streak). Punkte für Blöcke, Essen und Wecker gibt es weiter."
-    Feature.Kitchen -> "Aus: kein Küche-Tab, keine Teller, Schieber und Snack-Knöpfe, keine Erinnerung, kein Recap, keine Budget-Warnung. Der Wecker wiederholt dann nicht bis zum Frühstück."
-    Feature.Snacks -> "Aus: kein Snack-Knopf auf Heute und der Karte. Eingetragene Snacks zählen weiter."
-    Feature.Shop -> "Aus: kein Shop-Tab, keine Upgrades gegen Punkte. Gekauftes bleibt wählbar."
-    Feature.Alarm -> "Aus: kein Wecker, auch kein Nap- und Probe-Wecker, keine Schlaf-Wertung. Die Einstellungen bleiben."
-    Feature.LockCard -> "Derselbe Schalter wie unter Optionen → Sperrbildschirm."
-    Feature.NightMode -> "Aus: keine Nachtuhr und keine App-Sperre. Die Einstellungen bleiben."
+/** Kurzer Hinweis unter dem Schalter, null = keiner. */
+private val Feature.offHint: String? get() = when (this) {
+    Feature.Calendar -> "Den Tagesplan bearbeitest du dann unter Optionen → Tagesplan."
+    Feature.Quests -> "Punkte für Blöcke, Essen und Wecker gibt es weiter."
+    Feature.Kitchen -> "Ohne Küche wiederholt der Wecker nicht bis zum Frühstück."
+    Feature.Snacks, Feature.Shop -> null
+    Feature.Alarm -> "Ohne Wecker auch keine Schlaf-Wertung."
+    Feature.LockCard -> "Erscheint, wenn der Bildschirm ausgeht."
+    Feature.NightMode -> "Nachtuhr und App-Sperre."
 }
 
 /**

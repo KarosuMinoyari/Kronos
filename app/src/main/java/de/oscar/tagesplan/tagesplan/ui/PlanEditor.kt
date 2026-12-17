@@ -51,7 +51,7 @@ internal fun PlanEditor(plan: List<PlanBlock>, onPlanChange: (List<PlanBlock>?) 
     var editing by remember { mutableStateOf<Int?>(null) }
 
     Text(
-        if (calendarOn) "Verschieben per Ziehen: Kalender → Bearbeiten, Griff ≡ rechts am Block."
+        if (calendarOn) "Verschieben per Ziehen: Kalender → Bearbeiten, Block antippen, dann am Griff ≡ ziehen."
         else "Der Baukasten liegt im Kalender, der ist ausgeschaltet. Hier geht alles über Startzeiten.",
         style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(vertical = 8.dp))
     blocks.forEachIndexed { i, block ->

@@ -48,14 +48,13 @@ internal fun EffectSettings(shop: ShopState, points: Int, onShopChange: (ShopSta
     )
     SettingRow(
         label = "Automatisch",
-        hint = "Zuletzt gekaufter laufender Effekt" + (active?.takeIf { shop.effectChoice == EFFECT_AUTO }?.let { ": ${it.title}" } ?: ""),
+        hint = "Zuletzt gekaufter Effekt" + (active?.takeIf { shop.effectChoice == EFFECT_AUTO }?.let { ": ${it.title}" } ?: ""),
         value = if (shop.effectChoice == EFFECT_AUTO) "AN" else "",
         valueColor = BlockColors.Green,
         modifier = Modifier.selectable(shop.effectChoice == EFFECT_AUTO, role = Role.RadioButton) { onShopChange(shop.copy(effectChoice = EFFECT_AUTO)) },
     )
     SettingRow(
         label = "Aus",
-        hint = "Kein Effekt auf der Karte",
         value = if (shop.effectChoice == EFFECT_OFF) "AN" else "",
         valueColor = BlockColors.Green,
         modifier = Modifier.selectable(shop.effectChoice == EFFECT_OFF, role = Role.RadioButton) { onShopChange(shop.copy(effectChoice = EFFECT_OFF)) },

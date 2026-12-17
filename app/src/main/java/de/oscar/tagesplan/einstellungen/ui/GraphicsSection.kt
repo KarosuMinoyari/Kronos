@@ -144,7 +144,6 @@ internal fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, on
 
     SettingRow(
         label = "Bewegung",
-        hint = "Pulsieren und Glanz der höheren Rahmen, nur solange die Karte sichtbar ist. Aus spart Akku.",
         value = if (shop.motion) "AN" else "AUS",
         valueColor = if (shop.motion) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(shop.motion, role = Role.Switch) { onShopChange(shop.copy(motion = it)) },
@@ -154,7 +153,7 @@ internal fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, on
     Spacer(Modifier.height(22.dp))
     SettingRow(
         label = "Hintergrund",
-        hint = "Sehr gedimmt hinter Heute und der Karte. Bewegt sich nur mit „Bewegung“ und nur, solange sichtbar.",
+        hint = "Hinter Heute und der Karte.",
         value = if (shop.backgroundOn) "AN" else "AUS",
         valueColor = if (shop.backgroundOn) BlockColors.Green else Ink.Tertiary,
         modifier = Modifier.toggleable(shop.backgroundOn, role = Role.Switch) { onShopChange(shop.copy(backgroundOn = it)) },
@@ -186,10 +185,6 @@ internal fun CardDesignSection(shop: ShopState, active: Boolean, streak: Int, on
             }
         }
     }
-    if (shopOn && (Frames + CardColors + Backgrounds).any { !shop.owns(it) }) {
-        Spacer(Modifier.height(12.dp))
-        Text("Weitere Rahmen, Farben und Hintergründe gibt es im Shop.", style = Type.RowHint, color = Ink.Tertiary)
-    }
 }
 
 /**
@@ -205,7 +200,7 @@ internal fun SwapSettings(plan: List<PlanBlock>) {
     var fixed by remember { mutableStateOf(view.swapFixed) }
     var perPhase by remember { mutableStateOf(view.swapPerPhase) }
     Text(
-        "Wenn ein Block endet, wechselt die Anzeige mit einem kurzen Übergang (gut eine halbe Sekunde). Nur mit „Bewegung“.",
+        "Übergang, wenn ein Block endet. Nur mit „Bewegung“.",
         style = Type.RowHint,
         color = Ink.Tertiary,
         modifier = Modifier.padding(vertical = 12.dp),
@@ -253,7 +248,7 @@ internal fun SwapSettings(plan: List<PlanBlock>) {
 private fun FpsPicker(fps: Int, enabled: Boolean, accent: Color, onChange: (Int) -> Unit) {
     Column(Modifier.padding(top = 14.dp)) {
         Text("Flüssigkeit", style = Type.RowTitle, color = if (enabled) Ink.Primary else Ink.Tertiary)
-        Text("Bilder pro Sekunde der bewegten Rahmen. Sparsam schont den Akku.", style = Type.RowHint, color = Ink.Tertiary)
+        Text("Bilder pro Sekunde der bewegten Rahmen.", style = Type.RowHint, color = Ink.Tertiary)
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth().border(1.dp, Ink.Hairline)) {
             FpsChoices.forEach { choice ->

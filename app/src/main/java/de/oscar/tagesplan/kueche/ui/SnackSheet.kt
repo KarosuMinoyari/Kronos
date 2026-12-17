@@ -72,7 +72,7 @@ internal fun SnackBody(ui: MealUi, scanner: Scanner, store: MealStore) {
         FieldBox(ui, AwayField.Price, Modifier.weight(1f))
     }
     ScanActions(scanner, "Nährwerttabelle")
-    Text("Das Foto liest die Kalorien als Vorschlag, meist je 100 g: bitte prüfen. Preis leer = 0.", style = Type.RowHint, color = Ink.Tertiary)
+    Text("Vom Foto gelesene Kalorien gelten meist je 100 g.", style = Type.RowHint, color = Ink.Tertiary)
     Spacer(Modifier.height(10.dp))
     NumPad { typeKey(ui, it) }
     Spacer(Modifier.height(20.dp))
