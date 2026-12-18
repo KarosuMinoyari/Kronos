@@ -59,6 +59,11 @@ import de.oscar.tagesplan.logic.displayLevel
 import de.oscar.tagesplan.logic.mercX
 import de.oscar.tagesplan.logic.mercY
 import de.oscar.tagesplan.places.MapUnderlay
+import de.oscar.tagesplan.places.OnlineTiles
+import de.oscar.tagesplan.places.TileSource
+import de.oscar.tagesplan.places.tileKey
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import de.oscar.tagesplan.places.PlaceTracker
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
@@ -85,13 +90,32 @@ private val BorderSeen = BlockColors.Teal
 private val Marker = BlockColors.Cyan
 
 private const val MAX_ZOOM = 19.0
-private const val ME_ZOOM = 15.0
+private const val ME_ZOOM = 16.0
+private const val START_ZOOM = 15.5
 
 /** Weltkarte einmal je Prozess laden (grob und fein). */
 private object World {
     var coarse: List<WorldPolygon>? = null
     var fine: List<WorldPolygon>? = null
 }
+
+/** Eine Kachel (oder ein Ausschnitt einer gröberen, solange die feine lädt) an ihrem Platz. */
+private class TileDraw(val image: ImageBitmap, val src: IntOffset, val srcSize: IntSize, val dst: IntOffset, val dstSize: IntSize)
+
+/** Grau und abgedunkelt: Kartenbild, wo man noch nicht war. */
+private val GreyTiles = ColorFilter.colorMatrix(
+    ColorMatrix(
+        FloatArray(20).also { m ->
+            val k = 0.22f
+            for (row in 0..2) {
+                m[row * 5] = 0.2126f * k
+                m[row * 5 + 1] = 0.7152f * k
+                m[row * 5 + 2] = 0.0722f * k
+            }
+            m[18] = 1f // Alpha bleibt
+        },
+    ),
+)
 
 /** Rechtecke der besuchten Zellen je Stufe, gültig für eine Version des Speichers. */
 private class RunCache {
@@ -104,6 +128,7 @@ private class RunCache {
  * Farbe. Ziehen verschiebt, zwei Finger zoomen, doppelt tippen zoomt hinein. Herausgezoomt werden die Zellen gröber,
  * damit auch einzelne Besuche sichtbar bleiben.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 internal fun MapScreen(active: Boolean, onSettings: () -> Unit) {
     val context = LocalContext.current
@@ -126,7 +151,7 @@ internal fun MapScreen(active: Boolean, onSettings: () -> Unit) {
     val start = remember { store.last }
     var cx by rememberSaveable { mutableDoubleStateOf(start?.let { mercX(it.lon) } ?: 0.53) }
     var cy by rememberSaveable { mutableDoubleStateOf(start?.let { mercY(it.lat) } ?: 0.36) }
-    var zoom by rememberSaveable { mutableDoubleStateOf(if (start != null) 13.0 else 2.0) }
+    var zoom by rememberSaveable { mutableDoubleStateOf(if (start != null) START_ZOOM else 2.0) }
     var minZoom by remember { mutableDoubleStateOf(0.0) }
 
     val runCache = remember { RunCache() }
@@ -134,8 +159,12 @@ internal fun MapScreen(active: Boolean, onSettings: () -> Unit) {
     val cellPath = remember { Path() }
     var tilesLoaded by remember { mutableIntStateOf(0) }
     val pending = remember { HashSet<Long>() }
-    val grey = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
-    val underlayName = remember(active) { underlay.name }
+    // Höchstens 4 Kacheln gleichzeitig laden (Online-Karte: nicht unnötig viele Anfragen).
+    val tileDispatcher = remember { Dispatchers.IO.limitedParallelism(4) }
+    // Online-Karte (Schalter) vor der Kartendatei; beides neu gelesen beim Zurückkommen aus den Optionen.
+    val source: TileSource? = remember(active) {
+        if (OnlineTiles.isOn(context)) OnlineTiles.also { it.init(context) } else underlay.takeIf { it.name != null }
+    }
     val last = remember(version) { store.last }
 
     // Zustand der Aufzeichnung, neu geprüft beim Zurückkommen (z. B. aus den Systemeinstellungen).
@@ -194,11 +223,13 @@ internal fun MapScreen(active: Boolean, onSettings: () -> Unit) {
                 // Welt außerhalb von 0–1 (ganz herausgezoomt): bleibt Hintergrund.
                 drawRect(SeaGrey)
 
-                // Kartenbild (optional): Kacheln der passenden Stufe, fehlende im Hintergrund nachladen.
-                val tiles = ArrayList<Triple<androidx.compose.ui.graphics.ImageBitmap, IntOffset, IntSize>>()
-                if (underlayName != null) {
+                // Kartenbild (optional): Kacheln der passenden Stufe, fehlende im Hintergrund nachladen;
+                // solange eine fehlt, springt der passende Ausschnitt einer gröberen aus dem Speicher ein.
+                val tiles = ArrayList<TileDraw>()
+                if (source != null) {
                     tilesLoaded // gelesen: neue Kachel → neu zeichnen
-                    val tz = zoom.roundToInt().coerceIn(underlay.minZoom, underlay.maxZoom)
+                    val shift = source.zoomShift(density)
+                    val tz = (zoom - shift).roundToInt().coerceIn(source.minZoom, source.maxZoom)
                     val n = 1 shl tz
                     val tilePx = scale / n
                     val x0 = floor(left * n).toInt().coerceIn(0, n - 1)
@@ -206,23 +237,32 @@ internal fun MapScreen(active: Boolean, onSettings: () -> Unit) {
                     val y0 = floor(top * n).toInt().coerceIn(0, n - 1)
                     val y1 = floor(bottom * n).toInt().coerceIn(0, n - 1)
                     if ((x1 - x0 + 1) * (y1 - y0 + 1) <= 256) for (ty in y0..y1) for (tx in x0..x1) {
-                        val image = underlay.cached(tz, tx, ty)
-                        if (image == null) {
-                            val key = (tz.toLong() shl 58) or (tx.toLong() shl 29) or ty.toLong()
-                            if (!underlay.isMissing(tz, tx, ty) && pending.add(key)) scope.launch {
-                                withContext(Dispatchers.IO) { underlay.load(tz, tx, ty) }
-                                pending.remove(key)
-                                tilesLoaded++
-                            }
-                            continue
-                        }
                         val ox = sx(tx.toDouble() / n)
                         val oy = sy(ty.toDouble() / n)
-                        tiles += Triple(
-                            image,
-                            IntOffset(floor(ox).toInt(), floor(oy).toInt()),
-                            IntSize(ceil(ox + tilePx).toInt() - floor(ox).toInt(), ceil(oy + tilePx).toInt() - floor(oy).toInt()),
-                        )
+                        val dst = IntOffset(floor(ox).toInt(), floor(oy).toInt())
+                        val dstSize = IntSize(ceil(ox + tilePx).toInt() - dst.x, ceil(oy + tilePx).toInt() - dst.y)
+                        val image = source.cached(tz, tx, ty)
+                        if (image != null) {
+                            tiles += TileDraw(image, IntOffset.Zero, IntSize(image.width, image.height), dst, dstSize)
+                            continue
+                        }
+                        val key = tileKey(tz, tx, ty)
+                        if (!source.isMissing(tz, tx, ty) && pending.add(key)) scope.launch {
+                            withContext(tileDispatcher) { source.load(tz, tx, ty) }
+                            pending.remove(key)
+                            tilesLoaded++
+                        }
+                        for (up in 1..4) {
+                            val pz = tz - up
+                            if (pz < source.minZoom) break
+                            val parent = source.cached(pz, tx shr up, ty shr up) ?: continue
+                            val sub = parent.width shr up
+                            if (sub == 0) break
+                            val sxo = (tx - ((tx shr up) shl up)) * sub
+                            val syo = (ty - ((ty shr up) shl up)) * sub
+                            tiles += TileDraw(parent, IntOffset(sxo, syo), IntSize(sub, sub), dst, dstSize)
+                            break
+                        }
                     }
                 }
 
@@ -239,13 +279,14 @@ internal fun MapScreen(active: Boolean, onSettings: () -> Unit) {
                 val runs = runCache.runs.getOrPut(level) { cellRuns(store.cellsAt(level)) }
                 val any = buildCells(cellPath, runs, level, left, top, right, bottom, scale)
 
-                tiles.forEach { (img, o, s) -> drawImage(img, dstOffset = o, dstSize = s, colorFilter = grey, alpha = 0.4f) }
-                drawLand(landPath, if (tiles.isEmpty()) LandGrey else LandGrey.copy(alpha = 0.35f), BorderGrey)
+                // Mit Kartenbild keine eingebaute Weltkarte darüber (ihre Küsten liegen bei Straßen-Zoom daneben).
+                tiles.forEach { drawTile(it, GreyTiles) }
+                if (tiles.isEmpty()) drawLand(landPath, LandGrey, BorderGrey)
 
                 if (any) clipPath(cellPath) {
                     drawRect(SeaSeen)
-                    tiles.forEach { (img, o, s) -> drawImage(img, dstOffset = o, dstSize = s) }
-                    drawLand(landPath, if (tiles.isEmpty()) LandSeen else LandSeen.copy(alpha = 0.18f), BorderSeen)
+                    tiles.forEach { drawTile(it, null) }
+                    if (tiles.isEmpty()) drawLand(landPath, LandSeen, BorderSeen)
                     // Leichter Schimmer: Besuchtes hebt sich auch über Meer oder einem hellen Kartenbild ab.
                     drawRect(BorderSeen.copy(alpha = if (tiles.isEmpty()) 0.16f else 0.08f))
                 }
@@ -300,17 +341,25 @@ internal fun MapScreen(active: Boolean, onSettings: () -> Unit) {
             ) { Icon(LineIcon.Locate, Ink.Primary) }
         }
 
-        underlayName?.let {
+        source?.credit?.takeIf { it.isNotEmpty() }?.let {
             Text(
-                underlay.attribution ?: it,
-                style = Type.RowHint.copy(fontSize = 10.sp),
-                color = Ink.Tertiary,
+                it,
+                style = Type.RowHint.copy(fontSize = 11.sp),
+                color = Ink.Secondary,
                 maxLines = 1,
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 6.dp, end = 80.dp),
+                // Quellenangabe gut lesbar (OSM verlangt sie sichtbar auf der Karte).
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 12.dp, bottom = 8.dp, end = 80.dp)
+                    .background(Ink.Background.copy(alpha = 0.75f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
     }
 }
+
+private fun DrawScope.drawTile(t: TileDraw, filter: ColorFilter?) =
+    drawImage(t.image, srcOffset = t.src, srcSize = t.srcSize, dstOffset = t.dst, dstSize = t.dstSize, colorFilter = filter)
 
 private fun DrawScope.drawLand(path: Path, fill: Color, border: Color) {
     drawPath(path, fill)

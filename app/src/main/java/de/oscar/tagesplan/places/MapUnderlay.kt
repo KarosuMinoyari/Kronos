@@ -13,7 +13,7 @@ import java.io.File
  * Kartenbild unter der Karte (seit 1.52.0, optional): eine Rasterkarte im MBTiles-Format (SQLite mit PNG/JPG-Kacheln),
  * vom Nutzer gewählt und nach `files/orte/karte.mbtiles` kopiert. Kein Netz: ohne Datei gibt es nur die eingebaute Weltkarte.
  */
-class MapUnderlay private constructor(context: Context) {
+class MapUnderlay private constructor(context: Context) : TileSource {
     private val file = File(File(context.filesDir, "orte").apply { mkdirs() }, "karte.mbtiles")
     private val prefs = context.getSharedPreferences("orte", Context.MODE_PRIVATE)
     private var db: SQLiteDatabase? = null
@@ -27,8 +27,10 @@ class MapUnderlay private constructor(context: Context) {
     val attribution: String? get() = prefs.getString("underlayAttribution", null)?.takeIf { file.exists() }
 
     /** Zoomstufen der Datei. */
-    val minZoom: Int get() = prefs.getInt("underlayMin", 0)
-    val maxZoom: Int get() = prefs.getInt("underlayMax", 19)
+    override val minZoom: Int get() = prefs.getInt("underlayMin", 0)
+    override val maxZoom: Int get() = prefs.getInt("underlayMax", 19)
+    override val credit: String get() = attribution ?: name.orEmpty()
+    override fun zoomShift(density: Float) = 0.0
 
     /** Kopieren und prüfen (im Hintergrund aufrufen). Ergebnis: null = ok, sonst Fehlermeldung. Bei Fehler bleibt das alte. */
     @Synchronized
@@ -65,14 +67,14 @@ class MapUnderlay private constructor(context: Context) {
     }
 
     /** Kachel aus dem Zwischenspeicher (Zeichnen); null = noch nicht geladen oder nicht vorhanden. */
-    fun cached(z: Int, x: Int, y: Int): ImageBitmap? = cache.get(key(z, x, y))
+    override fun cached(z: Int, x: Int, y: Int): ImageBitmap? = cache.get(key(z, x, y))
 
     /** Schon versucht und nicht da (nicht nochmal laden). */
-    fun isMissing(z: Int, x: Int, y: Int): Boolean = synchronized(missing) { key(z, x, y) in missing }
+    override fun isMissing(z: Int, x: Int, y: Int): Boolean = synchronized(missing) { key(z, x, y) in missing }
 
     /** Kachel laden (im Hintergrund aufrufen). XYZ-Zählung; MBTiles zählt Zeilen von unten (TMS). */
     @Synchronized
-    fun load(z: Int, x: Int, y: Int): ImageBitmap? {
+    override fun load(z: Int, x: Int, y: Int): ImageBitmap? {
         val k = key(z, x, y)
         cache.get(k)?.let { return it }
         val d = open() ?: return null
@@ -117,7 +119,7 @@ class MapUnderlay private constructor(context: Context) {
         }
     }.getOrNull()
 
-    private fun key(z: Int, x: Int, y: Int): Long = (z.toLong() shl 58) or (x.toLong() shl 29) or y.toLong()
+    private fun key(z: Int, x: Int, y: Int): Long = tileKey(z, x, y)
 
     companion object {
         @Volatile private var instance: MapUnderlay? = null

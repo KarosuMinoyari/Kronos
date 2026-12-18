@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import de.oscar.tagesplan.data.PlaceStore
 import de.oscar.tagesplan.lock.LockCardService
 import de.oscar.tagesplan.places.MapUnderlay
+import de.oscar.tagesplan.places.OnlineTiles
 import de.oscar.tagesplan.places.PlaceTracker
 import de.oscar.tagesplan.ui.theme.BlockColors
 import de.oscar.tagesplan.ui.theme.Ink
@@ -54,6 +55,7 @@ internal fun MapSettings(active: Boolean) {
     val background = remember(active, recheck) { PlaceTracker.hasBackground(context) }
     var recording by remember { mutableStateOf(store.recording) }
     var underlayName by remember { mutableStateOf(underlay.name) }
+    var online by remember { mutableStateOf(OnlineTiles.isOn(context)) }
     var underlayNote by remember { mutableStateOf<String?>(null) }
     var stats by remember { mutableIntStateOf(0) }
     val askLocation = rememberLocationRequest { recheck++ }
@@ -117,10 +119,24 @@ internal fun MapSettings(active: Boolean) {
     )
 
     SettingRow(
+        label = "Online-Karte",
+        hint = "Straßenkarte von OpenStreetMap, geladen nur für den Ausschnitt, den du ansiehst. Der OSM-Server sieht dabei deine " +
+            "IP-Adresse und den Ausschnitt. Angesehenes bleibt 7 Tage im Zwischenspeicher (höchstens 30 MB" +
+            (if (online) ", jetzt ${OnlineTiles.diskBytes(context) / (1024 * 1024)} MB" else "") + "), Ausschalten löscht ihn.",
+        value = if (online) "AN" else "AUS",
+        valueColor = if (online) BlockColors.Green else Ink.Tertiary,
+        modifier = Modifier.toggleable(online, role = Role.Switch) { on ->
+            online = on
+            OnlineTiles.setOn(context, on)
+        },
+    )
+    SettingRow(
         label = "Kartenbild",
-        hint = underlayNote ?: if (underlayName == null) {
-            "Rasterkarte als MBTiles-Datei (z. B. aus QGIS exportiert). Liegt dann unter der Karte, ohne Netz."
-        } else null,
+        hint = underlayNote ?: when {
+            online && underlayName != null -> "Nur ohne Online-Karte zu sehen."
+            underlayName == null -> "Rasterkarte als MBTiles-Datei (z. B. aus QGIS exportiert). Liegt dann unter der Karte, ohne Netz."
+            else -> null
+        },
         value = underlayName?.uppercase() ?: "LADEN",
         valueColor = if (underlayName != null) Ink.Primary else Ink.Secondary,
         modifier = Modifier.clickable { pick.launch(arrayOf("*/*")) },

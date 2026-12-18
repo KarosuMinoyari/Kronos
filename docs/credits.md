@@ -32,3 +32,5 @@ Eigene Aufnahme-Ansicht mit CameraX (Apache-2.0, https://developer.android.com/j
 # Weltkarte (seit 1.52.0)
 
 Länderflächen der Karte von Natural Earth (gemeinfrei, https://www.naturalearthdata.com/about/terms-of-use/), umgewandelt wie in `docs/karte-daten.md` beschrieben. Ein optionales Kartenbild (MBTiles) wählt der Nutzer selbst; dessen Quellenangabe (Metadatum `attribution`) steht unten auf der Karte.
+
+Online-Karte (seit 1.53.0, nur mit Schalter): Kacheln von tile.openstreetmap.org, © OpenStreetMap-Mitwirkende (Daten ODbL, Kacheln CC BY-SA), Quellenangabe unten links auf der Karte. Nutzung nach https://operations.osmfoundation.org/policies/tiles/ (eigener User-Agent „KronosTagesplan/<Version>“, nur der angesehene Ausschnitt, kein Vorausladen, Zwischenspeicher 7 Tage). CARTO-Basiskarten wurden geprüft und verworfen: sie verlangen seit Kurzem einen API-Schlüssel.

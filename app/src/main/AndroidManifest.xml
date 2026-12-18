@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lokal bis auf eins: INTERNET nur für die Update-Suche auf Knopfdruck (GitHub API). Die übrigen Berechtigungen dienen der Sperrbildschirm-Karte, dem Wecker (exakter Wecker, Vollbild, Vibration) und der Installation von Updates. -->
+<!-- Lokal bis auf wenige Ausnahmen: INTERNET für die Update-Suche (GitHub API), die Nährwert-Schätzung (Open Food Facts) und die Online-Karte (OpenStreetMap, nur mit Schalter und nur der angesehene Ausschnitt), jeweils nur auf Wunsch des Nutzers. Die übrigen Berechtigungen dienen der Sperrbildschirm-Karte, dem Wecker (exakter Wecker, Vollbild, Vibration) und der Installation von Updates. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
