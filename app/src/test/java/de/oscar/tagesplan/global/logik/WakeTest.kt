@@ -23,9 +23,9 @@ class WakeTest {
 
     @Test
     fun weckzeit_verschiebungNachVornUndHinten() {
-        assertEquals(at(6, 30), nextWakeTime(DefaultPlan, at(3, 0), 45))
-        assertEquals(at(5, 0), nextWakeTime(DefaultPlan, at(3, 0), -45))
-        assertEquals(at(5, 45, d = day.plusDays(1)), nextWakeTime(DefaultPlan, at(5, 45), 0))
+        assertEquals(at(6, 30), nextWakeTime({ DefaultPlan }, at(3, 0), 45))
+        assertEquals(at(5, 0), nextWakeTime({ DefaultPlan }, at(3, 0), -45))
+        assertEquals(at(5, 45, d = day.plusDays(1)), nextWakeTime({ DefaultPlan }, at(5, 45), 0))
     }
 
     @Test

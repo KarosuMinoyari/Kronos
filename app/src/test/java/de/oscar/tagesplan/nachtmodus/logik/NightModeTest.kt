@@ -1,6 +1,7 @@
 /* Unit-Tests zu NightMode. */
 package de.oscar.tagesplan.nachtmodus.logik
 
+import de.oscar.tagesplan.nachtmodus.logik.NightMode
 import de.oscar.tagesplan.nachtmodus.logik.NightMode.burnInStep
 import de.oscar.tagesplan.nachtmodus.logik.NightMode.inNight
 import de.oscar.tagesplan.nachtmodus.logik.NightMode.nextStart
@@ -36,5 +37,12 @@ class NightModeTest {
     fun burnInStaysSmall() {
         (0L until 200).forEach { val (x, y) = burnInStep(it); assertTrue(x in -2..2 && y in -2..2) }
         assertTrue(burnInStep(0) != burnInStep(3))
+    }
+
+    @Test
+    fun helligkeit_wechseltReihum() {
+        assertEquals(10, NightMode.nextBrightness(1))
+        assertEquals(1, NightMode.nextBrightness(100))
+        assertEquals(1, NightMode.nextBrightness(42))
     }
 }
