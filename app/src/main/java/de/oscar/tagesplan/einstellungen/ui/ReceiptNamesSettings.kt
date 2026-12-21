@@ -34,7 +34,8 @@ import de.oscar.tagesplan.kueche.logik.ProductNames.nameKey
  */
 @Composable
 internal fun ReceiptNamesSettings() {
-    val store = remember { KitchenStore(LocalContext.current) }
+    val context = LocalContext.current
+    val store = remember { KitchenStore(context) }
     // gemerkte Namen (Bon-Schlüssel → Zutat)
     var names by remember { mutableStateOf(store.receiptNames) }
     // Eingabe: Name auf dem Bon
