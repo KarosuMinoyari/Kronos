@@ -53,4 +53,14 @@ class ReceiptOcrTest {
         val l = parseReceiptOcr("REIS 1,5KG 2.99 EUR")
         assertEquals(ReceiptLine(Ingredient("Reis", 1.5, "kg"), 299), l.single())
     }
+
+    @Test fun nameAndPriceOnSeparateLinesAreJoined() {
+        val l = parseReceiptOcr("DENNER POULET FAMILYPACK\n2 x 4,45 B\nSumme 8,90")
+        assertEquals(ReceiptLine(Ingredient("Poulet", 2.0, ""), 445), l.single())
+    }
+
+    @Test fun commonPriceReadingErrorsAreRepaired() {
+        val l = parseReceiptOcr("BUTTER 2,O5")
+        assertEquals(205, l.single().cents)
+    }
 }

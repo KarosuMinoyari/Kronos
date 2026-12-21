@@ -8,6 +8,7 @@ import de.oscar.tagesplan.global.daten.FeatureStore
 import android.content.Context
 import de.oscar.tagesplan.nachtmodus.logik.NightMode.DEFAULT_CLOCK_FROM
 import de.oscar.tagesplan.nachtmodus.logik.NightMode.DEFAULT_LOCK_FROM
+import de.oscar.tagesplan.nachtmodus.logik.NightMode
 import java.time.LocalTime
 
 /**
@@ -25,6 +26,11 @@ class NightStore(context: Context) {
     var lockOn: Boolean
         get() = prefs.getBoolean("lockOn", false)
         set(v) = prefs.edit().putBoolean("lockOn", v).apply()
+
+    /** Helligkeit der Nachtuhr in Prozent (siehe `NightMode.CLOCK_BRIGHTNESS_STEPS`), Standard 1. */
+    var clockBrightness: Int
+        get() = prefs.getInt("clockBrightness", NightMode.CLOCK_BRIGHTNESS_STEPS.first()).coerceIn(1, 100)
+        set(v) = prefs.edit().putInt("clockBrightness", v).apply()
 
     /** Nachtuhr wirkt: eigener Schalter und Funktion „Nachtmodus“ an. */
     val clockActive: Boolean get() = clockOn && features.isOn(Feature.NightMode)

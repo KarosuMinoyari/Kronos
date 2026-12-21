@@ -118,6 +118,14 @@ object TextReader {
     }
 
     /**
+     * Zeilen mit einem Preis am Ende; Maß dafür, wie gut ein Bon gelesen wurde.
+     *
+     * @param text erkannter Text
+     * @return Anzahl Zeilen mit Preis
+     */
+    private fun priceLines(text: String): Int = text.lines().count { Regex("\\d[.,]\\s?\\d{2}\\s*\\S?\\s*$").containsMatchIn(it) }
+
+    /**
      * Führt die Texterkennung aus.
      *
      * @param context Android-Context
@@ -130,9 +138,18 @@ object TextReader {
         val tess = TessBaseAPI()
         return try {
             if (tess.init(dataDir(context).absolutePath, "deu")) {
-                if (receipt) tess.pageSegMode = TessBaseAPI.PageSegMode.PSM_SINGLE_COLUMN
+                tess.setVariable("user_defined_dpi", "300")
                 tess.setImage(bitmap)
-                tess.getUTF8Text()
+                if (receipt) {
+                    // Zwei Durchgänge: „eine Spalte“ und automatisch; es gilt der mit mehr Preiszeilen.
+                    tess.pageSegMode = TessBaseAPI.PageSegMode.PSM_SINGLE_COLUMN
+                    val column = tess.getUTF8Text().orEmpty()
+                    if (priceLines(column) >= 4) column else {
+                        tess.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
+                        val auto = tess.getUTF8Text().orEmpty()
+                        if (priceLines(auto) > priceLines(column)) auto else column
+                    }
+                } else tess.getUTF8Text()
             } else null
         } finally {
             tess.recycle()

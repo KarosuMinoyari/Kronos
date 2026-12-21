@@ -88,17 +88,32 @@ object WakeRules {
     /** So weit sucht der Wecker die nächste Weckzeit (länger als der längste Zeitraum unter „daten“, z. B. Ferien). */
     const val WAKE_LOOKAHEAD_DAYS = 400L
 
+    /** Größte Verschiebung der Weckzeit gegenüber dem Block „Aufstehen“ in Minuten (nach vorn und nach hinten). */
+    const val WAKE_OFFSET_MAX = 120
+
     /**
-     * Nächste Weckzeit nach [now]: Beginn des Blocks „Aufstehen“ im Plan des jeweiligen Tages.
+     * Weckzeit eines Tages: Beginn des Blocks „Aufstehen“ plus Verschiebung.
+     *
+     * @param date Tag des Blocks
+     * @param block Block „Aufstehen“
+     * @param offsetMinutes Verschiebung in Minuten (negativ = früher)
+     * @return Weckzeit
+     */
+    fun wakeTimeOf(date: LocalDate, block: PlanBlock, offsetMinutes: Int): LocalDateTime =
+        date.atTime(block.start).plusMinutes(offsetMinutes.coerceIn(-WAKE_OFFSET_MAX, WAKE_OFFSET_MAX).toLong())
+
+    /**
+     * Nächste Weckzeit nach [now]: Beginn des Blocks „Aufstehen“ im Plan des jeweiligen Tages, um [offsetMinutes] verschoben.
      *
      * @param plans Plan je Datum
      * @param now aktueller Zeitpunkt
+     * @param offsetMinutes Verschiebung gegenüber dem Block in Minuten (negativ = früher), Standard 0
      * @return Weckzeit, null = an keinem Tag ein solcher Block
      */
-    fun nextWakeTime(plans: DayPlans, now: LocalDateTime): LocalDateTime? =
-        (0L..WAKE_LOOKAHEAD_DAYS).firstNotNullOfOrNull { offset ->
+    fun nextWakeTime(plans: DayPlans, now: LocalDateTime, offsetMinutes: Int = 0): LocalDateTime? =
+        (-1L..WAKE_LOOKAHEAD_DAYS).firstNotNullOfOrNull { offset ->
             val date = now.toLocalDate().plusDays(offset)
-            wakeBlock(plans(date))?.let { date.atTime(it.start) }?.takeIf { it.isAfter(now) }
+            wakeBlock(plans(date))?.let { wakeTimeOf(date, it, offsetMinutes) }?.takeIf { it.isAfter(now) }
         }
 
     /**
