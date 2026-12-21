@@ -108,7 +108,7 @@ fun QuestsScreen(
             items(sortQuests(daily.quests.map { it.quest }, sort, settledDone), key = { it.id }) { quest ->
                 val dq = daily.quests.first { it.id == quest.id }
                 val done = quest.id in doneToday
-                val shown = quest.copy(hint = listOfNotNull(dq.tier.label, dq.hint, "zählt automatisch".takeIf { dq.auto }).joinToString(" · "))
+                val shown = quest.copy(hint = listOfNotNull(dq.category.label, dq.tier.label, dq.hint, "zählt automatisch".takeIf { dq.auto }).joinToString(" · "))
                 val mod = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = glideSpec())
                 if (swapping && !done) {
                     SwapRow(shown, mod) {
