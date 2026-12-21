@@ -156,4 +156,22 @@ class DailyQuestsTest {
         s = syncDaily(s, today, listOf(cook.on(emptySet())), DayFacts())
         assertTrue(cook.id in s.doneOn(today))
     }
+
+    @Test fun everyCategoryHasQuestsOnEveryTier() {
+        DailyCategory.entries.forEach { c ->
+            DailyTier.entries.forEach { t ->
+                assertTrue("$c/$t", DailyPool.any { it.category == c && it.tier == t && !it.retired && it.needs.isEmpty() })
+            }
+        }
+    }
+
+    @Test fun drawMixesCategories() {
+        val days = 300
+        val spread = (0 until days).map { d -> drawDaily(today.plusDays(d.toLong()), everything).map { it.category }.toSet().size }
+        assertTrue("Mittel ${spread.average()}", spread.average() >= 4.0)
+        assertTrue(spread.all { it >= 3 })
+        // Alle Kategorien kommen vor.
+        val seen = (0 until days).flatMap { d -> drawDaily(today.plusDays(d.toLong()), emptySet()).map { it.category } }.toSet()
+        assertEquals(DailyCategory.entries.toSet(), seen)
+    }
 }
