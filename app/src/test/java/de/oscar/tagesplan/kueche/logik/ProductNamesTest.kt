@@ -33,4 +33,16 @@ class ProductNamesTest {
         val m = mapOf("poulet" to "Hühnerbrust", "milch" to "Vollmilch")
         assertEquals(m, decodeNames(encodeNames(m)))
     }
+
+    @Test fun similarSpellingsAndCompoundsMapToTheIngredient() {
+        assertEquals("Hühnerbrust", friendlyName("Pouletbrüstli", emptyMap()))
+        assertEquals("Hühnerbrust", friendlyName("Poulat", emptyMap()))
+        assertEquals("Hühnerschenkel", friendlyName("Poulet Schenkel Bio", emptyMap()))
+        assertEquals("Karotten", friendlyName("Rueebli", emptyMap()))
+        assertEquals("Nudeln", friendlyName("Nudeln", emptyMap()))
+    }
+
+    @Test fun learnedNameBeatsBuiltInForSimilarWords() {
+        assertEquals("Pouletgeschnetzeltes", friendlyName("Poulet Familypack", mapOf("poulet" to "Pouletgeschnetzeltes")))
+    }
 }
