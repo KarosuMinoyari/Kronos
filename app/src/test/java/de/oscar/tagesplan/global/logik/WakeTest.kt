@@ -22,6 +22,15 @@ class WakeTest {
     private val wake = at(5, 45)
 
     @Test
+    fun eigeneWeckzeit_ersetztBlockStart() {
+        val plan = listOf(PlanBlock("Aufstehen", LocalTime.of(5, 0)), PlanBlock("Lernen", LocalTime.of(8, 0)))
+        assertEquals(at(5, 45), nextWakeTime({ plan }, at(3, 0), LocalTime.of(5, 45)))
+        assertEquals(at(5, 45, d = day.plusDays(1)), nextWakeTime({ plan }, at(5, 45), LocalTime.of(5, 45)))
+        // Ohne Block „Aufstehen“ gibt es auch mit eigener Weckzeit keinen Wecker.
+        assertNull(nextWakeTime({ listOf(PlanBlock("Lernen", LocalTime.of(8, 0))) }, at(3, 0), LocalTime.of(5, 45)))
+    }
+
+    @Test
     fun weckzeit_heuteOderMorgen() {
         assertEquals(at(5, 45), nextWakeTime(DefaultPlan, at(3, 0)))
         assertEquals(at(5, 45, d = day.plusDays(1)), nextWakeTime(DefaultPlan, at(5, 45)))

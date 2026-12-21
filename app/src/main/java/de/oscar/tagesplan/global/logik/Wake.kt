@@ -9,6 +9,7 @@ import de.oscar.tagesplan.global.logik.WakeRules.sleepPoints
 import de.oscar.tagesplan.global.logik.WakeRules.wakePoints
 import java.time.Duration
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 /**
  * Ein Zeitraum, in dem der Bildschirm an war. Gespeichert werden nur diese Zeiten, keine Inhalte.
@@ -93,12 +94,13 @@ object WakeRules {
      *
      * @param plans Plan je Datum
      * @param now aktueller Zeitpunkt
+     * @param at eigene Weckzeit, die die Startzeit des Blocks ersetzt; null = Beginn des Blocks. An Tagen ohne Block „Aufstehen“ gibt es auch mit eigener Weckzeit keinen Wecker.
      * @return Weckzeit, null = an keinem Tag ein solcher Block
      */
-    fun nextWakeTime(plans: DayPlans, now: LocalDateTime): LocalDateTime? =
+    fun nextWakeTime(plans: DayPlans, now: LocalDateTime, at: LocalTime? = null): LocalDateTime? =
         (0L..WAKE_LOOKAHEAD_DAYS).firstNotNullOfOrNull { offset ->
             val date = now.toLocalDate().plusDays(offset)
-            wakeBlock(plans(date))?.let { date.atTime(it.start) }?.takeIf { it.isAfter(now) }
+            wakeBlock(plans(date))?.let { date.atTime(at ?: it.start) }?.takeIf { it.isAfter(now) }
         }
 
     /**

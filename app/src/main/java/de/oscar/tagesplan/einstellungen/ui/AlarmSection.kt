@@ -64,12 +64,15 @@ import de.oscar.tagesplan.global.logik.PlanClock.formatClock
 import de.oscar.tagesplan.global.logik.WakeRules.SNOOZE_MINUTES
 import de.oscar.tagesplan.global.logik.WakeRules.WAKE_FULL_MINUTES
 import de.oscar.tagesplan.global.logik.WakeRules.WAKE_HALF_MINUTES
+import de.oscar.tagesplan.global.logik.PlanCodec.parseClock
+import de.oscar.tagesplan.global.ui.Field
 import de.oscar.tagesplan.global.ui.SettingRow
 import de.oscar.tagesplan.global.ui.theme.BlockColors
 import de.oscar.tagesplan.global.ui.theme.Ink
 import de.oscar.tagesplan.global.ui.theme.Type
 import de.oscar.tagesplan.lock.LockCardService
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -94,14 +97,15 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
     val status = remember(active, recheck, enabled, plan) { AlarmStatus.of(context) }
     val next = remember(active, recheck, enabled, plan) { Alarm.next(context) }
     // Nächste Weckzeit nach dem Plan des jeweiligen Tages; gilt auch bei ausgeschaltetem Wecker.
-    val nextWake = remember(active, recheck, plan) { nextWakeTime(PlanStore(context).templates(), LocalDateTime.now()) }
+    var wakeAt by remember { mutableStateOf(store.wakeAt) }
+    val nextWake = remember(active, recheck, plan, wakeAt) { nextWakeTime(PlanStore(context).templates(), LocalDateTime.now(), wakeAt) }
     val wake = nextWake?.let { "„$WAKE_TITLE“ des Tages (Wochenplan und Daten zählen), als Nächstes ${DAY.format(it)} ${formatClock(it.toLocalTime())}" }
 
     SettingRow(
         label = "Wecker",
         hint = when {
             wake == null -> "Kein Block „Aufstehen“ im Plan (auch nicht im Wochenplan): es gibt keine Weckzeit."
-            !Alarm.repeats(context) -> "Klingelt zu Beginn von $wake. Ohne Küche keine Wiederholung: „Aufstehen“ beendet ihn."
+            !Alarm.repeats(context) -> "Klingelt ${if (wakeAt == null) "zu Beginn von" else "zur eigenen Weckzeit an Tagen mit"} $wake. Ohne Küche keine Wiederholung: „Aufstehen“ beendet ihn."
             else -> "Klingelt zu Beginn von $wake und alle $SNOOZE_MINUTES Minuten wieder, bis Frühstück abgehakt ist."
         },
         value = if (enabled) "AN" else "AUS",
@@ -115,6 +119,11 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
             if (on && !status.notifications && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         },
     )
+    WakeTimeField(wakeAt) { new ->
+        wakeAt = new
+        store.wakeAt = new
+        Alarm.sync(context)
+    }
     SettingRow(
         label = "Nächster Wecker",
         hint = "Aufstehen: alle Punkte bis $WAKE_FULL_MINUTES Min nach dem Wecker, die Hälfte bis $WAKE_HALF_MINUTES. " +
@@ -341,6 +350,29 @@ private data class AlarmStatus(val exact: Boolean, val notifications: Boolean, v
             fullScreen = Build.VERSION.SDK_INT < 34 || context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent(),
             battery = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
             volume = context.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM) > 0,
+        )
+    }
+}
+
+/**
+ * Eingabe der eigenen Weckzeit. Leer lassen = der Wecker klingelt zu Beginn des Blocks „Aufstehen“.
+ *
+ * @param current gespeicherte Weckzeit, null = folgt dem Plan
+ * @param onChange wird mit der neuen Weckzeit aufgerufen (null = dem Plan folgen)
+ */
+@Composable
+private fun WakeTimeField(current: LocalTime?, onChange: (LocalTime?) -> Unit) {
+    // Eingabe der Uhrzeit
+    var text by remember { mutableStateOf(current?.let { formatClock(it) } ?: "") }
+    Column(Modifier.padding(vertical = 14.dp)) {
+        Field("Eigene Weckzeit (leer = wie Plan)", text, { new ->
+            text = new
+            if (new.isBlank()) onChange(null)
+            else if (new.substringAfter(':', "").length == 2) parseClock(new)?.let(onChange)
+        }, mono = true)
+        Text(
+            "Gilt an allen Tagen mit einem Block „Aufstehen“. Beispiel: Aufstehen und Frühstück um 05:45 – dann hier 05:45 eintragen, falls der Block früher beginnt.",
+            style = Type.RowHint, color = Ink.Tertiary, modifier = Modifier.padding(top = 6.dp),
         )
     }
 }

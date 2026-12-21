@@ -14,6 +14,20 @@ object NightMode {
     /** Start der App-Sperre, wenn nichts eingestellt ist */
     val DEFAULT_LOCK_FROM: LocalTime = LocalTime.of(22, 0)
 
+    /** Wählbare Helligkeiten der Nachtuhr in Prozent, die erste ist der Standard. */
+    val CLOCK_BRIGHTNESS_STEPS = listOf(1, 10, 30, 100)
+
+    /**
+     * Nächste Helligkeit der Nachtuhr beim Antippen (reihum).
+     *
+     * @param current aktuelle Helligkeit in Prozent
+     * @return nächste Stufe; ein unbekannter Wert springt auf die erste
+     */
+    fun nextBrightness(current: Int): Int {
+        val i = CLOCK_BRIGHTNESS_STEPS.indexOf(current)
+        return CLOCK_BRIGHTNESS_STEPS[(i + 1) % CLOCK_BRIGHTNESS_STEPS.size]
+    }
+
     /** Ende der Nacht ohne Block „Aufstehen“ im Plan. */
     val NIGHT_END_FALLBACK: LocalTime = LocalTime.of(6, 0)
 

@@ -14,6 +14,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 /** Was der nächste gesetzte Wecker ist. */
@@ -69,6 +70,11 @@ class AlarmStore(context: Context) {
     var volume: Int
         get() = alarmVolume(if (prefs.contains("volume")) prefs.getInt("volume", DEFAULT_ALARM_VOLUME) else null)
         set(v) = prefs.edit().putInt("volume", alarmVolume(v)).apply()
+
+    /** Eigene Weckzeit statt Beginn des Blocks „Aufstehen“; null = der Wecker folgt dem Plan. */
+    var wakeAt: LocalTime?
+        get() = prefs.getString("wakeAt", null)?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+        set(v) = put("wakeAt", v)
 
     /** Weckzeit des laufenden Morgens (für Aufsteh-Punkte und Grenze der Wiederholungen). */
     var morning: LocalDateTime? get() = time("morning"); set(v) = put("morning", v)
