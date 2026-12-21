@@ -93,8 +93,8 @@ object Alarm {
             // Frühstück schon abgehakt: der Morgenwecker dieses Tages ist aus, erst der nächste zählt.
             // Weckzeit je Tag aus dessen Vorlage; ohne „Aufstehen“ an dem Tag kein Wecker.
             val templates = PlanStore(context).templates()
-            nextWakeTime(templates, now)?.let { at ->
-                val next = if (breakfastDone(QuestStore(context).load(), at.toLocalDate())) nextWakeTime(templates, at) else at
+            nextWakeTime(templates, now, store.wakeShift)?.let { at ->
+                val next = if (breakfastDone(QuestStore(context).load(), at.toLocalDate())) nextWakeTime(templates, at, store.wakeShift) else at
                 next?.let { candidates += it to AlarmKind.Wake }
             }
         }

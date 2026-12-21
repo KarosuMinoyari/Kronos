@@ -9,7 +9,7 @@
   - MINOR: wichtige neue Funktion oder neuer Tab (PATCH auf 0).
   - PATCH: Bugfix oder kleine Designänderung.
   - Reine Doku-/Workflow-Änderungen ohne Wirkung auf die App: Version bleibt.
-  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.54.2.
+  - versionCode = MAJOR·10000 + MINOR·100 + PATCH (in `app/build.gradle.kts` berechnet, jede Stelle 0–99). Aktuell: 1.55.0.
 
 ## Bauen
 
@@ -89,6 +89,7 @@
 05:45 Aufstehen und Frühstück (Licht an; Wecker, 20 P) · 06:00 Freizeit (früher Daily Rewards; frei, z. B. Petit Planet, max. 15 Min) · 06:15 Vorbereitung (30 Min aufholen, was heute in den Vorlesungen drankommt; 0 P) · 06:45 Fertigmachen · 07:00 Weg zur Uni (40 Min, Abgang 07:00) · 07:40 Puffer (20 Min: Tram fällt aus, zu Fuß zum Bahnhof, Getränk am Coop) · 08:00 Uni (bis 13:00) · 13:00 Mensa · 13:30 Nap (20 Min, Wecker) · 13:50 Lernen (einziger Lernblock, 20 P) · 18:00 Kochen und Abendessen (30 Min; seit 1.12.0, zeigt das gewählte Gericht mit Kochzeit) · 18:30 Discord und frei (bis 21:00, seit 1.12.1) · 21:00 Licht dimmen · 21:30 Handy weg · 22:00 Schlafen (bis 05:45, 30 P)
 
 **Fertig:**
+- Seit 1.55.0 Weckzeit verschiebbar (Optionen → Wecker → „Weckzeit verschieben“, −60 bis +120 Min in 5er-Schritten, `AlarmStore.wakeShift`, `WakeRules.wakeAt`/`clampShift`, Parameter `shiftMinutes` bei `nextWakeTime`). Der Wecker klingelt um Beginn „Aufstehen“ plus Verschiebung; Aufsteh-Punkte zählen ab dieser Zeit. Grund: Wecker klingelte 5:00, obwohl Frühstück 5:45 geplant war (Block „Aufstehen“ beginnt früher als das Frühstück). Tests `WakeTest`.
 - Seit 1.54.2 Nachtuhr: Einschalten während der Nacht öffnet sie sofort (`NightClock.showNow`).
 - Seit 1.54.1 Kommentare: Lücken geschlossen (Dateiköpfe zusammengeführt, KDoc-`@param`/`@return`, Konstanten und Zustände), veraltete „Extra-Quest“-Kommentare berichtigt. Nur Kommentare, kein Verhalten geändert. README und Aufbau-Liste nachgeführt.
 - Seit 1.54.0 Quests-Tab neu geordnet (aus Hannes-features): Saison, eigene Aufgaben, Tagesquests, darunter Tages-Rating, Streak und Heute Morgen. Füllsätze und triviale Hinweistexte entfernt oder gekürzt (Optionen, Shop, Küche, Quests). Die Beschreibungen der Hinweise weiter unten gelten nur noch sinngemäß.

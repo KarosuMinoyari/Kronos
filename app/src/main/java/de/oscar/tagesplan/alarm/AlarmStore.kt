@@ -9,6 +9,7 @@ import android.content.Context
 import de.oscar.tagesplan.global.logik.AlarmTones.DEFAULT_ALARM_VOLUME
 import de.oscar.tagesplan.global.logik.AlarmTones.alarmVolume
 import de.oscar.tagesplan.global.logik.ScreenSession
+import de.oscar.tagesplan.global.logik.WakeRules
 import de.oscar.tagesplan.nachtmodus.ui.NightClockActivity
 import java.time.Duration
 import java.time.Instant
@@ -64,6 +65,11 @@ class AlarmStore(context: Context) {
     /** Gewählter Weckton als URI (null = Standard-Weckton des Handys) und sein Name für die Anzeige. */
     var tone: String? get() = prefs.getString("tone", null); set(v) = put("tone", v)
     var toneName: String? get() = prefs.getString("toneName", null); set(v) = put("toneName", v)
+
+    /** Verschiebung der Weckzeit gegenüber dem Block „Aufstehen“ in Minuten (negativ = früher), Standard 0. */
+    var wakeShift: Int
+        get() = WakeRules.clampShift(prefs.getInt("wakeShift", 0))
+        set(v) = prefs.edit().putInt("wakeShift", WakeRules.clampShift(v)).apply()
 
     /** Lautstärke in Prozent der System-Alarmlautstärke, 10–100, Standard 80. */
     var volume: Int

@@ -64,6 +64,9 @@ import de.oscar.tagesplan.global.logik.PlanClock.formatClock
 import de.oscar.tagesplan.global.logik.WakeRules.SNOOZE_MINUTES
 import de.oscar.tagesplan.global.logik.WakeRules.WAKE_FULL_MINUTES
 import de.oscar.tagesplan.global.logik.WakeRules.WAKE_HALF_MINUTES
+import de.oscar.tagesplan.global.logik.WakeRules.WAKE_SHIFT_MAX
+import de.oscar.tagesplan.global.logik.WakeRules.WAKE_SHIFT_MIN
+import de.oscar.tagesplan.global.logik.WakeRules.WAKE_SHIFT_STEP
 import de.oscar.tagesplan.global.ui.SettingRow
 import de.oscar.tagesplan.global.ui.theme.BlockColors
 import de.oscar.tagesplan.global.ui.theme.Ink
@@ -94,15 +97,17 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
     val status = remember(active, recheck, enabled, plan) { AlarmStatus.of(context) }
     val next = remember(active, recheck, enabled, plan) { Alarm.next(context) }
     // Nächste Weckzeit nach dem Plan des jeweiligen Tages; gilt auch bei ausgeschaltetem Wecker.
-    val nextWake = remember(active, recheck, plan) { nextWakeTime(PlanStore(context).templates(), LocalDateTime.now()) }
+    // Verschiebung der Weckzeit gegenüber „Aufstehen“ in Minuten (negativ = früher)
+    var shift by remember { mutableIntStateOf(store.wakeShift) }
+    val nextWake = remember(active, recheck, plan, shift) { nextWakeTime(PlanStore(context).templates(), LocalDateTime.now(), shift) }
     val wake = nextWake?.let { "„$WAKE_TITLE“ des Tages (Wochenplan und Daten zählen), als Nächstes ${DAY.format(it)} ${formatClock(it.toLocalTime())}" }
 
     SettingRow(
         label = "Wecker",
         hint = when {
             wake == null -> "Kein Block „Aufstehen“ im Plan (auch nicht im Wochenplan): es gibt keine Weckzeit."
-            !Alarm.repeats(context) -> "Klingelt zu Beginn von $wake. Ohne Küche keine Wiederholung: „Aufstehen“ beendet ihn."
-            else -> "Klingelt zu Beginn von $wake und alle $SNOOZE_MINUTES Minuten wieder, bis Frühstück abgehakt ist."
+            !Alarm.repeats(context) -> "Klingelt zu $wake. Ohne Küche keine Wiederholung: „Aufstehen“ beendet ihn."
+            else -> "Klingelt zu $wake und alle $SNOOZE_MINUTES Minuten wieder, bis Frühstück abgehakt ist."
         },
         value = if (enabled) "AN" else "AUS",
         valueColor = if (enabled) BlockColors.Green else Ink.Tertiary,
@@ -115,6 +120,43 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
             if (on && !status.notifications && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         },
     )
+    // Weckzeit verschieben: gilt für Klingeln und Aufsteh-Punkte
+    Column(Modifier.padding(vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Weckzeit verschieben", style = Type.RowTitle, color = Ink.Primary, modifier = Modifier.weight(1f))
+            Text(
+                when { shift == 0 -> "0 Min"; shift > 0 -> "+$shift Min"; else -> "$shift Min" },
+                style = Type.Clock,
+                color = Ink.Primary,
+            )
+        }
+        Text(
+            "Gegenüber dem Beginn von „$WAKE_TITLE“. Plus = später klingeln, Minus = früher. Auch die Aufsteh-Punkte zählen ab der neuen Weckzeit.",
+            style = Type.RowHint,
+            color = Ink.Tertiary,
+        )
+        Slider(
+            value = shift.toFloat(),
+            onValueChange = { shift = it.roundToInt() },
+            onValueChangeFinished = {
+                store.wakeShift = shift
+                shift = store.wakeShift
+                Alarm.sync(context)
+                recheck++
+            },
+            valueRange = WAKE_SHIFT_MIN.toFloat()..WAKE_SHIFT_MAX.toFloat(),
+            steps = (WAKE_SHIFT_MAX - WAKE_SHIFT_MIN) / WAKE_SHIFT_STEP - 1,
+            colors = SliderDefaults.colors(
+                thumbColor = Ink.Primary,
+                activeTrackColor = Ink.Primary,
+                inactiveTrackColor = Ink.Track,
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
+            ),
+            modifier = Modifier.semantics { contentDescription = "Weckzeit verschieben" },
+        )
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hairline))
     SettingRow(
         label = "Nächster Wecker",
         hint = "Aufstehen: alle Punkte bis $WAKE_FULL_MINUTES Min nach dem Wecker, die Hälfte bis $WAKE_HALF_MINUTES. " +

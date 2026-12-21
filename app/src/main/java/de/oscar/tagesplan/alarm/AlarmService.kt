@@ -34,6 +34,7 @@ import de.oscar.tagesplan.global.logik.AlarmTones.rampVolume
 import de.oscar.tagesplan.global.logik.AlarmTones.toneCandidates
 import de.oscar.tagesplan.global.logik.TodoRules.breakfastDone
 import de.oscar.tagesplan.global.logik.WakeRules.RING_MINUTES
+import de.oscar.tagesplan.global.logik.WakeRules.wakeAt
 import de.oscar.tagesplan.global.logik.WakeRules.wakeBlock
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,7 +94,7 @@ class AlarmService : Service() {
                 val date = (store.pendingAt ?: LocalDateTime.now()).toLocalDate()
                 val block = wakeBlock(PlanStore(this).templates()(date))
                 if (store.wakeActive && block != null) {
-                    store.morning = date.atTime(block.start)
+                    store.morning = wakeAt(date, block, store.wakeShift)
                     store.repeatAt = null
                 }
                 !store.wakeActive || block == null

@@ -88,17 +88,47 @@ object WakeRules {
     /** So weit sucht der Wecker die nächste Weckzeit (länger als der längste Zeitraum unter „daten“, z. B. Ferien). */
     const val WAKE_LOOKAHEAD_DAYS = 400L
 
+    /** Kleinste einstellbare Verschiebung der Weckzeit gegenüber dem Block „Aufstehen“ (Minuten, negativ = früher). */
+    const val WAKE_SHIFT_MIN = -60
+
+    /** Größte einstellbare Verschiebung der Weckzeit (Minuten, positiv = später). */
+    const val WAKE_SHIFT_MAX = 120
+
+    /** Schrittweite der Verschiebung in Minuten. */
+    const val WAKE_SHIFT_STEP = 5
+
     /**
-     * Nächste Weckzeit nach [now]: Beginn des Blocks „Aufstehen“ im Plan des jeweiligen Tages.
+     * Begrenzt eine Verschiebung auf den erlaubten Bereich und auf volle Schritte.
+     *
+     * @param minutes gewünschte Verschiebung in Minuten
+     * @return erlaubte Verschiebung
+     */
+    fun clampShift(minutes: Int): Int =
+        (Math.round(minutes.toDouble() / WAKE_SHIFT_STEP).toInt() * WAKE_SHIFT_STEP).coerceIn(WAKE_SHIFT_MIN, WAKE_SHIFT_MAX)
+
+    /**
+     * Weckzeit eines Tages: Beginn des Blocks „Aufstehen“ plus Verschiebung.
+     *
+     * @param date Datum
+     * @param block Block „Aufstehen“ dieses Tages
+     * @param shiftMinutes Verschiebung in Minuten (negativ = früher)
+     * @return Weckzeit
+     */
+    fun wakeAt(date: LocalDate, block: PlanBlock, shiftMinutes: Int = 0): LocalDateTime =
+        date.atTime(block.start).plusMinutes(clampShift(shiftMinutes).toLong())
+
+    /**
+     * Nächste Weckzeit nach [now]: Beginn des Blocks „Aufstehen“ im Plan des jeweiligen Tages, um [shiftMinutes] verschoben.
      *
      * @param plans Plan je Datum
      * @param now aktueller Zeitpunkt
+     * @param shiftMinutes Verschiebung in Minuten (negativ = früher), Standard 0
      * @return Weckzeit, null = an keinem Tag ein solcher Block
      */
-    fun nextWakeTime(plans: DayPlans, now: LocalDateTime): LocalDateTime? =
+    fun nextWakeTime(plans: DayPlans, now: LocalDateTime, shiftMinutes: Int = 0): LocalDateTime? =
         (0L..WAKE_LOOKAHEAD_DAYS).firstNotNullOfOrNull { offset ->
             val date = now.toLocalDate().plusDays(offset)
-            wakeBlock(plans(date))?.let { date.atTime(it.start) }?.takeIf { it.isAfter(now) }
+            wakeBlock(plans(date))?.let { wakeAt(date, it, shiftMinutes) }?.takeIf { it.isAfter(now) }
         }
 
     /**
@@ -106,9 +136,11 @@ object WakeRules {
      *
      * @param plan Blöcke des Tagesplans
      * @param now aktueller Zeitpunkt
+     * @param shiftMinutes Verschiebung in Minuten (negativ = früher), Standard 0
      * @return Weckzeit oder null
      */
-    fun nextWakeTime(plan: List<PlanBlock>, now: LocalDateTime): LocalDateTime? = nextWakeTime({ plan }, now)
+    fun nextWakeTime(plan: List<PlanBlock>, now: LocalDateTime, shiftMinutes: Int = 0): LocalDateTime? =
+        nextWakeTime({ plan }, now, shiftMinutes)
 
 
     /**

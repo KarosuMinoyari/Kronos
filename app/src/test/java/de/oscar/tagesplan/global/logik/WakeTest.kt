@@ -36,6 +36,22 @@ class WakeTest {
     }
 
     @Test
+    fun weckzeit_verschiebung_spaeterUndFrueher() {
+        assertEquals(at(6, 30), nextWakeTime(DefaultPlan, at(3, 0), 45))
+        assertEquals(at(5, 15), nextWakeTime(DefaultPlan, at(3, 0), -30))
+        // Schon vorbei: der nächste Tag zählt.
+        assertEquals(at(6, 30, d = day.plusDays(1)), nextWakeTime(DefaultPlan, at(6, 30), 45))
+    }
+
+    @Test
+    fun weckzeit_verschiebung_wirdBegrenztUndGerastet() {
+        assertEquals(120, WakeRules.clampShift(500))
+        assertEquals(-60, WakeRules.clampShift(-500))
+        assertEquals(45, WakeRules.clampShift(46))
+        assertEquals(at(5, 45), WakeRules.wakeAt(day, PlanBlock("Aufstehen", LocalTime.of(5, 45))))
+    }
+
+    @Test
     fun aufstehPunkte_grenzen() {
         assertEquals(20, wakePoints(20, wake, at(5, 40))) // vor der Weckzeit
         assertEquals(20, wakePoints(20, wake, at(6, 0)))   // genau 15 Min
