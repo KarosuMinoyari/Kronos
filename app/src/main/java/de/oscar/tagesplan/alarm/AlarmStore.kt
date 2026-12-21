@@ -9,6 +9,7 @@ import android.content.Context
 import de.oscar.tagesplan.global.logik.AlarmTones.DEFAULT_ALARM_VOLUME
 import de.oscar.tagesplan.global.logik.AlarmTones.alarmVolume
 import de.oscar.tagesplan.global.logik.ScreenSession
+import de.oscar.tagesplan.global.logik.WakeRules.WAKE_OFFSET_MAX
 import de.oscar.tagesplan.nachtmodus.ui.NightClockActivity
 import java.time.Duration
 import java.time.Instant
@@ -60,6 +61,11 @@ class AlarmStore(context: Context) {
 
     /** Nap-Wecker wirkt: Schalter und Funktion an. */
     val napActive: Boolean get() = napEnabled && featureOn
+
+    /** Verschiebung der Weckzeit gegenüber dem Block „Aufstehen“ in Minuten (negativ = früher), -120 bis 120, Standard 0. */
+    var wakeOffset: Int
+        get() = prefs.getInt("wakeOffset", 0).coerceIn(-WAKE_OFFSET_MAX, WAKE_OFFSET_MAX)
+        set(v) = prefs.edit().putInt("wakeOffset", v.coerceIn(-WAKE_OFFSET_MAX, WAKE_OFFSET_MAX)).apply()
 
     /** Gewählter Weckton als URI (null = Standard-Weckton des Handys) und sein Name für die Anzeige. */
     var tone: String? get() = prefs.getString("tone", null); set(v) = put("tone", v)

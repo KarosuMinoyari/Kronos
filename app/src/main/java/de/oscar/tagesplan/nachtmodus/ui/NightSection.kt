@@ -7,7 +7,10 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
@@ -34,6 +37,9 @@ import de.oscar.tagesplan.global.ui.theme.Type
 import de.oscar.tagesplan.nachtmodus.daten.NightStore
 import de.oscar.tagesplan.nachtmodus.daten.exceptionApps
 import de.oscar.tagesplan.nachtmodus.logik.NightClock
+import de.oscar.tagesplan.nachtmodus.logik.NightMode
+import de.oscar.tagesplan.nachtmodus.logik.NightPermission
+import de.oscar.tagesplan.nachtmodus.logik.NightPermissions
 import de.oscar.tagesplan.nachtmodus.logik.nightEnd
 import de.oscar.tagesplan.night.AppLockService
 import java.time.LocalTime
@@ -56,9 +62,19 @@ internal fun NightSection(active: Boolean) {
     // Bei Rückkehr aus den Systemeinstellungen ([active] wird wieder true) neu prüfen.
     val overlayOk = remember(active) { Settings.canDrawOverlays(context) }
     val accessOk = remember(active) { AppLockService.isEnabled(context) }
+    val popupOk = remember(active) { XiaomiPermissions.backgroundPopupAllowed(context) }
+    val missing = NightPermissions.missing(clockOn, overlayOk, XiaomiPermissions.isXiaomi(), popupOk)
     val end = remember { formatClock(nightEnd(context)) }
     val appInfo = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }
 
+    if (missing.isNotEmpty()) {
+        PermissionWarning(
+            missing = missing,
+            onFix = { first ->
+                if (first == NightPermission.Overlay) ask = Ask.Overlay else XiaomiPermissions.openPermissionPage(context)
+            },
+        )
+    }
     SettingRow(
         label = "Nachtuhr",
         hint = "Große gedimmte Uhr auf Schwarz, Bildschirm bleibt an, Farbe = deine Rahmenfarbe. Wischen schließt sie. Endet um $end (Aufstehen).",
@@ -73,6 +89,18 @@ internal fun NightSection(active: Boolean) {
         },
     )
     TimeField("Uhr ab", store.clockFrom) { store.clockFrom = it; NightClock.sync(context) }
+    // Helligkeit der Uhr in Prozent
+    var brightness by remember { mutableStateOf(store.clockBrightness) }
+    SettingRow(
+        label = "Helligkeit der Uhr",
+        hint = "Der Bildschirm bleibt an, solange die Uhr offen ist. Antippen wechselt die Helligkeit.",
+        value = "$brightness %",
+        valueColor = Ink.Primary,
+        modifier = Modifier.clickable {
+            brightness = NightMode.nextBrightness(brightness)
+            store.clockBrightness = brightness
+        },
+    )
 
     SettingRow(
         label = "App-Sperre",
@@ -105,9 +133,9 @@ internal fun NightSection(active: Boolean) {
     SettingRow(
         label = "Xiaomi / HyperOS",
         hint = "App-Info: „Auf Sperrbildschirm anzeigen“ und „Pop-up-Fenster im Hintergrund öffnen“ erlauben, Autostart an, Akku „Keine Einschränkungen“.",
-        value = "ÖFFNEN",
-        valueColor = Ink.Secondary,
-        modifier = Modifier.clickable(onClick = appInfo),
+        value = when (popupOk) { true -> "OK"; false -> "FEHLT"; null -> "ÖFFNEN" },
+        valueColor = when (popupOk) { true -> BlockColors.Green; false -> BlockColors.Red; null -> Ink.Secondary },
+        modifier = Modifier.clickable { if (XiaomiPermissions.isXiaomi()) XiaomiPermissions.openPermissionPage(context) else appInfo() },
     )
 
     Spacer(Modifier.height(28.dp))
@@ -151,6 +179,30 @@ internal fun NightSection(active: Boolean) {
                 if (overlay) TextButton(onClick = { ask = null }) { Text("Später", color = Ink.Secondary) }
                 else TextButton(onClick = { ask = null; appInfo() }) { Text("App-Info", color = Ink.Secondary) }
             },
+        )
+    }
+}
+
+/**
+ * Roter Hinweis oben in den Optionen: nennt die fehlenden Erlaubnisse und führt zur ersten davon.
+ *
+ * @param missing fehlende Erlaubnisse, nicht leer
+ * @param onFix wird mit der ersten fehlenden Erlaubnis aufgerufen, wenn man „Beheben“ tippt
+ */
+@Composable
+private fun PermissionWarning(missing: List<NightPermission>, onFix: (NightPermission) -> Unit) {
+    Column(
+        Modifier
+            .padding(bottom = 14.dp)
+            .fillMaxWidth()
+            .background(Ink.Surface)
+            .clickable { onFix(missing.first()) }
+            .padding(14.dp),
+    ) {
+        Text("Nachtuhr geht abends nicht von selbst auf", style = Type.RowTitle, color = BlockColors.Red)
+        Text(
+            "Es fehlt: " + missing.joinToString(" und ") { "„${it.title}“" } + ". Tippen öffnet die passende Einstellung.",
+            style = Type.RowHint, color = Ink.Secondary, modifier = Modifier.padding(top = 6.dp),
         )
     }
 }

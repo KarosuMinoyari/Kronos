@@ -182,6 +182,9 @@ internal fun FoodSettings(todos: List<TodoItem>, onTodosChange: (List<TodoItem>)
     if (tableOpen) IngredientTable()
 
     Spacer(Modifier.height(32.dp))
+    ReceiptNamesSettings()
+
+    Spacer(Modifier.height(32.dp))
     Label("Essenskosten pro Monat")
     CostOverview(remember { MealStore(context).let { monthCosts(it.records, it.snacks) } })
 }

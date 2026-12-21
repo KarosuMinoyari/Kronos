@@ -5,6 +5,7 @@ package de.oscar.tagesplan.einstellungen.ui
 
 import de.oscar.tagesplan.global.daten.PlanStore
 import de.oscar.tagesplan.global.logik.WakeRules.nextWakeTime
+import de.oscar.tagesplan.global.logik.WakeRules.WAKE_OFFSET_MAX
 import de.oscar.tagesplan.global.logik.WakeRules.WAKE_TITLE
 import android.Manifest
 import android.app.Activity
@@ -93,8 +94,10 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { recheck++ }
     val status = remember(active, recheck, enabled, plan) { AlarmStatus.of(context) }
     val next = remember(active, recheck, enabled, plan) { Alarm.next(context) }
+    // Verschiebung der Weckzeit gegenüber dem Block „Aufstehen“ in Minuten
+    var offset by remember { mutableFloatStateOf(store.wakeOffset.toFloat()) }
     // Nächste Weckzeit nach dem Plan des jeweiligen Tages; gilt auch bei ausgeschaltetem Wecker.
-    val nextWake = remember(active, recheck, plan) { nextWakeTime(PlanStore(context).templates(), LocalDateTime.now()) }
+    val nextWake = remember(active, recheck, plan) { nextWakeTime(PlanStore(context).templates(), LocalDateTime.now(), offset.roundToInt()) }
     val wake = nextWake?.let { "„$WAKE_TITLE“ des Tages (Wochenplan und Daten zählen), als Nächstes ${DAY.format(it)} ${formatClock(it.toLocalTime())}" }
 
     SettingRow(
@@ -125,6 +128,30 @@ internal fun AlarmSection(active: Boolean, plan: List<PlanBlock>) {
         } ?: "–",
         valueColor = if (next != null) Ink.Primary else Ink.Tertiary,
     )
+    // Weckzeit anpassbar: Der Wecker klingelt zu Beginn des Blocks „Aufstehen“ plus diese Verschiebung.
+    Column(Modifier.padding(vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Weckzeit verschieben", style = Type.RowTitle, color = Ink.Primary, modifier = Modifier.weight(1f))
+            Text(offsetLabel(offset.roundToInt()), style = Type.Clock, color = Ink.Primary)
+        }
+        Text(
+            "Gegenüber dem Beginn von „$WAKE_TITLE“. Beispiel: Block um 05:00, Frühstück um 05:45 → +45 Min. " +
+                (nextWake?.let { "Nächster Wecker: ${DAY.format(it)} ${formatClock(it.toLocalTime())}." } ?: ""),
+            style = Type.RowHint,
+            color = Ink.Tertiary,
+        )
+        Slider(
+            value = offset,
+            onValueChange = { offset = it },
+            onValueChangeFinished = {
+                store.wakeOffset = offset.roundToInt()
+                offset = store.wakeOffset.toFloat()
+                Alarm.sync(context)
+            },
+            valueRange = -WAKE_OFFSET_MAX.toFloat()..WAKE_OFFSET_MAX.toFloat(),
+            steps = 2 * WAKE_OFFSET_MAX / 5 - 1,
+        )
+    }
     // Gewählter Weckton; null = Standard des Handys
     var tone by remember { mutableStateOf(store.tone) }
     // Anzeigename des gewählten Tons
@@ -343,4 +370,16 @@ private data class AlarmStatus(val exact: Boolean, val notifications: Boolean, v
             volume = context.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM) > 0,
         )
     }
+}
+
+/**
+ * Beschriftung der Weckzeit-Verschiebung.
+ *
+ * @param minutes Verschiebung in Minuten
+ * @return Text wie „+45 Min“ oder „±0“
+ */
+internal fun offsetLabel(minutes: Int): String = when {
+    minutes > 0 -> "+$minutes Min"
+    minutes < 0 -> "$minutes Min"
+    else -> "±0"
 }
