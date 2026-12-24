@@ -29,6 +29,30 @@ class WakeTest {
     }
 
     @Test
+    fun weckzeit_einmaligeAenderungGiltNurFuerIhrenTag() {
+        val tomorrow = day.plusDays(1)
+        val once = at(7, 30, d = tomorrow)
+        // Am Abend davor: der nächste Morgen nimmt die einmalige Zeit.
+        assertEquals(once, nextWakeTime({ DefaultPlan }, at(22, 0), 0, once))
+        // Danach (am Morgen selbst nach dem Wecker) gilt wieder die Standard-Weckzeit des Folgetags.
+        assertEquals(at(5, 45, d = tomorrow.plusDays(1)), nextWakeTime({ DefaultPlan }, once, 0, once))
+        // Eine Änderung für einen anderen Tag ändert nichts.
+        assertEquals(at(5, 45, d = tomorrow), nextWakeTime({ DefaultPlan }, at(22, 0), 0, at(7, 30, d = tomorrow.plusDays(3))))
+        // Nach Mitternacht gilt sie noch für den heutigen Morgen.
+        assertEquals(once, nextWakeTime({ DefaultPlan }, at(1, 0, d = tomorrow), 0, once))
+    }
+
+    @Test
+    fun drehrad_vonEineStundeVorSchlafenBisZurWeckzeit() {
+        assertEquals(false, WakeRules.wheelVisible(DefaultPlan, LocalTime.of(20, 59)))
+        assertEquals(true, WakeRules.wheelVisible(DefaultPlan, LocalTime.of(21, 0)))
+        assertEquals(true, WakeRules.wheelVisible(DefaultPlan, LocalTime.of(23, 30)))
+        assertEquals(true, WakeRules.wheelVisible(DefaultPlan, LocalTime.of(3, 0)))
+        assertEquals(false, WakeRules.wheelVisible(DefaultPlan, LocalTime.of(5, 45)))
+        assertEquals(false, WakeRules.wheelVisible(listOf(PlanBlock("Aufstehen", LocalTime.of(7, 0))), LocalTime.of(23, 0)))
+    }
+
+    @Test
     fun weckzeit_heuteOderMorgen() {
         assertEquals(at(5, 45), nextWakeTime(DefaultPlan, at(3, 0)))
         assertEquals(at(5, 45, d = day.plusDays(1)), nextWakeTime(DefaultPlan, at(5, 45)))

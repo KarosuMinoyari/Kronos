@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import de.oscar.tagesplan.alarm.Alarm
 import de.oscar.tagesplan.alarm.AlarmStore
+import de.oscar.tagesplan.global.logik.WakeRules
 import de.oscar.tagesplan.alarm.EveningReminder
 import de.oscar.tagesplan.einstellungen.daten.AutoUpdate
 import de.oscar.tagesplan.einstellungen.ui.SettingsPage
@@ -100,6 +101,7 @@ import de.oscar.tagesplan.shop.ui.ShopScreen
 import de.oscar.tagesplan.tagesplan.logik.ImportNotice
 import de.oscar.tagesplan.tagesplan.ui.CalendarScreen
 import de.oscar.tagesplan.tagesplan.ui.StartScreen
+import de.oscar.tagesplan.tagesplan.ui.WakeWheel
 import java.time.LocalDateTime
 
 /**
@@ -379,6 +381,8 @@ fun KronosApp(
                                 EveningReminder.choose(context, now.toLocalDate(), name)
                                 eveningPicked++
                             },
+                            // Abends bis zur Weckzeit: Weckzeit nur für morgen umstellen (Standard gilt danach wieder).
+                            wakeSlot = if (AlarmStore(context).wakeActive && WakeRules.wheelVisible(dayPlan, now.toLocalTime())) ({ WakeWheel(planStatusAt(now.toLocalTime(), dayPlan).current.color) }) else null,
                         )
                         Tab.Kalender -> CalendarScreen(now, plan, dayPlan, onPlanChange = changePlan, cookHint = cookHint.takeIf { features.isOn(Feature.Kitchen) }, dayNote = week?.dateEntry(now.toLocalDate())?.note,
                             // Andere Tage: Plan des Datums mit seiner Abend-Wahl, Notiz aus „daten“.

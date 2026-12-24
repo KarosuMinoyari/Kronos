@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import de.oscar.tagesplan.global.logik.Meal
 import de.oscar.tagesplan.global.ui.Label
 import de.oscar.tagesplan.global.ui.TextAction
 import de.oscar.tagesplan.global.ui.theme.BlockColors
@@ -60,9 +61,24 @@ import de.oscar.tagesplan.kueche.logik.Pantry.adjustAmount
  */
 @Composable
 fun MealSheet(ui: MealUi) {
+    val context = LocalContext.current
+    if (ui.photo) {
+        // Frühstücksfoto: Aufnahme nur im Speicher, danach ist das Frühstück abgehakt und der Morgenwecker still.
+        Box(Modifier.fillMaxSize().background(Ink.Background).pointerInput(Unit) { detectTapGestures { } }) {
+            CameraCapture(
+                onShot = { shot ->
+                    shot.recycle()
+                    MealStore(context).recordPhoto(Meal.Breakfast)
+                    ui.closePhoto()
+                    ui.changed()
+                },
+                onCancel = ui::closePhoto,
+            )
+        }
+        return
+    }
     val input = ui.input
     if (!input.active) return
-    val context = LocalContext.current
     val scanner = rememberScanner(inApp = true) { r -> ui.update { applyScan(it, r) } }
     BackHandler(onBack = ui::close)
     Box(

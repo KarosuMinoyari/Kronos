@@ -91,16 +91,42 @@ object WakeRules {
     /** Größte Verschiebung der Weckzeit gegenüber dem Block „Aufstehen“ in Minuten (nach vorn und nach hinten). */
     const val WAKE_OFFSET_MAX = 120
 
+    /** So lange vor dem Block „Schlafen“ erscheint auf Heute das Drehrad für die Weckzeit des nächsten Morgens. */
+    const val WHEEL_LEAD_MINUTES = 60L
+
     /**
-     * Weckzeit eines Tages: Beginn des Blocks „Aufstehen“ plus Verschiebung.
+     * Ob das Drehrad für die Weckzeit gezeigt wird: von [WHEEL_LEAD_MINUTES] vor dem Block „Schlafen“ bis zur Weckzeit
+     * (Block „Aufstehen“), auch über Mitternacht. Ohne einen der beiden Blöcke nie.
+     *
+     * @param plan Blöcke des Tagesplans
+     * @param now aktuelle Uhrzeit
+     * @return true, wenn das Drehrad da sein soll
+     */
+    fun wheelVisible(plan: List<PlanBlock>, now: java.time.LocalTime): Boolean {
+        val sleep = plan.firstOrNull { it.isTitled(SLEEP_TITLE) } ?: return false
+        val wake = wakeBlock(plan) ?: return false
+        val from = sleep.start.minusMinutes(WHEEL_LEAD_MINUTES)
+        val to = wake.start
+        return when {
+            from == to -> false
+            from < to -> now >= from && now < to
+            else -> now >= from || now < to
+        }
+    }
+
+    /**
+     * Weckzeit eines Tages: Beginn des Blocks „Aufstehen“ plus Verschiebung. Gilt für diesen Tag eine einmalige
+     * Weckzeit ([override], am Abend vorher eingestellt), ersetzt sie die Standard-Weckzeit; für jeden anderen Tag nicht.
      *
      * @param date Tag des Blocks
      * @param block Block „Aufstehen“
      * @param offsetMinutes Verschiebung in Minuten (negativ = früher)
+     * @param override einmalige Weckzeit samt Datum, null = keine
      * @return Weckzeit
      */
-    fun wakeTimeOf(date: LocalDate, block: PlanBlock, offsetMinutes: Int): LocalDateTime =
-        date.atTime(block.start).plusMinutes(offsetMinutes.coerceIn(-WAKE_OFFSET_MAX, WAKE_OFFSET_MAX).toLong())
+    fun wakeTimeOf(date: LocalDate, block: PlanBlock, offsetMinutes: Int, override: LocalDateTime? = null): LocalDateTime =
+        override?.takeIf { it.toLocalDate() == date }
+            ?: date.atTime(block.start).plusMinutes(offsetMinutes.coerceIn(-WAKE_OFFSET_MAX, WAKE_OFFSET_MAX).toLong())
 
     /**
      * Nächste Weckzeit nach [now]: Beginn des Blocks „Aufstehen“ im Plan des jeweiligen Tages, um [offsetMinutes] verschoben.
@@ -108,12 +134,13 @@ object WakeRules {
      * @param plans Plan je Datum
      * @param now aktueller Zeitpunkt
      * @param offsetMinutes Verschiebung gegenüber dem Block in Minuten (negativ = früher), Standard 0
+     * @param override einmalige Weckzeit für einen Tag (siehe [wakeTimeOf]), Standard keine
      * @return Weckzeit, null = an keinem Tag ein solcher Block
      */
-    fun nextWakeTime(plans: DayPlans, now: LocalDateTime, offsetMinutes: Int = 0): LocalDateTime? =
+    fun nextWakeTime(plans: DayPlans, now: LocalDateTime, offsetMinutes: Int = 0, override: LocalDateTime? = null): LocalDateTime? =
         (-1L..WAKE_LOOKAHEAD_DAYS).firstNotNullOfOrNull { offset ->
             val date = now.toLocalDate().plusDays(offset)
-            wakeBlock(plans(date))?.let { wakeTimeOf(date, it, offsetMinutes) }?.takeIf { it.isAfter(now) }
+            wakeBlock(plans(date))?.let { wakeTimeOf(date, it, offsetMinutes, override) }?.takeIf { it.isAfter(now) }
         }
 
     /**

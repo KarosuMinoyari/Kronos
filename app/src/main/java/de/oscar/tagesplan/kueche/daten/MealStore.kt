@@ -12,6 +12,7 @@ import de.oscar.tagesplan.alarm.KitchenReminder
 import de.oscar.tagesplan.global.daten.DefaultTodos
 import de.oscar.tagesplan.global.daten.PlanStore
 import de.oscar.tagesplan.global.daten.QuestStore
+import de.oscar.tagesplan.global.daten.TodoProof
 import de.oscar.tagesplan.global.daten.TodoStore
 import de.oscar.tagesplan.global.logik.Meal
 import de.oscar.tagesplan.global.logik.TodoRules.completeTodo
@@ -324,6 +325,22 @@ class MealStore(private val context: Context) {
     }
 
     /**
+     * Mahlzeit per Foto abhaken: Haken und Punkte wie beim Eintragen, aber ohne Eintrag im Verlauf (kein Preis, keine
+     * Nährwerte, kein Abzug vom Vorrat). Das Foto selbst wird nicht gespeichert und nicht geprüft. Frühstück beendet
+     * den Morgenwecker für den Tag.
+     *
+     * @param meal Mahlzeit
+     */
+    fun recordPhoto(meal: Meal) {
+        val today = LocalDate.now()
+        if (done(meal, today)) return // z. B. Doppeltipp
+        val quests = QuestStore(context)
+        quests.save(completeTodo(quests.load(), todo(meal), today, TodoProof.Photo))
+        unskip(today, meal)
+        if (meal == Meal.Breakfast) stopMorningAlarm()
+    }
+
+    /**
      * Rücknahme: Haken weg, Vorrat und Nährwert-Eintrag zurück.
      *
      * @param meal Mahlzeit
@@ -348,7 +365,7 @@ class MealStore(private val context: Context) {
         val now = LocalDateTime.now()
         // Vor der Weckzeit gefrühstückt: der Morgen zählt trotzdem als aufgestanden (Punkte wie beim Wecker).
         if (alarm.wakeActive) {
-            nextWakeTime(PlanStore(context).templates(), now, alarm.wakeOffset)?.takeIf { it.toLocalDate() == now.toLocalDate() }?.let { alarm.morning = it }
+            nextWakeTime(PlanStore(context).templates(), now, alarm.wakeOffset, alarm.wakeOverride)?.takeIf { it.toLocalDate() == now.toLocalDate() }?.let { alarm.morning = it }
         }
         if (alarm.morning?.toLocalDate() == now.toLocalDate()) Alarm.wakeUp(context)
         AlarmService.silence(context) // klingelt er gerade, ist er sofort still

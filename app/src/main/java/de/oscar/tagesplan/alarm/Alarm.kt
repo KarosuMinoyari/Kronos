@@ -23,6 +23,7 @@ import de.oscar.tagesplan.global.logik.WakeRules.nextWakeTime
 import de.oscar.tagesplan.global.logik.WakeRules.scoreMorning
 import de.oscar.tagesplan.global.logik.WeekRules.nextBlockAlarm
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 /** Setzt den einen Systemwecker der App: Weckzeit, Wiederholung oder Probe, je nachdem was zuerst kommt. */
@@ -93,13 +94,47 @@ object Alarm {
             // Frühstück schon abgehakt: der Morgenwecker dieses Tages ist aus, erst der nächste zählt.
             // Weckzeit je Tag aus dessen Vorlage; ohne „Aufstehen“ an dem Tag kein Wecker.
             val templates = PlanStore(context).templates()
-            nextWakeTime(templates, now, store.wakeOffset)?.let { at ->
-                val next = if (breakfastDone(QuestStore(context).load(), at.toLocalDate())) nextWakeTime(templates, at, store.wakeOffset) else at
+            nextWakeTime(templates, now, store.wakeOffset, store.wakeOverride)?.let { at ->
+                val next = if (breakfastDone(QuestStore(context).load(), at.toLocalDate())) nextWakeTime(templates, at, store.wakeOffset, store.wakeOverride) else at
                 next?.let { candidates += it to AlarmKind.Wake }
             }
         }
         if (store.napActive) PlanStore(context).let { p -> nextBlockAlarm(p.week(), now, p.load(), p::eveningChoice) }?.let { candidates += it to AlarmKind.BlockEnd }
         return candidates.minByOrNull { it.first }
+    }
+
+    /**
+     * Standard-Weckzeit des nächsten Morgens, ohne die einmalige Änderung (Drehrad).
+     *
+     * @param context Android-Context
+     * @return Weckzeit oder null (kein Block „Aufstehen“)
+     */
+    fun defaultWake(context: Context): LocalDateTime? =
+        nextWakeTime(PlanStore(context).templates(), LocalDateTime.now(), AlarmStore(context).wakeOffset)
+
+    /**
+     * Weckzeit des nächsten Morgens, wie sie gilt (mit einmaliger Änderung).
+     *
+     * @param context Android-Context
+     * @return Weckzeit oder null
+     */
+    fun plannedWake(context: Context): LocalDateTime? {
+        val store = AlarmStore(context)
+        return nextWakeTime(PlanStore(context).templates(), LocalDateTime.now(), store.wakeOffset, store.wakeOverride)
+    }
+
+    /**
+     * Stellt den Wecker nur für den nächsten Morgen auf [time]; die Standard-Weckzeit bleibt unverändert und gilt danach
+     * von selbst wieder. [time] gleich der Standard-Weckzeit oder null löscht die Änderung.
+     *
+     * @param context Android-Context
+     * @param time Uhrzeit, null = Standard
+     */
+    fun setWakeOnce(context: Context, time: LocalTime?) {
+        val store = AlarmStore(context)
+        val standard = defaultWake(context)
+        store.wakeOverride = if (time == null || standard == null || standard.toLocalTime() == time) null else standard.toLocalDate().atTime(time)
+        sync(context)
     }
 
     /**

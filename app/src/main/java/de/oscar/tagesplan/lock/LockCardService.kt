@@ -34,6 +34,7 @@ import de.oscar.tagesplan.global.logik.PlanClock.formatClock
 import de.oscar.tagesplan.global.logik.PlanClock.formatRemaining
 import de.oscar.tagesplan.global.logik.PlanClock.millisToNextMinute
 import de.oscar.tagesplan.global.logik.PlanClock.planStatusAt
+import de.oscar.tagesplan.nachtmodus.daten.NightStore
 import de.oscar.tagesplan.nachtmodus.logik.NightClock
 import de.oscar.tagesplan.nachtmodus.ui.NightClockActivity
 import java.time.LocalTime
@@ -65,7 +66,8 @@ class LockCardService : Service() {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     ScreenLog.off(context)
-                    if (isEnabled(context)) showCard()
+                    // Nachts hat die Uhr Vorrang vor der Karte; sie kommt nach jedem Handy-Gebrauch wieder.
+                    if (!NightClock.restore(context) && isEnabled(context)) showCard()
                 }
                 // Im Tiefschlaf pausiert der Handler: beim Einschalten sofort nachziehen.
                 Intent.ACTION_SCREEN_ON -> {
@@ -193,12 +195,12 @@ class LockCardService : Service() {
         }
 
         /**
-         * Dienst läuft, solange Karte oder Wecker an ist.
+         * Dienst läuft, solange Karte, Wecker oder Nachtuhr an ist.
          *
          * @param context Android-Context
          * @return true, wenn der Dienst gebraucht wird
          */
-        fun shouldRun(context: Context) = isEnabled(context) || AlarmStore(context).wakeActive
+        fun shouldRun(context: Context) = isEnabled(context) || AlarmStore(context).wakeActive || NightStore(context).clockActive
 
         /**
          * Startet oder stoppt den Dienst passend zu den Schaltern.

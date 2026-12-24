@@ -94,7 +94,7 @@ class AlarmService : Service() {
                 val date = (store.pendingAt ?: LocalDateTime.now()).toLocalDate()
                 val block = wakeBlock(PlanStore(this).templates()(date))
                 if (store.wakeActive && block != null) {
-                    store.morning = wakeTimeOf(date, block, store.wakeOffset)
+                    store.morning = wakeTimeOf(date, block, store.wakeOffset, store.wakeOverride)
                     store.repeatAt = null
                 }
                 !store.wakeActive || block == null

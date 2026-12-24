@@ -67,6 +67,12 @@ class AlarmStore(context: Context) {
         get() = prefs.getInt("wakeOffset", 0).coerceIn(-WAKE_OFFSET_MAX, WAKE_OFFSET_MAX)
         set(v) = prefs.edit().putInt("wakeOffset", v.coerceIn(-WAKE_OFFSET_MAX, WAKE_OFFSET_MAX)).apply()
 
+    /**
+     * Einmalige Weckzeit für einen bestimmten Morgen (Drehrad am Abend), samt Datum. Gilt nur an diesem Datum; danach
+     * ist sie wirkungslos und die Standard-Weckzeit gilt wieder (Zurückstellen ohne weiteres Zutun).
+     */
+    var wakeOverride: LocalDateTime? get() = time("wakeOverride"); set(v) = put("wakeOverride", v)
+
     /** Gewählter Weckton als URI (null = Standard-Weckton des Handys) und sein Name für die Anzeige. */
     var tone: String? get() = prefs.getString("tone", null); set(v) = put("tone", v)
     var toneName: String? get() = prefs.getString("toneName", null); set(v) = put("toneName", v)

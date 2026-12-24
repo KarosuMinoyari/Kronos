@@ -34,6 +34,9 @@ class MealUi(private val saved: SavedStateHandle = SavedStateHandle()) : ViewMod
     var input by mutableStateOf(MealInput.decode(saved.get<String>("input")))
         private set
     var version by mutableIntStateOf(0)
+    /** true = die Kamera für das Frühstücksfoto ist offen (nicht gesichert: nach einem Neuaufbau ist sie zu) */
+    var photo by mutableStateOf(false)
+        private set
     private var touched = saved.get<Long>("touched") ?: 0L
 
     val open: Meal? get() = input.meal.takeIf { input.kind == InputKind.Meal }
@@ -75,6 +78,12 @@ class MealUi(private val saved: SavedStateHandle = SavedStateHandle()) : ViewMod
 
     /** Schließt die Eingabe. */
     fun close() = update { MealInput() }
+
+    /** Öffnet die Kamera für das Frühstücksfoto. */
+    fun openPhoto() { photo = true }
+
+    /** Schließt die Kamera für das Frühstücksfoto. */
+    fun closePhoto() { photo = false }
 
     /** Meldet eine Änderung an Mahlzeiten. */
     fun changed() {

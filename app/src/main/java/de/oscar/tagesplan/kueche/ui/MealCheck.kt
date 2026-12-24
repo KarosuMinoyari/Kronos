@@ -21,6 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +75,8 @@ fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boo
     val store = remember { MealStore(context) }
     val kitchen = remember { KitchenStore(context) }
     val day = now.toLocalDate()
+    // Hinweis, wenn die Kamera-Erlaubnis für das Frühstücksfoto fehlt
+    var photoHint by remember { mutableStateOf<String?>(null) }
     val done = remember(now, ui.version) { Meal.entries.filter { store.done(it, day) }.toSet() }
     val open = remember(now, ui.version, plan, snackOnly) {
         if (snackOnly) return@remember emptyList<Meal>()
@@ -93,6 +98,14 @@ fun MealCheck(ui: MealUi, now: LocalDateTime, plan: List<PlanBlock>, motion: Boo
                 Spacer(Modifier.height(6.dp))
                 MealSlider(m.title, motion) { away ->
                     ui.openMeal(m, away, if (m == Meal.Dinner) dinnerOn(kitchen.dinner, kitchen.dishes, day) else null)
+                }
+                if (m == Meal.Breakfast) {
+                    // Foto statt Eintragen: stellt auch den wiederholten Morgenwecker ab.
+                    TextAction("Foto vom Frühstück", BlockColors.Green) {
+                        if (hasCameraPermission(context)) { photoHint = null; ui.openPhoto() }
+                        else photoHint = "Kamera-Erlaubnis fehlt: Optionen → Küche → Kamera für Fotos."
+                    }
+                    photoHint?.let { Text(it, style = Type.RowHint, color = BlockColors.Red) }
                 }
             }
         }

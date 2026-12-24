@@ -75,6 +75,7 @@ import java.time.LocalTime
  * @param eveningChoice gewählte Abend-Variante
  * @param onEvening wird mit der gewählten Variante aufgerufen
  * @param mealSlot Essens-Auswahl, die die App-Schale einsetzt
+ * @param wakeSlot Weckzeit-Drehrad am Abend, das die App-Schale einsetzt
  */
 @Composable
 fun StartScreen(
@@ -92,6 +93,8 @@ fun StartScreen(
     onEvening: (String) -> Unit = {},
     // Slot für die Essens-Auswahl: Heute kennt die Küche nicht, die App-Schale füllt ihn.
     mealSlot: (@Composable () -> Unit)? = null,
+    // Slot für das Weckzeit-Drehrad (Heute kennt den Wecker nicht).
+    wakeSlot: (@Composable () -> Unit)? = null,
 ) {
     val status = planStatusAt(now, plan)
     val block = status.current
@@ -136,6 +139,11 @@ fun StartScreen(
                 if (mealSlot != null) {
                     Spacer(Modifier.height(24.dp))
                     mealSlot()
+                }
+
+                if (wakeSlot != null) {
+                    Spacer(Modifier.height(24.dp))
+                    wakeSlot()
                 }
 
                 val confirm = blocksToConfirm(plan, now)
