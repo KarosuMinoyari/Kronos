@@ -31,7 +31,7 @@ jobs:
           gradle-version: "8.14.3"
 
       - name: Debug-APK bauen
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleDebug testDebugUnitTest --no-daemon
 
       - name: APK hochladen
         uses: actions/upload-artifact@v4
